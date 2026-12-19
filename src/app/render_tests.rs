@@ -133,6 +133,17 @@ fn editor_rendering() {
     let mut app = Rabbit::build(ctx.clone(), false);
     let mut canvas = Canvas::default();
     render(&ctx, &mut app, &mut canvas, [1220, 832], "editor");
+    app.apply(Cmd::DefaultEditor);
+    render(&ctx, &mut app, &mut canvas, [960, 630], "default-editor");
+    app.dialog = Some(Dialog::DefaultEditor(false));
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [640, 420],
+        "default-editor-cancel",
+    );
+    app.dialog = None;
     app.apply(Cmd::Source);
     render(&ctx, &mut app, &mut canvas, [1220, 832], "source");
     app.apply(Cmd::Split);

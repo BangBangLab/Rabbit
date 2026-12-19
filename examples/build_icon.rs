@@ -42,8 +42,36 @@ fn frame(master: &RgbaImage, side: u32) -> RgbaImage {
     pixels
 }
 
+// Windows Installer uses a 493x312 background and a 493x58 header.
+// Keep the control area white and derive both bitmaps from the app icon.
+fn installer_art(directory: &std::path::Path) -> Result<()> {
+    std::fs::create_dir_all(directory)?;
+    let source = master(512)?;
+    for (name, height, side, x, y) in [("dialog", 312, 88, 38, 93), ("banner", 58, 38, 436, 8)] {
+        let mut surface = RgbaImage::from_fn(493, height, |x, y| {
+            if height == 312 && x < 164 {
+                let shade = ((x + y) / 30) as u8;
+                image::Rgba([247 - shade, 246 - shade, 255, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        image::imageops::overlay(&mut surface, &frame(&source, side), x, y);
+        image::DynamicImage::ImageRgba8(surface)
+            .into_rgb8()
+            .save(directory.join(format!("{name}.bmp")))?;
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     if let Some(output) = std::env::args_os().nth(1) {
+        if output == "--installer" {
+            let directory = std::env::args_os()
+                .nth(2)
+                .ok_or_else(|| anyhow::anyhow!("missing artwork directory"))?;
+            return installer_art(directory.as_ref());
+        }
         // Feed iconutil or a Linux desktop entry without rewriting the ICO.
         frame(&master(1024)?, 1024).save_with_format(output, image::ImageFormat::Png)?;
         return Ok(());

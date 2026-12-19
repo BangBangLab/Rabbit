@@ -300,6 +300,12 @@ impl Rabbit {
                     .record
                     && self.prefs.history.reopen),
                 e(ph::BOOK_OPEN, "启动时显示快速入门", "", Cmd::StartupGuide).on(self.prefs.guide),
+                e(
+                    ph::FILE_TEXT,
+                    "设置默认 Markdown 编辑器…",
+                    "",
+                    Cmd::DefaultEditor,
+                ),
                 e(ph::ARROW_CLOCKWISE, "刷新图片与公式", "F5", Cmd::Refresh),
             ],
             Menu::Context => {

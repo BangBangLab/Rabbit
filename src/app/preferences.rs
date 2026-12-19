@@ -26,6 +26,7 @@ pub struct Preferences {
     pub slash: bool,
     pub math_help: bool,
     pub selection_tools: bool,
+    pub default_editor_prompt_seen: bool,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -47,6 +48,7 @@ impl Default for Preferences {
             slash: true,
             math_help: true,
             selection_tools: true,
+            default_editor_prompt_seen: false,
         }
     }
 }

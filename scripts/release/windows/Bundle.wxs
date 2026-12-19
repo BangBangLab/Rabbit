@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="Rabbit Markdown" Version="$(Version)" Manufacturer="BangBangLab"
+          IconSourceFile="$(Icon)" UpgradeCode="740C85D3-460F-435F-8161-C835021FA51E">
+    <BootstrapperApplication>
+      <bal:WixInternalUIBootstrapperApplication />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(Msi)" bal:PrimaryPackageType="default" />
+    </Chain>
+  </Bundle>
+</Wix>

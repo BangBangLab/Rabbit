@@ -2,6 +2,7 @@
 //! adapter routes events, and only the active tab owns the editor selection.
 mod actions;
 mod art;
+pub(crate) mod association;
 mod batch;
 mod bundle;
 mod chrome;
@@ -72,6 +73,7 @@ enum Dialog {
     Review(Box<review::Panel>),
     Bundle(Box<bundle::Panel>),
     Reports,
+    DefaultEditor(bool),
     Dirty(u64),
     Reload(u64),
     Error(String),
@@ -153,6 +155,12 @@ impl Rabbit {
         } else {
             vec![]
         };
+        #[cfg(target_os = "macos")]
+        let args = args
+            .into_iter()
+            .chain(association::finder_documents(&ctx))
+            .collect::<Vec<_>>();
+        let offer = interactive && args.is_empty();
         let mut first = if prefs.guide && args.is_empty() && !prefs.has_session() {
             Tab::guide()
         } else {
@@ -206,6 +214,9 @@ impl Rabbit {
         }
         for path in args {
             app.open(path);
+        }
+        if offer && app.dialog.is_none() {
+            app.dialog = association::prompt(app.prefs.default_editor_prompt_seen);
         }
         app
     }
@@ -265,6 +276,18 @@ impl Rabbit {
         let ctx = ui.ctx().clone();
         self.media.update(&ctx);
         self.poll();
+        #[cfg(target_os = "macos")]
+        if self.input_target().editor_shortcuts()
+            || matches!(self.dialog, Some(Dialog::DefaultEditor(_)))
+        {
+            for path in association::finder_documents(&ctx) {
+                if matches!(self.dialog, Some(Dialog::DefaultEditor(_))) {
+                    self.dialog = None;
+                }
+                self.open(path);
+                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            }
+        }
         self.protect_drafts();
         self.check_external();
         if self.dialog.is_none() && !self.tab().bad_file_reported && !self.tab().edit.buf.writable()

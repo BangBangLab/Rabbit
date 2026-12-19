@@ -764,6 +764,13 @@ impl Commands {
                 Cmd::Guide,
             );
             add(
+                ph::FILE_TEXT,
+                "设置默认 Markdown 编辑器",
+                "打开方式 关联文件 default editor md",
+                "",
+                Cmd::DefaultEditor,
+            );
+            add(
                 ph::KEYBOARD,
                 "查看键盘快捷键",
                 "帮助 help keyboard",

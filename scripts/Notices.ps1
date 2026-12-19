@@ -42,11 +42,13 @@ try {
     [void]$out.AppendLine("Rust standard library / Apache-2.0 [$apache] / https://github.com/rust-lang/rust")
     [void]$out.AppendLine("STIX Two Math and dvipsnames / see latex-rust below and licenses/").AppendLine()
     $count = 0
+    $thirdPartyCount = 0
     foreach ($p in ($packages.packages | Sort-Object name,version)) {
         $key = $p.name + ' ' + $p.version
         if (!$selected.ContainsKey($key)) { continue }
         $count++
-        if ($p.name -eq 'rabbit-markdown') { continue }
+        if ($p.name -in 'rabbit-markdown', 'rabbit-macos') { continue }
+        $thirdPartyCount++
         $dir = Split-Path -Parent $p.manifest_path
         $files = Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object {
             $_.Name -match '^(license|licence|copying|copyright|notice|ofl|ufl|unlicense|patents)([._-]|$)' -or
@@ -75,6 +77,6 @@ try {
     }
     $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
     [IO.File]::WriteAllText($destination, $out.ToString(), [Text.UTF8Encoding]::new($false))
-    Write-Host "Collected notices for $($count-1) dependencies and additional assets."
+    Write-Host "Collected notices for $thirdPartyCount dependencies and additional assets."
 }
 finally { Pop-Location }

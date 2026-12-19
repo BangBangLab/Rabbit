@@ -5,6 +5,15 @@ use rabbit_markdown::{
 use std::io::{Read, Write};
 use tempfile::tempdir;
 
+fn wait_for_index(buffer: &Buffer) {
+    let start = std::time::Instant::now();
+    while buffer.indexed() < 1. {
+        assert!(!buffer.failed(), "paged read failed");
+        assert!(start.elapsed().as_secs() < 20, "line indexing timed out");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn random_splices_match_string_and_keep_old_roots() {
     let mut state = 0x1acab00b9999_u64;
@@ -156,6 +165,8 @@ fn paged_save_with_edits_and_undo_across_file_replace() -> anyhow::Result<()> {
     std::fs::File::open(&path)?.read_to_string(&mut result)?;
     assert_eq!(&result[3..], expected);
     assert_eq!(old.full_text()?, text);
+    // An atomic save does not join the background indexer for the old file.
+    wait_for_index(&opened.buffer);
     assert_eq!(opened.buffer.line_count(), Some(230004));
     assert_eq!(opened.buffer.goto_line(3), Some(mid + "穿过\n".len()));
     storage::save(&path, &old, opened.encoding, Some(stamp))?;
@@ -225,11 +236,7 @@ fn paged_utf8_validation_and_truncated_read_protection() -> anyhow::Result<()> {
         let data = storage::open(&path)?;
         let buf = data.buffer;
         assert!(buf.len() > storage::PAGED_FROM);
-        let start = std::time::Instant::now();
-        while buf.indexed() < 1. {
-            assert!(start.elapsed().as_secs() < 20);
-            std::thread::yield_now();
-        }
+        wait_for_index(&buf);
         assert_eq!(buf.bad_encoding(), !bad.is_empty());
         let tail = buf.line_at(buf.len());
         assert_eq!(tail.text.len(), tail.end - tail.start);

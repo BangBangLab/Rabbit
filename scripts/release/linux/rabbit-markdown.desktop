@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Rabbit Markdown
+GenericName=Markdown Editor
+GenericName[zh_CN]=Markdown 编辑器
+Comment=Write, preview and convert Markdown documents
+Comment[zh_CN]=编写、预览和转换 Markdown 文稿
+TryExec=/usr/bin/rabbit
+Exec=/usr/bin/rabbit %F
+Icon=rabbit-markdown
+Terminal=false
+Categories=Office;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=true
+StartupWMClass=Rabbit

@@ -14,9 +14,13 @@ fn main() -> eframe::Result {
         centered: true,
         ..Default::default()
     };
-    eframe::run_native(
+    let ctx = egui::Context::default();
+    #[cfg(target_os = "macos")]
+    let _finder = app::association::listen(ctx.clone());
+    eframe::run_native_ext(
         "Rabbit",
         options,
+        Some(ctx),
         Box::new(|cc| Ok(Box::new(app::Rabbit::new(cc)))),
     )
 }

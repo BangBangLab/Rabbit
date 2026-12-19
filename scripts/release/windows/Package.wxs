@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Rabbit Markdown" Manufacturer="BangBangLab" Language="2052" Codepage="936"
+           Version="$(Version)" UpgradeCode="93F4B2EE-2E99-44DA-B78D-DAA77FD41A36"
+           InstallerVersion="500" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="Rabbit Markdown $(Version)" Manufacturer="BangBangLab" />
+    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的 Rabbit Markdown。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Rabbit.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Rabbit.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BangBangLab/Rabbit" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Rabbit Markdown" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="Rabbit Markdown" Level="1">
+      <ComponentGroupRef Id="Payload" />
+      <ComponentRef Id="Registration" />
+    </Feature>
+    <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
+      <Files Include="$(Payload)\**" />
+    </ComponentGroup>
+
+    <!-- Advertise Rabbit in Open With and Default Apps. Never overwrite a
+         user's selected handler, other ProgIDs, or extension default values. -->
+    <Component Id="Registration" Directory="INSTALLFOLDER" Guid="*">
+      <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Rabbit Markdown"
+                Target="[INSTALLFOLDER]Rabbit.exe" WorkingDirectory="INSTALLFOLDER" Icon="Rabbit.ico" />
+      <RegistryValue Root="HKLM" Key="Software\BangBangLab\Rabbit" Name="InstallPath"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Rabbit Markdown"
+                     Type="string" Value="Software\BangBangLab\Rabbit\Capabilities" />
+      <RegistryKey Root="HKLM" Key="Software\BangBangLab\Rabbit\Capabilities">
+        <RegistryValue Name="ApplicationName" Type="string" Value="Rabbit Markdown" />
+        <RegistryValue Name="ApplicationDescription" Type="string" Value="编辑、预览和转换 Markdown 文稿" />
+        <RegistryValue Name="ApplicationIcon" Type="string" Value="&quot;[INSTALLFOLDER]Rabbit.exe&quot;,0" />
+        <RegistryKey Key="FileAssociations">
+          <RegistryValue Name=".md" Type="string" Value="RabbitMarkdown.Document" />
+          <RegistryValue Name=".markdown" Type="string" Value="RabbitMarkdown.Document" />
+        </RegistryKey>
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\RabbitMarkdown.Document">
+        <RegistryValue Type="string" Value="Markdown 文稿" />
+        <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]Rabbit.exe&quot;,0" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Rabbit.exe&quot; &quot;%1&quot;" />
+      </RegistryKey>
+      <?foreach Extension in md;markdown ?>
+        <RegistryValue Root="HKLM" Key="Software\Classes\.$(Extension)\OpenWithProgids"
+                       Type="string" Name="RabbitMarkdown.Document" Value="" />
+      <?endforeach?>
+    </Component>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(Artwork)\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(Artwork)\banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="将 Rabbit 设为默认 Markdown 编辑器" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="若保留下方勾选，完成后请在 Windows 的默认应用设置里为 .md 和 .markdown 选择 Rabbit。取消勾选可保留原来的打开方式。" />
+    <CustomAction Id="OpenDefaultApps" Directory="WindowsFolder" Return="asyncNoWait" Execute="immediate"
+                  ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; ms-settings:defaultapps?registeredAppMachine=Rabbit%20Markdown" />
+    <UI>
+      <!-- The project has no click-through EULA. Proceed to the folder page. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenDefaultApps" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = &quot;1&quot; AND NOT Installed AND UILevel = 5" />
+    </UI>
+  </Package>
+</Wix>

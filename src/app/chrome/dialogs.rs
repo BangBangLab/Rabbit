@@ -68,7 +68,27 @@ fn keyboard_help(ui: &mut Ui, t: Palette, height: f32) {
 fn actions(ui: &mut Ui, t: Palette, dialog: &Dialog) -> Answer {
     let mut answer = Answer::Wait;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if matches!(*dialog, Dialog::Reload(_)) {
+        if let Dialog::DefaultEditor(checked) = dialog {
+            let label = if !checked {
+                "完成"
+            } else if cfg!(windows) {
+                "打开系统设置"
+            } else {
+                "确认设置"
+            };
+            if ui
+                .add_sized(
+                    [112., 32.],
+                    Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.button),
+                )
+                .clicked()
+            {
+                answer = Answer::Confirm;
+            }
+            if ui.add_sized([76., 32.], Button::new("取消")).clicked() {
+                answer = Answer::Cancel;
+            }
+        } else if matches!(*dialog, Dialog::Reload(_)) {
             if ui
                 .add_sized(
                     [118., 32.],
@@ -115,7 +135,7 @@ impl Rabbit {
     pub(super) fn standard_dialog(&mut self, ui: &Ui, t: Palette) {
         let screen = ui.max_rect();
         let ctx = ui.ctx();
-        let Some(dialog) = self.dialog.take() else {
+        let Some(mut dialog) = self.dialog.take() else {
             return;
         };
         let title = match dialog {
@@ -131,6 +151,7 @@ impl Rabbit {
             Dialog::Dirty(_) => "保存修改？",
             Dialog::Reload(_) => "重新加载文档？",
             Dialog::Error(_) => "无法完成操作",
+            Dialog::DefaultEditor(_) => "打开 Markdown 文稿",
             Dialog::Help => "键盘快捷键",
             Dialog::Reports => "转换记录",
         };
@@ -143,7 +164,12 @@ impl Rabbit {
                 ui.spacing_mut().item_spacing=vec2(10.,12.);
                 ui.add_space(2.);
                 ui.label(RichText::new(title).font(bold(19.)).color(t.ink));
-                match &dialog {
+                match &mut dialog {
+                    Dialog::DefaultEditor(checked)=>{
+                        ui.checkbox(checked,RichText::new("将 Rabbit 设为默认 Markdown 编辑器").font(bold(15.)).color(t.ink));
+                        let note = if *checked { crate::app::association::explanation() } else { "保留当前的打开方式。以后可以在偏好设置中更改。" };
+                        ui.label(RichText::new(note).color(t.minor));
+                    }
                     Dialog::Review(_)|Dialog::Bundle(_)=>(),
                     Dialog::Reports=>{retry=self.report_panel(ui,t,(screen.height()-234.).clamp(120.,550.));}
                     Dialog::Dirty(id)=>{
@@ -153,7 +179,7 @@ impl Rabbit {
                     }
                     Dialog::Reload(_)=>{ui.label("重新加载将放弃尚未保存的编辑。要保留两份内容，可以先取消并使用「比较磁盘版本」或「另存为」。");}
                     Dialog::Error(e)=>{
-                        ScrollArea::vertical().max_height(225.).show(ui,|ui|{ui.label(e);});
+                        ScrollArea::vertical().max_height(225.).show(ui,|ui|{ui.label(e.as_str());});
                     }
                     Dialog::Help=>keyboard_help(ui,t,screen.height()-205.),
                 }
@@ -168,6 +194,8 @@ impl Rabbit {
             self.preview_pdf(path);
         } else if answer == Answer::Wait {
             self.dialog = Some(dialog);
+        } else if let Dialog::DefaultEditor(checked) = dialog {
+            self.answer_default_editor(checked && answer == Answer::Confirm);
         } else if let Dialog::Reload(id) = dialog {
             if answer == Answer::Confirm && self.tab().id == id {
                 self.reload();

@@ -48,6 +48,7 @@ pub enum Completion {
 }
 
 pub enum Message {
+    DefaultEditor(Outcome<&'static str>),
     Done(Completion),
     BatchStarted(usize),
     BatchItem(super::batch::Item),
@@ -153,6 +154,8 @@ impl Rabbit {
         while let Ok(msg) = self.recv.try_recv() {
             match msg {
                 Message::Done(result) => self.completed(result),
+                Message::DefaultEditor(Ok(message)) => self.notice(message),
+                Message::DefaultEditor(Err(message)) => self.error(message),
                 Message::BatchStarted(count) => self.batch.started = count,
                 Message::BatchItem(item) => self.batch.reports.push(item),
                 Message::Disk {

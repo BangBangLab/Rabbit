@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Id,
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$TestInstall
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Resources.ps1"
@@ -31,11 +32,11 @@ try {
     & cargo test @argsList --all-targets
     if ($LASTEXITCODE) { throw "Tests failed: $Id" }
     $screens = @(Get-ChildItem -LiteralPath $env:RABBIT_PREVIEW -Filter '*.png' -File)
-    if ($screens.Count -lt 43 -or ($screens | Where-Object Length -lt 1024)) {
+    if ($screens.Count -lt 45 -or ($screens | Where-Object Length -lt 1024)) {
         throw 'Off-screen desktop tests did not produce all expected screenshots.'
     }
     Write-Host "$($screens.Count) off-screen renders passed for $Id"
-    & "$PSScriptRoot/Archive.ps1" -Id $Id -Triple $triple -BinDir "$root/target/$triple/release"
+    & "$PSScriptRoot/Archive.ps1" -Id $Id -Triple $triple -BinDir "$root/target/$triple/release" -Offline:$Offline -TestInstall:$TestInstall
 } finally {
     Pop-Location
 }

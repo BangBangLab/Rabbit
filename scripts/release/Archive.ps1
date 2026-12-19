@@ -6,7 +6,9 @@ param(
     [Parameter(Mandatory)][string]$Triple,
     [Parameter(Mandatory)][string]$BinDir,
     [string]$FontDir,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [switch]$Offline,
+    [switch]$TestInstall
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Resources.ps1"
@@ -75,8 +77,6 @@ switch ($system) {
     }
 }
 & "$PSScriptRoot/VerifyArchive.ps1" -Archive $archive -Id $Id -Triple $Triple -Version $version
-$digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-$destination = Join-Path $OutputDirectory $file
-[IO.File]::Move($archive, $destination, $true)
-[IO.File]::WriteAllText("$destination.sha256", "$digest  $file`n")
-Write-Host "$digest  $file"
+. "$PSScriptRoot/Artifact.ps1"
+& "$PSScriptRoot/Installers.ps1" -Id $Id -Base $base -Version $version -BinDir $BinDir -OutputDirectory $OutputDirectory -Offline:$Offline -TestInstall:$TestInstall
+Publish-RabbitArtifact $archive $OutputDirectory

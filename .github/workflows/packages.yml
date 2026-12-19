@@ -69,8 +69,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          packages=(fonts-dejavu-core libxkbcommon0 libgl1 libx11-6)
+          packages=(fonts-dejavu-core libxkbcommon0 libgl1 libx11-6 desktop-file-utils xdg-utils)
           if [[ "$BUILD_ID" == linux-x86 ]]; then
+            sudo dpkg --add-architecture i386
             packages+=(gcc-multilib libc6-i386 libc6-dev-i386)
           fi
           sudo apt-get -o Acquire::Retries=3 update
@@ -87,12 +88,13 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             .tools/fonts
-          key: package-v1-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'scripts/release/Resources.ps1') }}
+            .tools/wix5/*.nupkg
+          key: package-v2-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'scripts/release/Resources.ps1', 'scripts/release/windows/Setup.ps1') }}
       - name: Build, test, archive and verify extracted package
         shell: pwsh
         run: |
           rustc -vV
-          & ./scripts/release/Build.ps1 -Id $env:BUILD_ID
+          & ./scripts/release/Build.ps1 -Id $env:BUILD_ID -TestInstall
       - name: Upload verified package and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

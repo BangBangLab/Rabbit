@@ -42,7 +42,7 @@
 
 Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立索引。对超长内容可[按章节分卷导出](docs/分卷测试.md)。遇到磁盘文件被其他应用修改，可[并排核对差异](docs/screenshots/review.png)再决定如何合并。
 
-在 Ryzen 7 8845HS、32 GiB 内存的 Windows 电脑上，4 GiB 测试文稿在应用和文件缓存预热后，首屏离屏排版用时单栏 **6.01 毫秒**、分栏 **8.52 毫秒**。该数据只计首屏排版，不含冷启动和全文索引。[查看计时范围与复测方法](docs/性能测试.md)
+在 Ryzen 7 8845HS、32 GiB 内存的 Windows 电脑上，使用发行包字体复测 4 GiB 文稿时，应用和文件缓存预热后的首屏离屏排版用时单栏 **5.59 毫秒**、分栏 **10.90 毫秒**。该数据只计首屏排版，不含冷启动和全文索引。[查看计时范围与复测方法](docs/性能测试.md)
 
 桌面端和命令行均用 Rust 编写。正文、图表、格式转换与 OCR 在本机处理，无需浏览器、Node.js、Office、Pandoc 或在线识别服务。最近记录、阅读位置和草稿可在偏好中关闭。[了解保存与隐私](docs/使用指南.md#继续上次写作与隐私)
 
@@ -52,9 +52,11 @@ Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立
 
 | 系统 | 支持的架构 | 启动方式 |
 | --- | --- | --- |
-| Windows | AMD64、ARM64、x86 | 完整解压 ZIP，双击 `Rabbit.exe`。 |
-| macOS | Apple Silicon、Intel | 解压 ZIP，将 `Rabbit.app` 拖到“应用程序”，再打开。 |
-| Linux | AMD64、ARM64、x86 | 解压 `.tar.gz`，进入 `Rabbit` 目录，执行 `./rabbit`。 |
+| Windows | AMD64、ARM64、x86 | 双击 EXE 或 MSI 安装。用便携版时，完整解压 ZIP，双击 `Rabbit.exe`。 |
+| macOS | Apple Silicon、Intel | 打开 DMG，将 `Rabbit.app` 拖到“应用程序”。也提供 PKG 安装包和 ZIP。 |
+| Linux | AMD64、ARM64、x86 | 安装 DEB 后从应用菜单启动。也可解压 `.tar.gz`，进入 `Rabbit` 目录，执行 `./rabbit`。 |
+
+**默认编辑器可选。** Windows 安装完成页、macOS 与 Linux 安装版首次单独启动时，默认勾选“将 Rabbit 设为默认 Markdown 编辑器”。取消勾选即可保持当前打开方式。Windows 需要在系统设置中确认，macOS 可能再询问一次。以后可在偏好设置中重新选择。[查看设置方法](docs/发行说明.md#默认-markdown-编辑器)
 
 请保留随包的字体与离线识字模型。Windows 版未做商业代码签名，macOS 版使用本地签名，未经 Apple 公证，系统可能提示验证开发者。下载时可以用发布页的 `SHA256SUMS.txt` 核对文件。[查看系统要求及校验方法](docs/发行说明.md)
 
@@ -62,7 +64,7 @@ Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立
 
 ## 命令行
 
-在解压目录运行以下示例。Windows 可将 `./rabbit-cli` 写成 `.\rabbit-cli.exe`，macOS 使用 `./Rabbit.app/Contents/MacOS/rabbit-cli`。
+以下示例在便携包的解压目录运行。Windows 可将 `./rabbit-cli` 写成 `.\rabbit-cli.exe`，macOS 使用 `./Rabbit.app/Contents/MacOS/rabbit-cli`。
 
 ```sh
 ./rabbit-cli convert "docs/examples/研究笔记.md" "阅读版.pdf"

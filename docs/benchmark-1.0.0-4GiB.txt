@@ -1,0 +1,23 @@
+Microsoft Windows NT 10.0.26300.0
+AMD Ryzen 7 8845HS w/ Radeon 780M Graphics
+rustc 1.100.1 (20ddd0171 2026-11-25)
+dense 20000 headings/20000 code blocks/20000 footnotes/20000 references prose 100 edits: p50=119.800µs, p95=279.200µs, max=351.000µs
+dense 20000 headings/20000 code blocks/20000 footnotes/20000 references heading 100 edits: p50=111.000µs, p95=242.000µs, max=309.300µs
+Sampled peak working set: 39.89 MiB
+size=4096 MiB, lines=33554433, generated locally (warm filesystem cache), no GUI
+open=519.100µs, editor+first 40 lines incl. open=984.400µs, tail jump=141.200µs
+500 insertions + read current row: p50=1.800µs, p95=3.100µs, max=33.300µs
+elapsed incl. full outline, line index and edits=2.174s
+Sampled peak working set: 12.79 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, 4096 MiB, first=5.587ms
+256 random jumps: median=1.754ms, p95=2.543ms, max=3.238ms
+256 scroll frames: median=263.900µs, p95=520.500µs, max=840.500µs
+100 typing frames: median=257.100µs, p95=675.400µs, max=910.400µs
+Finished scans, all edits replayed in 2.264s
+Sampled peak working set: 60.27 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, split view, 4096 MiB, first=10.903ms
+256 random jumps: median=4.936ms, p95=6.773ms, max=7.263ms
+256 scroll frames: median=599.900µs, p95=1.176ms, max=1.906ms
+100 typing frames: median=587.100µs, p95=1.178ms, max=2.069ms
+Finished scans, all edits replayed in 3.245s
+Sampled peak working set: 61.50 MiB

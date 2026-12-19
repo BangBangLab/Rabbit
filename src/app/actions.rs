@@ -52,6 +52,7 @@ pub(super) enum Cmd {
     Zoom(i8),
     Scale(u16),
     Guide,
+    DefaultEditor,
     Help,
     Find(bool),
     Goto,
@@ -370,6 +371,7 @@ impl Rabbit {
                     self.add_tab(Tab::guide());
                 }
             }
+            Cmd::DefaultEditor => self.dialog = Some(Dialog::DefaultEditor(true)),
             Cmd::Help => self.dialog = Some(Dialog::Help),
             Cmd::Find(replace) => {
                 let active = self.active;
