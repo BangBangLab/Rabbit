@@ -1,14 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="0.85" y2="1">
-    <stop stop-color="#9084ff"/><stop offset="1" stop-color="#5e4edb"/>
-  </linearGradient>
-</defs>
-<rect width="128" height="128" rx="33" fill="url(#bg)"/>
-<path fill="#e2dfff" d="M64 65C49 53 33 34 39 24c7-12 26 4 35 29z"/>
-<path fill="#fff" d="M34 76c1-13 13-25 27-27C60 30 67 9 78 13c10 3 8 21 3 38 10 3 13 9 19 14 7 6 7 16 0 23-7 8-23 11-34 11H36c-7 0-11-4-11-9 0-6 3-11 9-14z"/>
-<path d="M42 97c0-13 8-25 21-25 12 0 20 8 20 18 0 9-7 14-17 14H43" fill="#fff"/>
-<circle cx="84" cy="68" r="4.5" fill="#5342c4"/>
-<path d="M55 99h11c7 0 12-4 12-10" fill="none" stroke="#8b7ce9" stroke-width="5" stroke-linecap="round"/>
-<circle cx="28" cy="82" r="10.5" fill="#fff"/>
+  <title>Rabbit Markdown</title>
+  <defs>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="100" y2="125">
+      <stop stop-color="#7368ff"/>
+      <stop offset=".53" stop-color="#5b44dd"/>
+      <stop offset="1" stop-color="#4229ab"/>
+    </linearGradient>
+    <linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="32" y1="15" x2="97" y2="107">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".63" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9e6ff"/>
+    </linearGradient>
+    <linearGradient id="curl" x1="84" y1="85" x2="94" y2="95" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c6bcff"/>
+      <stop offset="1" stop-color="#9d8ef6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tile)" d="M64 0 C91 0 104 0 115.6 11.6 C127.5 23.5 128 36 128 64
+      S127.5 104.5 115.6 116.4 S91 128 64 128 S24 128 12.4 116.4
+      S0 92 0 64 S.5 23.5 12.4 11.6 S37 0 64 0 Z"/>
+  <path fill="url(#paper)" d="M23 85 V75 C23 66 28 56 36 51
+      C32 43 22 22 34 18 C47 13 56 31 58 46 C63 45 67 45 71 46
+      C73 28 80 11 91 14 C102 17 98 37 91 51 C102 58 106 66 106 78
+      V84 L82 108 H44 Q23 108 23 85 Z"/>
+  <path fill="url(#curl)" d="M82 108V94C82 88 86 84 92 84H106Z"/>
+  <g fill="#33265f">
+    <rect x="41" y="64" width="9.5" height="12" rx="4.75"/>
+    <rect x="77.5" y="64" width="9.5" height="12" rx="4.75"/>
+  </g>
+  <path fill="none" stroke="#33265f" stroke-linecap="round" stroke-width="4.6" d="M59 77Q64 83 69 77"/>
 </svg>

@@ -142,7 +142,7 @@ impl Rabbit {
                 [art.width as usize, art.height as usize],
                 &art.rgba,
             ),
-            TextureOptions::LINEAR,
+            TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear)),
         );
         let (send, recv) = mpsc::channel();
         let args = if interactive {
