@@ -54,4 +54,6 @@ $inner = @(Get-ChildItem -LiteralPath "$Work/readback" -Recurse -File -Filter '*
 if ($inner.Count -ne 1 -or (Get-FileHash -LiteralPath $inner[0].FullName).Hash -ne (Get-FileHash -LiteralPath $msi).Hash) {
     throw 'Embedded MSI differs from standalone package.'
 }
-& "$PSScriptRoot/CheckMsi.ps1" -Path $msi -Arch $Arch -Version $Version -Base $Base
+# Isolate MSI COM objects so all database handles close before installation.
+& pwsh -NoProfile -File "$PSScriptRoot/CheckMsi.ps1" -Path $msi -Arch $Arch -Version $Version -Base $Base
+if ($LASTEXITCODE) { throw 'MSI metadata or UI checks failed' }

@@ -54,6 +54,9 @@ if ($system -eq 'windows') {
     & "$BinDir/examples/build_icon" $icon
     if ($LASTEXITCODE) { throw 'Icon generation failed.' }
     if ($system -eq 'macos') {
+        # A DMG or PKG installs the application by itself. Carry all notices
+        # inside the signed bundle as well as beside it in the portable ZIP.
+        Copy-Item -LiteralPath "$base/licenses" -Destination $resources -Recurse
         & "$PSScriptRoot/MacBundle.ps1" -App "$base/Rabbit.app" -Version $version -IconPng $icon
     } else {
         Copy-Item -LiteralPath $icon -Destination $base

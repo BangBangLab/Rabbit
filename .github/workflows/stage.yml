@@ -1,0 +1,91 @@
+name: Verify packages and fill an existing draft
+run-name: Verify packages from build ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        description: Successful eight-target package run ID on this exact main commit
+        type: string
+      draft_id:
+        required: false
+        description: Existing draft release ID. Leave blank for read-only verification.
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: draft-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check workflow, source, conclusion and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: pwsh
+        run: |
+          if ($env:RUN_ID -notmatch '^[1-9][0-9]+$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $run.path -ne '.github/workflows/packages.yml' -or
+              $run.head_sha -cne $env:GITHUB_SHA -or $run.head_branch -cne 'main' -or
+              $run.event -ne 'workflow_dispatch' -or $run.conclusion -ne 'success') {
+              throw 'Expected a successful manual package build of this exact main commit.'
+          }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Rabbit-*
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          path: .work/packages
+          digest-mismatch: error
+      - name: Verify every package and assemble the release
+        shell: pwsh
+        run: |
+          & ./scripts/release/Collect.ps1 -Artifacts "$PWD/.work/packages" -Directory "$PWD/dist/verified"
+          Push-Location dist/verified
+          sha256sum --check SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'Checksum verification failed' }
+          Get-Content SHA256SUMS.txt | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checked-release
+          path: dist/verified/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  stage:
+    needs: verify
+    if: inputs.draft_id != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checked-release
+          path: dist/verified
+          digest-mismatch: error
+      - name: Attach files to the draft and compare GitHub SHA-256 digests
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: ./scripts/release/Stage.ps1 -Directory "$PWD/dist/verified"

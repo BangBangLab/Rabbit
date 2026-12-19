@@ -26,9 +26,13 @@ fn installed(exe: &Path) -> bool {
     #[cfg(target_os = "linux")]
     return exe == Path::new("/usr/lib/rabbit-markdown/rabbit");
     #[cfg(target_os = "macos")]
-    return exe.ends_with("Contents/MacOS/rabbit")
-        && !exe.starts_with("/Volumes")
-        && !exe.iter().any(|piece| piece == "AppTranslocation");
+    {
+        // A ZIP unpacked into Downloads is still portable. Only request an
+        // association after the app is moved into an Applications folder.
+        let in_applications = exe.starts_with("/Applications")
+            || std::env::home_dir().is_some_and(|home| exe.starts_with(home.join("Applications")));
+        in_applications && exe.ends_with("Contents/MacOS/rabbit")
+    }
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         // Windows EXE and MSI use the same finish-page checkbox.
@@ -178,6 +182,14 @@ mod tests {
             assert!(!installed(Path::new(
                 "/Volumes/Rabbit/Rabbit.app/Contents/MacOS/rabbit"
             )));
+            assert!(!installed(Path::new(
+                "/Users/example/Downloads/Rabbit/Rabbit.app/Contents/MacOS/rabbit"
+            )));
+            if let Some(home) = std::env::home_dir() {
+                assert!(installed(
+                    &home.join("Applications/Rabbit.app/Contents/MacOS/rabbit")
+                ));
+            }
         }
     }
 }

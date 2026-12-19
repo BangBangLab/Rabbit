@@ -52,6 +52,24 @@ foreach ($kind in 'msi', 'exe') {
         $classes = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\RabbitMarkdown.Document'
         $command = (Get-Item -LiteralPath "$classes\shell\open\command").GetValue('')
         if ($command -ne "`"$installed\Rabbit.exe`" `"%1`"") { throw "Bad open command: $command" }
+        # Read the same registry view that this package registered. A Win32
+        # MSI writes its application capabilities to the 32-bit view on x64.
+        $view = if ($Arch -eq 'x86') { 'Registry32' } else { 'Registry64' }
+        $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
+        $registered = $machine.OpenSubKey('SOFTWARE\RegisteredApplications')
+        $handlers = $null
+        try {
+            $capabilities = $registered.GetValue('Rabbit Markdown')
+            if ($capabilities -ne 'Software\BangBangLab\Rabbit\Capabilities') { throw 'Missing RegisteredApplications entry' }
+            $handlers = $machine.OpenSubKey("$capabilities\FileAssociations")
+            foreach ($ext in '.md', '.markdown') {
+                if ($handlers.GetValue($ext) -ne 'RabbitMarkdown.Document') { throw "Missing association for $ext" }
+            }
+        } finally {
+            if ($handlers) { $handlers.Dispose() }
+            if ($registered) { $registered.Dispose() }
+            $machine.Dispose()
+        }
         $cli = Join-Path $installed 'rabbit-cli.exe'
         $reported = & $cli --version
         if ($LASTEXITCODE -or $reported -ne "Rabbit Markdown $Version") { throw 'Installed CLI failed' }

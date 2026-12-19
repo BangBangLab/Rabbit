@@ -56,7 +56,8 @@ switch ($system) {
     'macos' {
         $programs = Join-Path $Base 'Rabbit.app/Contents/MacOS'
         $resources = Join-Path $Base 'Rabbit.app/Contents/Resources'
-        $required += 'Rabbit.app/Contents/Resources/Rabbit.icns', 'Rabbit.app/Contents/_CodeSignature/CodeResources'
+        $required += 'Rabbit.app/Contents/Resources/Rabbit.icns', 'Rabbit.app/Contents/_CodeSignature/CodeResources',
+            'Rabbit.app/Contents/Resources/licenses/THIRD-PARTY.txt'
         $plist = Get-Content -LiteralPath "$Base/Rabbit.app/Contents/Info.plist" -Raw
         if (!$plist.Contains("<string>$Version</string>")) { throw 'Incorrect app version' }
     }
