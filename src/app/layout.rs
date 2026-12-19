@@ -118,19 +118,21 @@ pub struct Row {
     pub next: usize,
     pub last: bool,
     pub height: f32,
+    width: f32,
     pub texts: Vec<Mapped>,
     pub targets: Vec<Target>,
     pub paint: Vec<Paint>,
     pub(super) grid: Option<Arc<Grid>>,
 }
 impl Row {
-    fn new(l: &Line) -> Self {
+    fn new(l: &Line, width: f32) -> Self {
         Self {
             start: l.start,
             end: l.end,
             next: l.next,
             last: l.is_last(),
             height: 0.,
+            width,
             texts: vec![],
             targets: vec![],
             paint: vec![],
@@ -250,22 +252,32 @@ impl Row {
                 p.rect_filled(r.translate(off), 1, theme.selection);
             });
         }
-        if self.texts.is_empty()
-            && selected.start < self.next
-            && selected.end > self.start
-            && self.height > 0.
-        {
-            let r = p.clip_rect();
-            p.rect_filled(
-                bounds(
-                    origin.x,
-                    origin.y,
-                    (r.right() - origin.x).max(0.),
-                    self.height,
-                ),
-                4,
-                theme.selection,
-            );
+        if self.texts.is_empty() && self.height > 0. {
+            // A caret in the source pane also lies inside the preview's
+            // collapsed block. It should only produce a gutter marker.
+            let overlaps = |range: &Range<usize>| {
+                !range.is_empty() && range.start < self.next && range.end > self.start
+            };
+            let fill = if overlaps(&selected) {
+                theme.selection
+            } else {
+                let i = results.partition_point(|r| r.end <= self.start);
+                if !results[i..]
+                    .iter()
+                    .take_while(|r| r.start < self.next)
+                    .any(overlaps)
+                {
+                    return;
+                }
+                theme.found
+            };
+            let column = bounds(0., 0., self.width, self.height);
+            let rect = self
+                .targets
+                .iter()
+                .find(|t| matches!(t.action, Action::Media(..)))
+                .map_or(column, |t| column.intersect(t.rect));
+            p.rect_filled(rect.translate(off), 4, fill);
         }
     }
 }
@@ -325,7 +337,7 @@ impl Engine<'_> {
 
     pub fn row(&mut self, start: usize) -> Row {
         let l = self.edit.buf.line_from(start);
-        let mut row = Row::new(&l);
+        let mut row = Row::new(&l, self.width);
         let b = self.edit.syntax.block(l.start);
         if self.source {
             self.raw(&l, &mut row, true, b);

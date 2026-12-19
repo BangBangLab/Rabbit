@@ -17,6 +17,47 @@ fn shifted_slash_and_question_mark_toggle_split_without_changing_text() {
 }
 
 #[test]
+fn a_caret_inside_a_collapsed_formula_is_not_a_selection() {
+    let original = "开头\n\n$$\nx+1\n$$\n\n结尾";
+    let mut h = Harness::new(original);
+    h.key(Key::Slash, CTRL);
+    h.key(Key::Slash, CTRL_SHIFT);
+    let x = original.find('x').unwrap();
+    h.click(h.pos(x));
+    h.until(|h| h.app.media.ready());
+    h.idle();
+    let figure = h.other().rows.iter().find(|r| r.row.has(x)).unwrap();
+    let hit = figure
+        .row
+        .targets
+        .iter()
+        .find(|t| matches!(t.action, Action::Media(..)))
+        .unwrap()
+        .rect
+        .translate(figure.origin.to_vec2());
+    let fills = |h: &mut Harness| {
+        let frame = h.send(Modifiers::NONE, vec![]);
+        frame
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                Shape::Rect(r)
+                    if r.fill == Palette::new(false).selection && r.rect.intersects(hit) =>
+                {
+                    Some(r.rect)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(h.editor().sel.empty());
+    assert!(fills(&mut h).is_empty());
+    h.key(Key::ArrowRight, Modifiers::SHIFT);
+    assert_eq!(h.editor().selected(), "x");
+    assert_eq!(fills(&mut h), vec![hit]);
+}
+
+#[test]
 fn folding_while_source_has_focus_keeps_both_panes_distinct() {
     let mut h = Harness::new("# 章\n内容\n## 后续\n第二段");
     h.key(Key::Slash, CTRL);
