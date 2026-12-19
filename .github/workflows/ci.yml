@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: '1.100.1'
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  test:
+    name: Test / ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            runner: ubuntu-24.04
+          - platform: Windows
+            runner: windows-2025
+          - platform: macOS
+            runner: macos-15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          $components = if ($IsLinux) { @('--component', 'rustfmt,clippy') } else { @() }
+          rustup toolchain install $env:RUST_VERSION --profile minimal --no-self-update @components
+          if ($LASTEXITCODE) { throw 'Rust installation failed.' }
+          "RUSTUP_TOOLCHAIN=$env:RUST_VERSION" >> $env:GITHUB_ENV
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+      # Cargo 1.100 keeps dependencies and test executables in per-crate
+      # directories. Skip our own binaries so the cache only holds dependencies.
+      - name: Cache dependencies and checked fonts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            .tools/fonts
+            target/release/build/*
+            !target/release/build/rabbit-markdown
+            !target/release/build/rabbit-macos
+          key: ci-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'platform/macos/Cargo.toml', 'scripts/release/Resources.ps1') }}
+      - name: Prepare SDK, fonts and models
+        run: |
+          . ./scripts/release/Resources.ps1
+          . ./scripts/release/Environment.ps1
+          $triple = (& rustc -vV | Select-String '^host: (.+)$').Matches[0].Groups[1].Value
+          Initialize-RabbitBuild $PWD.Path $triple
+          foreach ($name in 'RABBIT_FONT_DIR', 'RABBIT_MODEL_DIR') {
+            "$name=$([Environment]::GetEnvironmentVariable($name))" >> $env:GITHUB_ENV
+          }
+          if ($IsMacOS) { "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV }
+          if ($IsWindows) { Split-Path -Parent (Get-Command rc.exe).Source >> $env:GITHUB_PATH }
+      - name: Check Rust lints
+        if: runner.os == 'Linux'
+        run: cargo clippy --frozen --release --all-targets -- -D warnings
+      - name: Test desktop, library, CLI and examples
+        run: cargo test --release --frozen --all-targets
+      - name: Test the CLI without desktop features
+        if: runner.os == 'Linux'
+        run: cargo test --release --frozen --no-default-features --lib --test cli --test merge
