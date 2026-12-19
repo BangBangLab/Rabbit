@@ -113,6 +113,21 @@ pub enum Face {
     LatinBold,
 }
 pub fn font_path(face: Face) -> Option<PathBuf> {
+    // Portable archives ship two unmodified OFL fonts, including on machines
+    // where the language pack for Chinese has never been installed.
+    let bundled = match face {
+        Face::Body => Some("NotoSansCJKsc-Regular.otf"),
+        Face::Bold => Some("NotoSansCJKsc-Bold.otf"),
+        _ => None,
+    };
+    if let Some(name) = bundled
+        && let Some(root) = crate::resources::fonts()
+    {
+        let path = root.join(name);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
     let windows = std::env::var_os("WINDIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("C:/Windows"))
@@ -171,7 +186,7 @@ pub fn font_path(face: Face) -> Option<PathBuf> {
                 windows.join(name)
             }
         })
-        .find(|p| p.is_file())
+        .find(|p| p.is_absolute() && p.is_file())
 }
 pub fn font_data(face: Face) -> Option<Vec<u8>> {
     std::fs::read(font_path(face)?).ok()

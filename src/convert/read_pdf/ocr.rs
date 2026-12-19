@@ -10,26 +10,9 @@ use std::{
 };
 
 fn model_dir() -> Result<PathBuf> {
-    if let Some(root) = std::env::var_os("RABBIT_MODEL_DIR") {
-        return Ok(root.into());
-    }
-    let exe = std::env::current_exe()?;
-    let root = exe.parent().context("找不到安装目录")?.join("models");
-    if root.is_dir() {
-        return Ok(root);
-    }
-    // Cargo builds live beneath target/. Installed copies use their own
-    // adjacent models directory and never load a model from a document.
-    for dir in exe.ancestors().take(9) {
-        if dir.file_name().is_some_and(|s| s == "target")
-            && let Some(parent) = dir.parent()
-            && parent.join("Cargo.toml").is_file()
-            && parent.join("models").is_dir()
-        {
-            return Ok(parent.join("models"));
-        }
-    }
-    anyhow::bail!("没有找到离线文字识别模型。请将便携包内的 models 文件夹放在 Rabbit.exe 旁边。")
+    crate::resources::models().context(
+        "没有找到离线识字模型。请完整解压 Rabbit，保留随程序提供的 models 目录，或设置 RABBIT_MODEL_DIR。"
+    )
 }
 fn engine() -> Result<&'static Mutex<Engine>> {
     static ENGINE: OnceLock<Result<Mutex<Engine>, String>> = OnceLock::new();

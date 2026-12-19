@@ -10,11 +10,11 @@ use resvg::tiny_skia;
 const SIZES: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 const SVG: &str = include_str!("../assets/rabbit.svg");
 
-fn master() -> Result<RgbaImage> {
+fn master(side: u32) -> Result<RgbaImage> {
     let tree = rabbit_markdown::media::vector(SVG)?;
     let size = tree.size();
     ensure!(size.width() == size.height(), "Rabbit icon must be square");
-    let mut pixels = tiny_skia::Pixmap::new(512, 512).unwrap();
+    let mut pixels = tiny_skia::Pixmap::new(side, side).unwrap();
     let scale = pixels.width() as f32 / size.width();
     resvg::render(
         &tree,
@@ -43,7 +43,12 @@ fn frame(master: &RgbaImage, side: u32) -> RgbaImage {
 }
 
 fn main() -> Result<()> {
-    let master = master()?;
+    if let Some(output) = std::env::args_os().nth(1) {
+        // Feed iconutil or a Linux desktop entry without rewriting the ICO.
+        frame(&master(1024)?, 1024).save_with_format(output, image::ImageFormat::Png)?;
+        return Ok(());
+    }
+    let master = master(512)?;
     let mut icons = vec![];
     for side in SIZES {
         let pixels = frame(&master, side);
@@ -66,7 +71,7 @@ fn explorer_icons_match_the_desktop_svg() -> Result<()> {
         usize::from(u16::from_le_bytes([ico[4], ico[5]])),
         SIZES.len()
     );
-    let source = master()?;
+    let source = master(512)?;
     for (entry, side) in ico[6..].chunks_exact(16).zip(SIZES) {
         // ICO uses zero for the largest (256 px) dimension.
         assert_eq!(&entry[..2], &[side as u8; 2]);

@@ -1,6 +1,9 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Platform = 'x86_64-pc-windows-gnu')
+param(
+    [string]$Platform = 'x86_64-pc-windows-gnu',
+    [string]$OutputPath = 'licenses/THIRD-PARTY.txt'
+)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $project
@@ -56,6 +59,9 @@ try {
             if ($p.name -in 'adobe-cmap-parser','type1-encoding-parser','pdf-extract') {$pdf}
             if ($p.name -in 'ecolor','eframe','egui','egui-winit','egui_glow','emath','epaint','epaint_default_fonts') {$egui}
             if ($p.name -eq 'clipboard-win') {$boost}
+            if ($p.license -eq 'MIT' -and ($p.repository -eq 'https://github.com/madsmtm/objc2' -or $p.name -eq 'dispatch')) {
+                Register-RabbitLicense 'licenses/objc2-MIT.txt'
+            }
             if ($p.license -like '*Apache-2.0*') {$apache}
         ) | Sort-Object -Unique
         if (!$ids){throw "No license for $key ($($p.license))"}
@@ -67,7 +73,8 @@ try {
     for ($i=0; $i -lt $content.Count; $i++) {
         [void]$out.AppendLine().AppendLine("======== [$($i+1)] ========").AppendLine().AppendLine($content[$i])
     }
-    [IO.File]::WriteAllText((Join-Path $project 'licenses/THIRD-PARTY.txt'), $out.ToString(), [Text.UTF8Encoding]::new($false))
+    $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
+    [IO.File]::WriteAllText($destination, $out.ToString(), [Text.UTF8Encoding]::new($false))
     Write-Host "Collected notices for $($count-1) dependencies and additional assets."
 }
 finally { Pop-Location }

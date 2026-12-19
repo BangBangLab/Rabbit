@@ -7,6 +7,7 @@ pub mod edit;
 pub mod media;
 pub mod merge;
 pub mod recovery;
+mod resources;
 pub mod search;
 pub mod storage;
 pub mod syntax;

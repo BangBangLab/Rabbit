@@ -2,7 +2,7 @@
 
 打开扫描 PDF 或选择图片识字时，Rabbit 通过 Rust 的 qppocr 在本机加载 PP-OCRv6 small。正常打开 Markdown、渲染图表和转换文字 PDF 无需加载模型。应用不会联网下载模型，也不会上传文稿。
 
-请保留与可执行文件同级的 `models/small/` 目录。若需要共享已校验的模型，可以把环境变量 `RABBIT_MODEL_DIR` 指向包含 `small` 子目录的文件夹。
+请保留与可执行文件同级的 `models/small/` 目录。macOS 应用将其放在 `Rabbit.app/Contents/Resources/` 下。若需要共享已校验的模型，可以把环境变量 `RABBIT_MODEL_DIR` 指向包含 `small` 子目录的文件夹。
 
 ## 来源与完整性
 

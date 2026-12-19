@@ -230,7 +230,7 @@ pub fn open_progress(
         bail!("请选择一个文件。");
     }
     let stamp = Stamp::from(meta);
-    let len = usize::try_from(stamp.len)?;
+    let len = usize::try_from(stamp.len).context("文件过大，请使用 64 位版 Rabbit 打开。")?;
     let mut data = vec![0; len.min(64 * 1024 + 8)];
     file.read_exact(&mut data)?;
     if len < PAGED_FROM {
@@ -354,6 +354,10 @@ pub fn parent(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 pub fn config_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home).join("Library/Application Support/RabbitMarkdown");
+    }
     std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
         .map(PathBuf::from)

@@ -12,6 +12,9 @@ try {
     }
     $hostInfo=(& rustc -vV | Select-String '^host: (.+)$').Matches.Groups[1].Value
     if ($hostInfo -notlike 'x86_64-pc-windows-*') { throw 'Run this packaging script on Windows x64.' }
+    . "$PSScriptRoot/release/Resources.ps1"
+    $env:RABBIT_FONT_DIR = Join-Path $root '.tools/fonts'
+    Initialize-RabbitFonts $env:RABBIT_FONT_DIR -Offline:$Offline
     $argsList=@('--locked')
     if ($Offline) {$argsList+='--offline'}
     if (!$SkipChecks) {
@@ -26,14 +29,7 @@ try {
     if ($LASTEXITCODE) {throw 'Build failed'}
     & "$PSScriptRoot/Notices.ps1" -Platform $hostInfo
 
-    $modelHashes=@{
-        'det.onnx'='d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e'
-        'rec.onnx'='5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634'
-        'dict.txt'='b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d'
-    }
-    foreach ($entry in $modelHashes.GetEnumerator()) {
-        if ((Get-FileHash -LiteralPath "models/small/$($entry.Key)" -Algorithm SHA256).Hash -ne $entry.Value) {throw "Model hash mismatch: $($entry.Key)"}
-    }
+    Assert-RabbitHashes "$root/models/small" $modelHashes
     $dist=Join-Path $root 'dist'
     $install=Join-Path $dist 'Rabbit'
     [void][IO.Directory]::CreateDirectory($install)
@@ -63,6 +59,8 @@ try {
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
         [IO.File]::Copy((Join-Path $root $file),$to,$true)
     }
+    Copy-RabbitFonts $env:RABBIT_FONT_DIR "$install/fonts"
+    $shared += @($fontHashes.Keys | Sort-Object | ForEach-Object { "fonts/$_" })
     $binaries=@('Rabbit.exe','rabbit-cli.exe')
     foreach ($bin in $binaries) {
         $built=(Resolve-Path -LiteralPath "target/release/$bin").Path
@@ -71,7 +69,7 @@ try {
             [IO.File]::Copy($built,$to,$true)
         }
     }
-    $sources=@(Get-RabbitFiles @('Cargo.toml','Cargo.lock','build.rs','.gitignore','.gitattributes','README.md','src','vendor','examples','tests','assets','models','docs','licenses','scripts'))
+    $sources=@(Get-RabbitFiles @('Cargo.toml','Cargo.lock','build.rs','.gitignore','.gitattributes','.github','README.md','src','vendor','examples','tests','assets','models','docs','licenses','scripts'))
     $hashes=@(
         New-RabbitArchive 'Rabbit-Windows-x64.zip' $install 'Rabbit' ($binaries+$shared)
         New-RabbitArchive 'Rabbit-source.zip' $root 'Rabbit' $sources
