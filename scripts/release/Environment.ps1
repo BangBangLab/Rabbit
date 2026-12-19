@@ -22,8 +22,13 @@ function Initialize-RabbitBuild(
     $env:RABBIT_MODEL_DIR = Join-Path $Project 'models'
     Assert-RabbitHashes "$env:RABBIT_MODEL_DIR/small" $modelHashes
     Initialize-RabbitFonts $env:RABBIT_FONT_DIR -Offline:$Offline
-    $fetch = @('fetch', '--locked', '--target', $Triple)
-    if ($Offline) { $fetch += '--offline' }
-    & cargo @fetch
-    if ($LASTEXITCODE) { throw "Could not fetch locked dependencies for $Triple" }
+    # Proc macros and build scripts run on the host even for a 32-bit package.
+    $hostTriple = (& rustc -vV | Select-String '^host: (.+)$').Matches[0].Groups[1].Value
+    if (!$hostTriple) { throw 'Could not determine the Rust host triple.' }
+    foreach ($platform in (@($Triple, $hostTriple) | Select-Object -Unique)) {
+        $fetch = @('fetch', '--locked', '--target', $platform)
+        if ($Offline) { $fetch += '--offline' }
+        & cargo @fetch
+        if ($LASTEXITCODE) { throw "Could not fetch locked dependencies for $platform" }
+    }
 }
