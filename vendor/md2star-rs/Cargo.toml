@@ -1,0 +1,129 @@
+# md2star-rs — Markdown → DOCX, PPTX and PDF, and Office files back to Markdown, in pure
+# Rust: no Pandoc, no LibreOffice, no subprocess.
+#
+# The Python `md2star` wraps Pandoc; this port keeps its goal (Markdown in, a faithful
+# Office document out) and reaches it in process: `pulldown-cmark` → our AST → our own
+# WordprocessingML and PresentationML writers (and Typst, in memory, for PDF). The payoff
+# is a library that compiles for iOS and Android and a single static binary — see
+# README.md for what is ported and what is not.
+[package]
+name = "md2star-rs"
+version = "0.5.0"
+edition = "2021"
+# Verified, not guessed: `cargo test --all` passes on a real 1.88.0 toolchain and fails on
+# 1.85.0. The floor comes from the dependency tree (image, time, zip), not from this
+# crate's own code; the 1.74 declared until 0.4.3 had quietly stopped being true.
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Markdown → DOCX, PPTX and PDF, and DOCX/PPTX back to Markdown, in pure Rust: no Pandoc, no LibreOffice, no subprocess. Citations, native equations, template-driven slide layouts, a deck audit. The cross-device port of md2star."
+repository = "https://github.com/warith-harchaoui/md2star-rs"
+homepage = "https://deraison.ai/ai-helpers"
+documentation = "https://docs.rs/md2star-rs"
+authors = ["Warith HARCHAOUI <warithmetics@deraison.ai>"]
+readme = "README.md"
+keywords = ["markdown", "docx", "pptx", "pdf", "pandoc-free"]
+categories = ["command-line-utilities", "text-processing"]
+
+# The library is the reusable core (also the future WASM entry point); the two binaries are
+# the `md2docx` / `md2pptx` CLIs that mirror the original md2star command names.
+[lib]
+name = "md2star_rs"
+path = "src/lib.rs"
+
+[[bin]]
+# Named after the crate, and therefore unable to collide with anything the
+# Python `md2star` installs. `md2docx` and `md2pptx` below keep working
+# unchanged — this adds a certain option rather than removing a familiar one.
+name = "md2star-rs"
+path = "src/bin/md2star-rs.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "md2docx"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "md2pptx"
+path = "src/bin/md2pptx.rs"
+required-features = ["cli"]
+
+[features]
+# On by default so `cargo install md2star-rs` still yields the three binaries.
+# Library consumers turn it off with `default-features = false`.
+default = ["cli", "svg"]
+cli = ["dep:clap"]
+# SVG images in DOCX get the PNG fallback Word requires, rasterised in process by resvg
+# (pure Rust). Without it an SVG is embedded behind a transparent placeholder.
+svg = ["dep:resvg"]
+# In-process PDF output (src/pdf.rs): Markdown → Typst markup → PDF, compiled in memory
+# by the typst crates with embedded fonts. Raises the MSRV to 1.92 for this feature only
+# (Typst 0.15's floor); everything else keeps 1.88.
+pdf = ["dep:typst", "dep:typst-pdf", "dep:typst-layout", "dep:typst-assets"]
+# Mermaid → SVG in process (src/mermaid.rs), used by the writers when compiled in.
+mermaid = ["dep:mermaid-rs-renderer"]
+# Fetch `http(s)://` images (still opt-in per conversion: --allow-remote-images).
+# Off by default: the core makes no network access and needs no TLS stack.
+net = ["dep:ureq"]
+# Model-assisted layout selection through an OpenAI-compatible endpoint (src/llm.rs).
+llm = ["net", "dep:serde_json"]
+
+[dependencies]
+# CommonMark + GFM reader. We drive it in *event* mode and fold the flat event stream into
+# our own block/inline AST, exactly the reader/writer seam Pandoc uses internally.
+pulldown-cmark = { version = "0.13", default-features = false }
+# Typed error enums for the library surface — no stringly-typed errors leaking to callers.
+thiserror = "2"
+# Argument parsing for the binaries (derive keeps the CLI declaration close to the struct
+# it fills). Optional behind the default `cli` feature, as in every other crate of the
+# suite: a library consumer of `md2star_rs` must not compile an argument parser it never
+# calls. `default-features = false` drops it.
+clap = { version = "4", features = ["derive"], optional = true }
+# Every OOXML container (DOCX, PPTX, templates read back) is a zip. Deflate only: zip's
+# default features compile bzip2 and zstd from C, which a pure-Rust core for iOS/Android
+# cannot carry. The PPTX writer packs with a fixed entry mtime for byte-idempotence.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# YAML front matter. Pure Rust, YAML 1.2, no serde: we convert its tree to our own
+# `MetaValue` so the AST does not leak a third-party type.
+yaml-rust2 = { version = "0.13", default-features = false }
+# Image format + pixel size from the header bytes only (no decoding), pure Rust, no deps.
+imagesize = "0.15"
+# `data:` URIs embed images as base64.
+base64 = "0.22"
+# Reading OOXML back (twin, audit, PPTX templates): one streaming XML reader for all three.
+quick-xml = "0.41"
+# HTTP for remote images (feature `net`), with bounded timeouts. rustls, no OpenSSL.
+ureq = { version = "3", optional = true }
+
+# --- phase 2: each port appends its own dependencies below its marker, nowhere else ---
+# DOCX port:
+# SVG → PNG for the raster fallback Word needs under an SVG picture (feature `svg`). Pure
+# Rust (usvg + tiny-skia); no system fonts from memory maps, no compressed `.svgz`, no
+# raster images embedded inside SVGs: what diagrams in documents need, nothing else.
+resvg = { version = "0.49", default-features = false, features = ["text", "system-fonts"], optional = true }
+# PPTX port:
+# Font metrics for fitting text into placeholders: the theme fonts' real advance widths
+# (cmap + hmtx), pure Rust, no_std-capable; only `std` is enabled (no OpenType layout,
+# no variable-font machinery). Without a font file the documented fallback applies.
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
+# The OpenAI-compatible chat client of `--smart-layout` (feature `llm`): requests and
+# answers are JSON.
+serde_json = { version = "1", optional = true }
+# twin + PDF port:
+# Typst as a library: the compiler, its PDF exporter, its layout engine (where
+# `PagedDocument` lives) and its fonts (Libertinus Serif, New Computer Modern + Math,
+# DejaVu Sans Mono), embedded so a phone needs no system font. Pure Rust except `psm`
+# (via `stacker`), which assembles stack-switching code with the target's C toolchain.
+typst = { version = "0.15", optional = true }
+typst-pdf = { version = "0.15", optional = true }
+typst-layout = { version = "0.15", optional = true }
+typst-assets = { version = "0.15", features = ["fonts"], optional = true }
+# Mermaid → SVG without a browser. `default-features = false` drops its CLI and the
+# resvg-based PNG output.
+mermaid-rs-renderer = { version = "0.3", default-features = false, optional = true }
+
+[dev-dependencies]
+# Write generated .docx files into a throwaway dir instead of polluting the repo.
+tempfile = "3"
+# Crack open the produced .docx (a zip) in tests to assert on `word/document.xml`.
+zip = { version = "2", default-features = false, features = ["deflate"] }

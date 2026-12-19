@@ -1,0 +1,385 @@
+//! No native handles, window server, or graphics driver needed. Test the same
+//! layout code egui sends to the desktop renderer. The small software painter
+//! below writes optional visual regression fixtures for local development.
+use super::*;
+use rabbit_markdown::{convert::Format as Export, edit::Format};
+use std::collections::HashMap;
+use std::time::Duration;
+
+#[derive(Default)]
+struct Canvas {
+    textures: HashMap<TextureId, ColorImage>,
+}
+impl Canvas {
+    fn update(&mut self, out: &FullOutput) {
+        for (id, deltas) in &out.textures_delta.set {
+            for delta in deltas {
+                let ImageData::Color(data) = &delta.image;
+                if let Some([left, top]) = delta.pos {
+                    let dest = self.textures.get_mut(id).unwrap();
+                    let w = dest.width();
+                    for (y, src) in data.pixels().chunks(data.width()).enumerate() {
+                        let i = (y + top) * w + left;
+                        dest.pixels_mut()[i..i + src.len()].copy_from_slice(src);
+                    }
+                } else {
+                    self.textures.insert(*id, (**data).clone());
+                }
+            }
+        }
+    }
+    fn raster(&self, ctx: &Context, out: FullOutput, size: [usize; 2]) -> image::RgbaImage {
+        let [w, h] = size;
+        let mut pixels = vec![255u8; w * h * 4];
+        for clipped in ctx.tessellate(out.shapes, out.pixels_per_point) {
+            let epaint::Primitive::Mesh(mesh) = clipped.primitive else {
+                continue;
+            };
+            let clip = clipped
+                .clip_rect
+                .intersect(Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32)));
+            let Some(tex) = self.textures.get(&mesh.texture_id) else {
+                continue;
+            };
+            let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
+            for tri in mesh.indices.as_chunks::<3>().0 {
+                let [a, b, c] = tri.map(|i| mesh.vertices[i as usize]);
+                let area = cross(b.pos - a.pos, c.pos - a.pos);
+                if area.abs() < 0.00001 {
+                    continue;
+                }
+                let min = clip.min.max(a.pos.min(b.pos).min(c.pos));
+                let max = clip.max.min(a.pos.max(b.pos).max(c.pos));
+                for y in (min.y.floor() as usize)..(max.y.ceil() as usize) {
+                    for x in (min.x.floor() as usize)..(max.x.ceil() as usize) {
+                        let rel = pos2(x as f32 + 0.5003, y as f32 + 0.5001) - a.pos;
+                        let t = cross(rel, c.pos - a.pos) / area;
+                        let u = cross(b.pos - a.pos, rel) / area;
+                        let s = 1. - t - u;
+                        if t < 0. || u < 0. || s < 0. {
+                            continue;
+                        }
+                        let uv = a.uv.to_vec2() * s + b.uv.to_vec2() * t + c.uv.to_vec2() * u;
+                        let tx =
+                            (uv.x * tex.width() as f32 - 0.5).clamp(0., (tex.width() - 1) as f32);
+                        let ty =
+                            (uv.y * tex.height() as f32 - 0.5).clamp(0., (tex.height() - 1) as f32);
+                        let (ix, iy) = (tx as usize, ty as usize);
+                        let (fx, fy) = (tx.fract(), ty.fract());
+                        let at = |dx: usize, dy: usize| {
+                            tex.pixels()[(iy + dy).min(tex.height() - 1) * tex.width()
+                                + (ix + dx).min(tex.width() - 1)]
+                        };
+                        let [aa, bb, cc, dd] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                        let channel = |k: usize| {
+                            let color = a.color[k] as f32 * s
+                                + b.color[k] as f32 * t
+                                + c.color[k] as f32 * u;
+                            let upper = aa[k] as f32 * (1. - fx) + bb[k] as f32 * fx;
+                            let lower = cc[k] as f32 * (1. - fx) + dd[k] as f32 * fx;
+                            color * (upper * (1. - fy) + lower * fy) / 255.
+                        };
+                        let inv = 1. - channel(3) / 255.;
+                        let i = (y * w + x) * 4;
+                        for k in 0..3 {
+                            pixels[i + k] = (channel(k) + pixels[i + k] as f32 * inv).round() as u8;
+                        }
+                    }
+                }
+            }
+        }
+        image::RgbaImage::from_raw(w as u32, h as u32, pixels).unwrap()
+    }
+}
+
+fn render(ctx: &Context, app: &mut Rabbit, canvas: &mut Canvas, size: [usize; 2], name: &str) {
+    let [w, h] = size;
+    let mut out = FullOutput::default();
+    for frame in 0..60 {
+        let input = RawInput {
+            time: Some(ctx.input(|i| i.time) + 0.16),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32))),
+            max_texture_side: Some(8192),
+            ..Default::default()
+        };
+        out = ctx.run_ui(input, |ui| app.frame(ui));
+        canvas.update(&out);
+        out.textures_delta.clear();
+        if frame >= 2
+            && app.media.ready()
+            && !matches!(app.dialog.as_ref(),Some(Dialog::Review(panel)) if !panel.reviewing())
+            && !matches!(app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if !panel.ready())
+            && app.print.as_ref().is_none_or(|d| d.ready())
+            && (!app.volumes.visible || frame >= 6 && app.volumes.planned.is_some())
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!out.shapes.is_empty());
+    if let Some(dir) = std::env::var_os("RABBIT_PREVIEW") {
+        let path = std::path::Path::new(&dir);
+        std::fs::create_dir_all(path).unwrap();
+        canvas
+            .raster(ctx, out, size)
+            .save(path.join(format!("{name}.png")))
+            .unwrap();
+    }
+}
+
+#[test]
+fn editor_rendering() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    render(&ctx, &mut app, &mut canvas, [1220, 832], "editor");
+    app.apply(Cmd::Source);
+    render(&ctx, &mut app, &mut canvas, [1220, 832], "source");
+    app.apply(Cmd::Split);
+    render(&ctx, &mut app, &mut canvas, [1430, 890], "split");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "split-small");
+    app.apply(Cmd::Split);
+    app.apply(Cmd::Source);
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [1100, 760], "night");
+    app.apply(Cmd::Dark);
+    app.apply(Cmd::Find(true));
+    render(&ctx, &mut app, &mut canvas, [680, 580], "narrow");
+    app.find.dismiss();
+    app.tab_mut().view.jump(GUIDE.find("## 记录").unwrap());
+    render(&ctx, &mut app, &mut canvas, [1000, 675], "table");
+    app.apply(Cmd::Menu(Menu::Export, pos2(940., 51.), true));
+    render(&ctx, &mut app, &mut canvas, [1000, 675], "export");
+    app.menu = None;
+    app.apply(Cmd::Export(Export::Pdf));
+    render(&ctx, &mut app, &mut canvas, [1150, 840], "pdf");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "pdf-small");
+    app.print = None;
+    app.preview_pdf(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/examples/研究笔记.pdf"));
+    render(&ctx, &mut app, &mut canvas, [1150, 840], "import-pdf");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "import-pdf-small");
+    app.print = None;
+    app.reports
+        .record(std::path::Path::new("临时文稿.docx"), false, Ok(&vec![]));
+    app.reports.record(
+        std::path::Path::new("研究笔记.pdf"),
+        true,
+        Ok(&vec![
+            "已根据 PDF 标签、文字位置和字号恢复文档，请核对多栏、公式与表格。".into(),
+            "共导入 1 页，所选范围为 2。".into(),
+        ]),
+    );
+    app.apply(Cmd::Reports);
+    render(&ctx, &mut app, &mut canvas, [1080, 760], "reports");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "reports-small");
+    app.reports = Default::default();
+    app.dialog = None;
+    app.apply(Cmd::Help);
+    render(&ctx, &mut app, &mut canvas, [800, 620], "keys");
+    app.dialog = None;
+    app.apply(Cmd::Commands(false));
+    render(&ctx, &mut app, &mut canvas, [1100, 720], "commands");
+    app.commands = None;
+    app.apply(Cmd::Format(Format::Link));
+    render(&ctx, &mut app, &mut canvas, [1080, 742], "link");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "link-small");
+    app.link = None;
+    app.apply(Cmd::Gallery(gallery::Kind::Diagram));
+    render(&ctx, &mut app, &mut canvas, [1120, 780], "gallery");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "gallery-small");
+    app.gallery = None;
+    app.apply(Cmd::Gallery(gallery::Kind::Equation));
+    render(&ctx, &mut app, &mut canvas, [1120, 780], "equations");
+    app.gallery = None;
+    app.apply(Cmd::Batch);
+    render(&ctx, &mut app, &mut canvas, [1100, 740], "batch");
+    app.batch.add(
+        [
+            "写作入门.docx",
+            "项目记录.pdf",
+            "研究笔记.tex",
+            "阅读摘录.html",
+        ]
+        .map(PathBuf::from),
+    );
+    render(&ctx, &mut app, &mut canvas, [900, 680], "batch-files");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "batch-small");
+    app.batch.visible = false;
+    let start = GUIDE.find("flowchart").unwrap();
+    let tab = app.tab_mut();
+    tab.edit.mov(start, false);
+    tab.view.jump(GUIDE.find("## 把").unwrap());
+    tab.view.caret_changed();
+    render(&ctx, &mut app, &mut canvas, [1120, 760], "live-preview");
+    app.viewer=Some(viewer::Viewer::new(std::sync::Arc::new(art::Key::Diagram(
+        "flowchart TD\n    A[新建草稿] --> B{选择格式}\n    B -->|发布到网页| C[HTML]\n    B -->|打印| D[PDF]\n    B -->|协作| E[Word]".to_string(),false))));
+    render(&ctx, &mut app, &mut canvas, [980, 720], "diagram");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "diagram-small");
+    app.viewer = None;
+    app.tab_mut().view.jump(0);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("研究手册");
+    for (name, body) in [
+        (
+            "01 写作与整理/图文编辑.md",
+            "# 图文编辑\n在正文中直接修改公式，按住 Ctrl 点击即可查看大图。\n\n## 常用公式模板\n用模板录入分数、根号与矩阵。",
+        ),
+        (
+            "02 实验记录/测量方法.md",
+            "# 数据整理\n## 拟合方法\n把公式中的变量名写在表格第一列。",
+        ),
+        (
+            "03 发布/交稿清单.md",
+            "# 交稿清单\n- [ ] 核对公式编号和正文中的引用\n- [ ] 检查图注和导出后的分页",
+        ),
+        (
+            "参考资料/数学排版.md",
+            "# 数学排版\n\n行内公式适合短表达式，长等式可以单独占行。",
+        ),
+        ("项目计划.md", "# 时间安排\n\n完成图表与插图。"),
+    ] {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    app.open_folder(dir);
+    app.workspace.open(true, Some("公式".into()));
+    render(&ctx, &mut app, &mut canvas, [1110, 770], "workspace");
+    render(&ctx, &mut app, &mut canvas, [640, 420], "workspace-small");
+    app.workspace = workspace::Workspace::default();
+    let mut sheet = Tab::blank(3);
+    sheet.title = "实验记录.md".into();
+    sheet.edit = rabbit_markdown::edit::Editor::text(
+        "# 秋季种植观察\n\n## 样品记录\n\n| 编号 | 采样地点 | 备注 |\n| ---: | --- | --- |\n| 01 | 北侧温室 | 采样前两小时浇水，叶片鲜绿，茎部有少量水珠。 |\n| 02 | 东侧苗床 | 向阳侧光照充足<br>下次采样时复查东侧枝条。 |\n\n## 每日测量\n\n| 样品 | 周一 | 周二 | 周三 | 周四 | 周五 | 周六 | 周日 | 均值 | 湿度 | 编号 | 备注 |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |\n| 吊兰 | 20.1 | 21.3 | 22.5 | 23.2 | 25.3 | 25.9 | 25.9 | 23.5 | 60% | A | 温室 |\n| 文竹 | 18.0 | 18.5 | 18.8 | 19.6 | 20.7 | 21.0 | 22.0 | 19.8 | 68% | B | 苗床 |\n",
+    );
+    sheet.view.reveal = false;
+    sheet.view.focused = false;
+    app.add_tab(sheet);
+    render(&ctx, &mut app, &mut canvas, [1100, 735], "grid");
+    let mut draft = Tab::blank(4);
+    draft.title = "小组周报.md".into();
+    draft.edit = rabbit_markdown::edit::Editor::text(
+        "# 小组周报\n\n## 本周进展\n\n- [x] 整理访谈记录\n- [ ] 核对实验结果\n\n## 数据分析\n\n",
+    );
+    draft.edit.mov(draft.edit.buf.len(), false);
+    draft.view.input(
+        &ctx,
+        &mut draft.edit,
+        &[Event::Text("/".into())],
+        true,
+        true,
+        true,
+    );
+    app.add_tab(draft);
+    render(&ctx, &mut app, &mut canvas, [1080, 756], "quick");
+    let mut article = Tab::blank(5);
+    article.title = "写作手记.md".into();
+    let sample = "# 写作手记\n\n每天留一点时间，把脑海里的想法写下来。\n\n## 本周的阅读计划\n\n从书架上找出一本好书，读完以后写一份简短的笔记。\n\n- [x] 选好这周要读的书\n- [ ] 整理读书笔记里的关键段落\n- [ ] 把喜欢的句子分享给朋友\n\n> 阅读给我们材料，写作帮我们理清思路。";
+    article.edit = rabbit_markdown::edit::Editor::text(sample);
+    let start = sample.find("一本好书").unwrap();
+    article.edit.select(start, start + "一本好书".len());
+    article.edit.finish_visual_selection(None);
+    article.view.focused = true;
+    app.add_tab(article);
+    render(&ctx, &mut app, &mut canvas, [1060, 706], "selection");
+    let mut formula = Tab::blank(6);
+    formula.title = "数学手记.md".into();
+    let sample = "# 求和与积分\n\n把一个区间分成若干小段，先求和，再让每一段的长度趋近于零。\n\n$$\n\\int_0^1 x^2\\,dx=\\lim_{n\\to\\infty}\\sum_{k=1}^n \\frac{k^2}{n^3}\n$$\n\n## 计算极限\n\n先求前 $n$ 项的平方和，再除以 $n^3$。\n\n$$\nS_n = \n$$\n";
+    formula.edit = rabbit_markdown::edit::Editor::text(sample);
+    formula.edit.mov(sample.rfind("\n$$").unwrap(), false);
+    formula.view.input(
+        &ctx,
+        &mut formula.edit,
+        &[Event::Text(r"\f".into())],
+        true,
+        true,
+        true,
+    );
+    app.add_tab(formula);
+    render(&ctx, &mut app, &mut canvas, [1090, 780], "complete-math");
+    let mut code = Tab::blank(7);
+    code.title = "编程笔记.md".into();
+    code.edit = rabbit_markdown::edit::Editor::text(
+        "# 统计一组数的平均值\n\n空数组没有平均值，调用方需要单独处理这种情况。\n\n```rust\nfn mean(data: &[f64]) -> Option<f64> {\n    // 空数组不参与计算\n    if data.is_empty() {\n        return None;\n    }\n    Some(data.iter().sum::<f64>() / data.len() as f64)\n}\n```\n\n## 在 Python 中验证\n\n```python\nfrom statistics import mean\n\nsamples = [12, 18, 21]\nprint(f\"平均值为 {mean(samples):.1f}\")\n```\n\n> **复核清单**\n> - [x] 检查一般输入\n> - [ ] 补充空数组的测试\n",
+    );
+    code.view.reveal = false;
+    code.view.focused = false;
+    app.add_tab(code);
+    render(&ctx, &mut app, &mut canvas, [1130, 912], "code");
+    let caret = app.tab().edit.syntax.blocks[0].body.start;
+    app.tab_mut().edit.mov(caret, false);
+    app.apply(Cmd::Language);
+    render(&ctx, &mut app, &mut canvas, [1130, 822], "language");
+    app.commands = None;
+    let mut long = Tab::blank(8);
+    long.title = "城市里的自然观察.md".into();
+    long.edit = rabbit_markdown::edit::Editor::text(include_str!(
+        "../../docs/examples/城市里的自然观察.md"
+    ));
+    long.view.reveal = false;
+    long.view.focused = false;
+    app.add_tab(long);
+    render(&ctx, &mut app, &mut canvas, [1160, 866], "contents");
+    app.apply(Cmd::Volumes);
+    app.volumes.settings.level = 2;
+    app.volumes.parent = Some(PathBuf::from("写作手记").join("自然观察"));
+    render(&ctx, &mut app, &mut canvas, [1120, 810], "volumes");
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "volumes-small");
+    app.volumes = Default::default();
+    app.apply(Cmd::Dark);
+    app.apply(Cmd::Split);
+    render(&ctx, &mut app, &mut canvas, [680, 520], "contents-small");
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("观察计划.md");
+    let source = "# 城市里的自然观察\n\n## 周六的安排\n\n上午九点在公园东门集合，请带好笔记本。\n\n观察池塘边的蜻蜓和水鸟。\n\n- [ ] 准备相机\n- [ ] 整理观察表\n\n## 记录方法\n\n记录时间、天气和鸟类的活动。\n";
+    std::fs::write(&path, source).unwrap();
+    let (mut note, _) = Tab::open(&path).unwrap();
+    let local = source
+        .replace("公园东门", "湿地公园西门")
+        .replace("蜻蜓", "蝴蝶")
+        .replace("准备相机", "准备相机和望远镜");
+    note.edit.replace(0..source.len(), &local);
+    std::fs::write(
+        &path,
+        source
+            .replace("公园东门", "植物园南门")
+            .replace("水鸟", "白鹭")
+            .replace("时间、天气", "时间、温度、天气"),
+    )
+    .unwrap();
+    app.add_tab(note);
+    app.apply(Cmd::Compare);
+    render(&ctx, &mut app, &mut canvas, [1220, 832], "review");
+    assert!(matches!(app.dialog.as_ref(),Some(Dialog::Review(panel)) if panel.reviewing()));
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "review-small");
+
+    app.dialog = None;
+    app.apply(Cmd::Dark);
+    let path = dir.path().join("山间散步.md");
+    std::fs::write(&path,"# 山间散步\n\n## 湖边的早晨\n\n沿着碎石铺成的小路向北，阳光从树叶的缝隙中落下来。\n\n![北岸的日出](插图/北岸的日出.png)\n\n## 走进山谷\n\n![山谷](插图/山谷里的小路.png)\n\n![湖面][lake]\n\n[lake]: 插图/湖边的倒影.png\n\n![路线图](https://example.org/trail.png)\n").unwrap();
+    let art = dir.path().join("插图");
+    std::fs::create_dir(&art).unwrap();
+    for (title, sky, sun, land) in [
+        ("北岸的日出", "f3ca9c", "ffeed0", "81584f"),
+        ("山谷里的小路", "b3d4c9", "fff9cd", "3b625a"),
+        ("湖边的倒影", "b5cfea", "fcf9ec", "425577"),
+    ] {
+        let svg = format!(
+            r##"<svg width="380" height="254" xmlns="http://www.w3.org/2000/svg"><rect width="380" height="254" fill="#{sky}"/><circle cx="249" cy="97" r="43" fill="#{sun}"/><path d="M0,163L112,65L187,120L236,75L380,202V254H0Z" fill="#{land}" opacity=".55"/><path d="M0,107L155,171L325,93L380,124V254H0Z" fill="#{land}"/><path d="M191,175Q115,211 235,254H299Q116,211 191,175" fill="#{sun}"/></svg>"##
+        );
+        let bytes = rabbit_markdown::media::svg(&svg, 1.)
+            .unwrap()
+            .png()
+            .unwrap();
+        std::fs::write(art.join(format!("{title}.png")), bytes).unwrap();
+    }
+    app.add_tab(Tab::open(&path).unwrap().0);
+    app.apply(Cmd::Bundle);
+    render(&ctx, &mut app, &mut canvas, [1120, 790], "bundle");
+    assert!(matches!(app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()));
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "bundle-small");
+}

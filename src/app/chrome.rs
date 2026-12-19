@@ -1,0 +1,277 @@
+//! Window layout and overlay order. Individual components return a command.
+use super::{Cmd, Menu, Rabbit, model, theme::*};
+use eframe::egui::*;
+use egui_phosphor::regular as ph;
+use std::time::Instant;
+mod dialogs;
+mod header;
+mod menu;
+mod outline;
+mod sidebar;
+mod status;
+
+fn divider(p: &Painter, x: f32, y: f32, height: f32, color: Color32) {
+    p.vline(x, y..=y + height, Stroke::new(1., color));
+}
+fn line(p: &Painter, r: Rect, color: Color32) {
+    p.hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1., color));
+}
+fn menu_at(m: Menu, r: Rect, right: bool) -> Cmd {
+    let mut pos = if right {
+        r.right_bottom()
+    } else {
+        r.left_bottom()
+    };
+    pos.y += 5.;
+    Cmd::Menu(m, pos, right)
+}
+
+impl Rabbit {
+    pub(super) fn reading_bar(&self, ui: &Ui, t: Palette, area: Rect) {
+        let tab = self.tab();
+        let (Some(reading), Some(stamp)) = (&tab.reading, tab.stamp) else {
+            return;
+        };
+        let bytes = reading.bytes.load(std::sync::atomic::Ordering::Relaxed);
+        let fraction = (bytes as f64 / stamp.len.max(1) as f64).min(1.);
+        let r = bounds(area.left(), area.top(), area.width(), 40.);
+        let p = ui.painter();
+        p.rect_filled(r, 0, t.selected);
+        p.rect_filled(
+            bounds(r.left(), r.bottom() - 2., r.width() * fraction as f32, 2.),
+            0,
+            t.accent,
+        );
+        let cancel = bounds(r.right() - 81., r.top() + 5., 70., 29.);
+        let detail = if reading.cancelled() {
+            "正在停止读取…".to_owned()
+        } else if area.width() >= 630. {
+            format!(
+                "正在读取 {}  ·  {:.0}%      可先编辑开头，读完后即可保存全文",
+                model::size(stamp.len as usize),
+                fraction * 100.
+            )
+        } else {
+            format!(
+                "读取 {:.0}%   ·   可先编辑开头，读完后再保存",
+                fraction * 100.
+            )
+        };
+        glyph(
+            p,
+            pos2(r.left() + 24., r.center().y),
+            ph::FILE_TEXT,
+            18.,
+            t.accent,
+        );
+        short(
+            p,
+            pos2(r.left() + 41., r.center().y),
+            &detail,
+            font(13.),
+            t.ink,
+            r.width() - 132.,
+        );
+        let response = hover(
+            ui,
+            "stop-reading",
+            cancel,
+            "停止读取，已修改的开头将保留为独立摘录",
+        );
+        if response.hovered() {
+            p.rect_filled(cancel, 6, t.panel);
+        }
+        p.text(
+            cancel.center(),
+            Align2::CENTER_CENTER,
+            "取消读取",
+            font(13.),
+            t.accent,
+        );
+        if response.clicked() {
+            reading.cancel();
+        }
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(90));
+    }
+    pub(super) fn external_bar(&self, ui: &Ui, t: Palette, area: Rect) -> Option<Cmd> {
+        let r = bounds(area.left(), area.top(), area.width(), 44.);
+        let p = ui.painter();
+        p.rect_filled(r, 0, t.selected);
+        let removed = self.tab().external == Some(None);
+        let msg = if removed {
+            "文件已移动或暂时无法访问"
+        } else {
+            "磁盘上的文档已更改"
+        };
+        glyph(
+            p,
+            pos2(r.left() + 25., r.center().y),
+            ph::INFO,
+            18.,
+            t.accent,
+        );
+        label(p, pos2(r.left() + 43., r.center().y), msg, font(14.), t.ink);
+        let mut right = r.right() - 15.;
+        for (label, action) in [
+            ("暂时忽略", Cmd::Keep),
+            ("另存为…", Cmd::SaveAs),
+            ("重新加载", Cmd::Reload),
+            ("比较合并", Cmd::Compare),
+        ] {
+            if removed && matches!(action, Cmd::Reload | Cmd::Compare) {
+                continue;
+            }
+            let rect = bounds(right - 83., r.top() + 7., 83., 30.);
+            right -= 90.;
+            let response = hover(ui, ("file-change", label), rect, "");
+            let primary = matches!(action, Cmd::Compare);
+            if primary {
+                p.rect_filled(rect, 6, t.button);
+            } else if response.hovered() {
+                p.rect_filled(rect, 6, t.panel);
+            }
+            p.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                label,
+                font(13.),
+                if primary { Color32::WHITE } else { t.accent },
+            );
+            if response.clicked() {
+                return Some(action);
+            }
+        }
+        None
+    }
+    pub(super) fn chrome(&mut self, ui: &mut Ui, t: Palette) -> (Rect, Option<Cmd>) {
+        let full = ui.max_rect();
+        let p = ui.painter().clone();
+        p.rect_filled(full, 0, t.paper);
+        let mut cmd = None;
+        let side = self.prefs.sidebar && !self.focus_mode && full.width() >= 830.;
+        let sw = if side {
+            self.prefs.sidebar_width.min(full.width() - 596.)
+        } else {
+            0.
+        };
+        let status_height = if self.focus_mode { 0. } else { 33. };
+        let main = Rect::from_min_max(pos2(full.left() + sw, full.top()), full.max);
+        if side {
+            cmd = self
+                .sidebar(ui, t, bounds(full.left(), full.top(), sw, full.height()))
+                .or(cmd);
+        }
+        let head = if self.focus_mode { 0. } else { 57. };
+        let toolbar = if !self.focus_mode && self.prefs.toolbar {
+            45.
+        } else {
+            0.
+        };
+        if !self.focus_mode {
+            cmd = self
+                .header(
+                    ui,
+                    t,
+                    bounds(main.left(), main.top(), main.width(), head),
+                    side,
+                )
+                .or(cmd);
+            if toolbar > 0. {
+                cmd = self
+                    .format_bar(
+                        ui,
+                        t,
+                        bounds(main.left(), main.top() + head, main.width(), toolbar),
+                    )
+                    .or(cmd);
+            }
+            cmd = self
+                .status(
+                    ui,
+                    t,
+                    bounds(
+                        main.left(),
+                        main.bottom() - status_height,
+                        main.width(),
+                        status_height,
+                    ),
+                )
+                .or(cmd);
+        } else {
+            let r = bounds(main.right() - 52., main.top() + 13., 32., 32.);
+            if icon_button(
+                ui,
+                t,
+                "exit-focus",
+                r,
+                ph::CORNERS_IN,
+                "退出专注模式  F8",
+                false,
+            ) {
+                cmd = Some(Cmd::Focus);
+            }
+        }
+        let area = bounds(
+            main.left(),
+            main.top() + head + toolbar,
+            main.width(),
+            main.height() - head - toolbar - status_height,
+        );
+        (area, cmd)
+    }
+}
+impl Rabbit {
+    pub(super) fn overlays(&mut self, ui: &mut Ui, t: Palette, area: Rect) {
+        if self.dialog.is_none() && self.workspace.visible {
+            if let Some(location) = self.workspace.show(ui, t, self.interactive, &self.tabs) {
+                self.go_result(location);
+            } else if !self.workspace.visible {
+                self.tab_mut().view.focused = true;
+            }
+        }
+        if self.dialog.is_none()
+            && let Some(mut picker) = self.commands.take()
+        {
+            let (close, selected) = picker.show(self, t, ui);
+            if !close {
+                self.commands = Some(picker);
+            } else if let Some(cmd) = selected {
+                self.apply(cmd);
+            }
+        }
+        self.menu_popup(ui, t);
+        self.show_batch(ui, t);
+        self.show_volumes(ui, t);
+        self.show_viewer(ui, t);
+        self.show_gallery(ui, t);
+        self.show_link(ui, t);
+        self.show_print(ui, t);
+        self.standard_dialog(ui, t);
+        if self.dialog.is_some() {
+            return;
+        }
+        if self
+            .toast
+            .as_ref()
+            .is_some_and(|n| n.until <= Instant::now())
+        {
+            self.toast = None;
+        }
+        if let Some(toast) = &self.toast {
+            let p = ui.painter();
+            let g = p.layout(
+                toast.text.clone(),
+                font(13.5),
+                t.paper,
+                (area.width() - 80.).clamp(80., 540.),
+            );
+            let rect = Rect::from_center_size(
+                pos2(area.center().x, area.bottom() - 36. - g.size().y * 0.5),
+                g.size() + vec2(30., 18.),
+            );
+            p.rect_filled(rect, 9, t.ink);
+            p.galley(rect.min + vec2(15., 9.), g, t.paper);
+        }
+    }
+}

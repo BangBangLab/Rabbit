@@ -1,0 +1,73 @@
+[package]
+name = "rabbit-markdown"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Rabbit, a native Markdown workspace for writing, reading and conversion"
+default-run = "rabbit"
+
+[[bin]]
+name = "rabbit"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd", "dep:clipboard-win"]
+
+[dependencies]
+anyhow = "1"
+arboard = { optional = true, version = "3.7", default-features = false }
+base64 = "0.22"
+calamine = { version = "0.40", features = ["dates"] }
+csv = "1.4"
+docxleaf = "0.2.4"
+eframe = { optional = true, version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "clipboard", "links", "x11", "wayland"] }
+egui-phosphor = { version = "0.15", optional = true }
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+htmd = "0.8"
+imara-diff = { version = "0.2", default-features = false }
+hayro = { version = "0.10", default-features = false }
+hayro-ccitt = "0.6"
+hayro-jbig2 = { version = "0.5", default-features = false, features = ["std"] }
+hayro-jpeg2000 = { version = "0.6", default-features = false, features = ["std"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico", "tiff"] }
+krilla = "0.8.2"
+krilla-svg = "0.8.1"
+latex-rust = { version = "3.0.3", path = "vendor/latex-rust" }
+lopdf = { version = "0.42", default-features = false }
+lru = "0.16"
+md2star-rs = { version = "0.5", path = "vendor/md2star-rs", default-features = false }
+memchr = "2"
+percent-encoding = "2"
+mermaid-svg = "0.8"
+pdf-extract = "0.12.1"
+png = "0.18"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+qppocr = { version = "0.5.0", default-features = false, features = ["std", "parallel"] }
+regex = "1"
+resvg = { version = "0.47", default-features = false, features = ["text", "system-fonts"] }
+rfd = { version = "0.17", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+simdutf8 = "0.1"
+tempfile = "3"
+tiff = { version = "0.11.3", default-features = false, features = ["deflate","lzw","jpeg","fax"] }
+ttf-parser = "0.25"
+unicode-segmentation = "1"
+roxmltree = "0.21"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+clipboard-win = { version = "5.5", optional = true }
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+strip = true
+codegen-units = 8

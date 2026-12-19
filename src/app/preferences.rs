@@ -1,0 +1,80 @@
+//! User preferences. Missing keys are filled from defaults for older files.
+use anyhow::Result;
+use rabbit_markdown::{
+    convert,
+    storage::{self, Stamp},
+};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    pub dark: bool,
+    pub sidebar: bool,
+    pub toolbar: bool,
+    pub wide: bool,
+    pub line_nums: bool,
+    pub zoom: u16,
+    pub sidebar_width: f32,
+    pub recent: Vec<PathBuf>,
+    pub history: super::resume::History,
+    pub guide: bool,
+    pub recovery: bool,
+    pub auto_pairs: bool,
+    pub rich_paste: bool,
+    pub pdf: convert::pdf::PdfSettings,
+    pub slash: bool,
+    pub math_help: bool,
+    pub selection_tools: bool,
+}
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            dark: false,
+            sidebar: true,
+            toolbar: true,
+            wide: false,
+            line_nums: true,
+            zoom: 100,
+            sidebar_width: 228.,
+            recent: vec![],
+            history: Default::default(),
+            guide: true,
+            recovery: true,
+            auto_pairs: true,
+            rich_paste: true,
+            pdf: convert::pdf::PdfSettings::default(),
+            slash: true,
+            math_help: true,
+            selection_tools: true,
+        }
+    }
+}
+impl Preferences {
+    fn path() -> PathBuf {
+        storage::config_dir().join("preferences.json")
+    }
+    pub fn load() -> Self {
+        let mut prefs: Self = std::fs::read(Self::path())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        prefs.zoom = prefs.zoom.clamp(70, 220);
+        prefs.sidebar_width = prefs.sidebar_width.clamp(186., 385.);
+        prefs.recent.truncate(16);
+        prefs.sanitize_history();
+        if prefs.pdf.validate().is_err() {
+            prefs.pdf = Default::default();
+        }
+        prefs
+    }
+    pub fn store(&self) -> Result<()> {
+        let path = Self::path();
+        std::fs::create_dir_all(storage::parent(&path))?;
+        storage::atomic_write(&path, Stamp::read(&path), |w| {
+            serde_json::to_writer_pretty(w, self)?;
+            Ok(())
+        })?;
+        Ok(())
+    }
+}

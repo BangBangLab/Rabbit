@@ -1,0 +1,107 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt]{ctexart}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amsmath,amssymb,graphicx,xltabular,fvextra,needspace,hyperref}
+\usepackage[normalem]{ulem}
+\definecolor{RabbitInk}{HTML}{23283E}
+\definecolor{RabbitLink}{HTML}{5949B1}
+\definecolor{RabbitYellow}{HTML}{FFEFAC}
+\definecolor{RabbitTint}{HTML}{F0F2F9}
+\definecolor{RabbitGrid}{HTML}{C2C8DB}
+\arrayrulecolor{RabbitGrid}
+\renewcommand{\arraystretch}{1.14}
+\fvset{breaklines=true,breakanywhere=true,breaksymbolleft={},breaksymbolright={},breakanywheresymbolpre={},fontsize=\small,formatcom=\color{RabbitInk}}
+\DefineVerbatimEnvironment{RabbitCode}{Verbatim}{}
+\DeclareRobustCommand{\RabbitMark}[1]{\begingroup\setlength{\fboxsep}{1.5pt}\colorbox{RabbitYellow}{#1}\endgroup}
+\hypersetup{colorlinks=true,linkcolor=RabbitLink,urlcolor=RabbitLink}
+\ctexset{
+  section={format=\Large\bfseries\raggedright\color{RabbitInk},beforeskip=1.1em,afterskip=.5em},
+  subsection={format=\large\bfseries\raggedright\color{RabbitInk},beforeskip=.85em,afterskip=.35em},
+  subsubsection={beforeskip=.7em,afterskip=.3em}
+}
+\pagestyle{plain}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+\setlength{\emergencystretch}{1.5em}
+\begin{document}
+
+\Needspace{6\baselineskip}
+\section*{从斜率到面积}\label{rabbit-e4bb8ee6969ce78e87e588b0e99da2e7a7af}
+
+\hyperref[rabbit-e8afbbe68782e585ace5bc8f]{读懂公式} · \hyperref[rabbit-e695b4e79086e6809de8b7af]{整理思路} · \hyperref[rabbit-e6a0b8e5afb9e8aea1e7ae97]{核对计算}
+
+观察函数 \texttt{f(x) = x²}。起点在原点，沿曲线走到 \texttt{x = 1}。这条曲线下面的面积是多少？
+
+\Needspace{6\baselineskip}
+\subsection*{读懂公式}\label{rabbit-e8afbbe68782e585ace5bc8f}
+
+如果沿水平方向移动 $\Delta x$，函数值的增量为 $(x+\Delta x)^2-x^2$。把增量除以这段水平距离，再让距离趋近于零，可得切线的斜率。
+
+\[
+\begin{aligned}
+f'(x) &= \lim_{h\to 0}\frac{(x+h)^2-x^2}{h} \\
+     &= \lim_{h\to 0}(2x+h) = 2x
+\end{aligned}
+\]
+
+从 0 到 1 的面积可以通过积分得出。
+
+\[
+\text{面积}=\int_0^1 x^2\,dx = \frac{1}{3}
+\]
+
+\Needspace{12\baselineskip}
+\subsection*{整理思路}\label{rabbit-e695b4e79086e6809de8b7af}
+
+\begin{center}
+\includegraphics[width=393.7pt,height=0.65\textheight,keepaspectratio]{rabbit-assets/figure-001.png}
+\end{center}
+
+\begin{quote}
+在 Rabbit 中按住 Ctrl 点击图表可以放大，也可以把它保存为 PNG 或 SVG。
+
+\end{quote}
+
+\Needspace{6\baselineskip}
+\subsection*{核对计算}\label{rabbit-e6a0b8e5afb9e8aea1e7ae97}
+
+\begin{xltabular}{\linewidth}{|>{\raggedleft\arraybackslash}X|>{\raggedleft\arraybackslash}X|>{\raggedleft\arraybackslash}X|}
+\hline
+\rowcolor{RabbitTint}
+\textbf{等分数} & \textbf{中点近似面积} & \textbf{绝对误差} \\
+\hline
+\endhead
+1 & 0.250000 & 0.083333 \\
+\hline
+5 & 0.330000 & 0.003333 \\
+\hline
+10 & 0.332500 & 0.000833 \\
+\hline
+100 & 0.333325 & 0.000008 \\
+\hline
+\end{xltabular}
+
+\Needspace{8\baselineskip}
+% language=rust
+\begin{Verbatim}
+fn area(n: u32) -> f64 {
+    let width = 1.0 / f64::from(n);
+    (0..n)
+        .map(|i| ((f64::from(i) + 0.5) * width).powi(2) * width)
+        .sum()
+}
+\end{Verbatim}
+
+\begin{itemize}
+\setlength{\itemsep}{0.15em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+\item[$\boxtimes$] 确认面积为 $\frac{1}{3}$
+
+\item[$\square$] 试着把函数换成 $x^3$，比较数值结果
+
+\end{itemize}
+
+\hyperref[rabbit-e4bb8ee6969ce78e87e588b0e99da2e7a7af]{返回开头}
+
+\end{document}

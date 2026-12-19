@@ -1,0 +1,482 @@
+//! Slash commands do not capture typing. The prefix and filter remain plain
+//! document text until the writer explicitly selects an item.
+use super::*;
+struct Item {
+    icon: &'static str,
+    title: &'static str,
+    hint: &'static str,
+    aliases: &'static str,
+    snippet: &'static str,
+    field: &'static str,
+}
+const fn item(
+    icon: &'static str,
+    title: &'static str,
+    hint: &'static str,
+    aliases: &'static str,
+    snippet: &'static str,
+    field: &'static str,
+) -> Item {
+    Item {
+        icon,
+        title,
+        hint,
+        aliases,
+        snippet,
+        field,
+    }
+}
+const ITEMS: &[Item] = &[
+    item(
+        ph::TEXT_H_ONE,
+        "一级标题",
+        "H1",
+        "h1 heading title biaoti",
+        "# 一级标题",
+        "一级标题",
+    ),
+    item(
+        ph::TEXT_H_TWO,
+        "二级标题",
+        "H2",
+        "h2 heading section biaoti",
+        "## 小节标题",
+        "小节标题",
+    ),
+    item(
+        ph::LIST_CHECKS,
+        "任务清单",
+        "待办",
+        "todo task checklist daiban renwu",
+        "- [ ] 待办事项",
+        "待办事项",
+    ),
+    item(
+        ph::TABLE,
+        "表格",
+        "3 列",
+        "table grid biaoge",
+        "| 项目 | 说明 | 状态 |\n| --- | --- | --- |\n| 内容 | 补充说明 | 进行中 |\n| 示例 | 补充说明 | 已完成 |",
+        "项目",
+    ),
+    item(
+        ph::CODE_BLOCK,
+        "代码块",
+        "代码",
+        "code block daima",
+        "```\n代码\n```",
+        "代码",
+    ),
+    item(
+        ph::FUNCTION,
+        "数学公式",
+        "独立公式",
+        "formula latex math equation gongshi",
+        "$$\n\\frac{a}{b}\n$$",
+        "\\frac{a}{b}",
+    ),
+    item(
+        ph::FLOW_ARROW,
+        "流程图",
+        "Mermaid",
+        "mermaid graph flow diagram liucheng tu",
+        "```mermaid\nflowchart LR\n    A[开始] --> B[处理] --> C[完成]\n```",
+        "开始",
+    ),
+    item(
+        ph::QUOTES,
+        "引用",
+        "段落",
+        "quote blockquote yinyong",
+        "> 引用内容",
+        "引用内容",
+    ),
+    item(
+        ph::LIST_BULLETS,
+        "无序列表",
+        "项目符号",
+        "ul bullet list liebiao",
+        "- 列表项",
+        "列表项",
+    ),
+    item(
+        ph::LIST_NUMBERS,
+        "有序列表",
+        "自动编号",
+        "ol numbered list liebiao",
+        "1. 列表项",
+        "列表项",
+    ),
+    item(
+        ph::TEXT_H_THREE,
+        "三级标题",
+        "H3",
+        "h3 heading biaoti",
+        "### 三级标题",
+        "三级标题",
+    ),
+    item(
+        ph::LINK,
+        "超链接",
+        "网址",
+        "link url lianjie",
+        "[链接文字](https://)",
+        "https://",
+    ),
+    item(
+        ph::SIGMA,
+        "行内公式",
+        "LaTeX",
+        "inline formula latex math gongshi",
+        "$x^2$",
+        "x^2",
+    ),
+    item(
+        ph::MINUS,
+        "分隔线",
+        "水平线",
+        "divider rule hr fengexian",
+        "***\n",
+        "",
+    ),
+    item(
+        ph::LIST_DASHES,
+        "自动目录",
+        "跟随标题更新",
+        "toc mulu tableofcontents",
+        "[TOC]\n",
+        "",
+    ),
+    item(
+        ph::FILES,
+        "分页符",
+        "另起一页",
+        "page pagebreak break fenye huanye",
+        "<!-- pagebreak -->\n",
+        "",
+    ),
+    item(
+        ph::CODE_BLOCK,
+        "Rust 代码",
+        "Rust",
+        "rs rust code",
+        "```rust\nfn main() {\n    println!(\"你好，世界！\");\n}\n```",
+        "你好，世界！",
+    ),
+    item(
+        ph::CODE_BLOCK,
+        "Python 代码",
+        "Python",
+        "py python code",
+        "```python\nprint(\"你好，世界！\")\n```",
+        "你好，世界！",
+    ),
+    item(
+        ph::CODE_BLOCK,
+        "JavaScript 代码",
+        "JS",
+        "js javascript code",
+        "```javascript\nconsole.log('你好，世界！');\n```",
+        "你好，世界！",
+    ),
+    item(
+        ph::FLOW_ARROW,
+        "时序图",
+        "Mermaid",
+        "sequence mermaid shixu",
+        "```mermaid\nsequenceDiagram\n    读者->>编辑器: 打开笔记\n    编辑器-->>读者: 显示内容\n```",
+        "打开笔记",
+    ),
+    item(
+        ph::FLOW_ARROW,
+        "思维导图",
+        "Mermaid",
+        "mindmap mermaid siwei daotu",
+        "```mermaid\nmindmap\n  root((主题))\n    观察\n    分析\n    总结\n```",
+        "主题",
+    ),
+];
+pub(super) struct Quick {
+    math: Option<rabbit_markdown::edit::tex::Completion>,
+    at: usize,
+    query: String,
+    items: Vec<usize>,
+    current: usize,
+    first: usize,
+    pub rect: Rect,
+    revision: u64,
+}
+impl Quick {
+    pub fn is_math(&self) -> bool {
+        self.math.is_some()
+    }
+    pub fn formula(editor: &Editor) -> Option<Self> {
+        let menu = editor.math_completion()?;
+        Some(Self {
+            at: editor.sel.head,
+            query: String::new(),
+            items: (0..menu.choices.len()).collect(),
+            current: 0,
+            first: 0,
+            rect: Rect::NOTHING,
+            revision: editor.revision,
+            math: Some(menu),
+        })
+    }
+    pub fn start(editor: &Editor) -> Option<Self> {
+        let at = editor.sel.head.checked_sub(1)?;
+        if !editor.sel.empty()
+            || editor.buf.byte(at) != Some(b'/')
+            || (at > 0 && editor.buf.byte(at - 1) != Some(b'\n'))
+            || !matches!(editor.buf.byte(at + 1), None | Some(b'\r' | b'\n'))
+            || editor.syntax.block(at).is_some()
+        {
+            return None;
+        }
+        Some(Self {
+            at,
+            math: None,
+            query: String::new(),
+            items: (0..ITEMS.len()).collect(),
+            current: 0,
+            first: 0,
+            rect: Rect::NOTHING,
+            revision: editor.revision,
+        })
+    }
+    pub fn sync(&mut self, editor: &Editor) -> bool {
+        if let Some(menu) = &self.math {
+            return menu.valid(editor);
+        }
+        let head = editor.sel.head;
+        if !editor.sel.empty()
+            || !(self.at + 1..=self.at + 65).contains(&head)
+            || editor.buf.byte(self.at) != Some(b'/')
+            || !matches!(editor.buf.byte(head), None | Some(b'\r' | b'\n'))
+        {
+            return false;
+        }
+        if editor.revision == self.revision {
+            return true;
+        }
+        let q = editor.buf.text(self.at + 1..head).to_lowercase();
+        if q.contains(|c: char| !c.is_alphanumeric()) {
+            return false;
+        }
+        self.items.clear();
+        for (i, entry) in ITEMS.iter().enumerate() {
+            if q.is_empty()
+                || entry.title.to_lowercase().contains(&q)
+                || entry.hint.to_lowercase().contains(&q)
+                || entry
+                    .aliases
+                    .split_whitespace()
+                    .any(|part| part.starts_with(&q))
+            {
+                self.items.push(i);
+            }
+        }
+        if self.items.is_empty() {
+            return false;
+        }
+        self.items.sort_by_key(|&i| {
+            !ITEMS[i]
+                .aliases
+                .split_whitespace()
+                .any(|keyword| keyword == q)
+        });
+        self.first = 0;
+        self.current = 0;
+        self.query = q;
+        self.revision = editor.revision;
+        true
+    }
+    pub fn step(&mut self, back: bool) {
+        self.current =
+            (self.current + if back { self.items.len() - 1 } else { 1 }) % self.items.len();
+    }
+    pub fn insert(self, editor: &mut Editor) {
+        if let Some(menu) = self.math {
+            editor.accept_math(&menu, self.current);
+            return;
+        }
+        if editor.revision != self.revision || editor.sel.head != self.at + 1 + self.query.len() {
+            return;
+        }
+        let item = &ITEMS[self.items[self.current]];
+        let snippet = item.snippet.replace('\n', editor.newline);
+        let offset = if item.field.is_empty() {
+            snippet.len()
+        } else {
+            snippet.find(item.field).unwrap()
+        };
+        editor.replace(self.at..editor.sel.head, &snippet);
+        editor.select(self.at + offset, self.at + offset + item.field.len());
+    }
+    pub fn show(
+        &mut self,
+        ui: &Ui,
+        theme: Palette,
+        area: Rect,
+        caret: Rect,
+        media: &mut ArtCache,
+    ) -> bool {
+        let room = (area.bottom() - caret.bottom()).max(caret.top() - area.top());
+        let visible = (((room - 65.) / 35.).floor() as usize)
+            .clamp(2, 8)
+            .min(self.items.len());
+        let h = visible as f32 * 35. + 52.;
+        let w = 284f32.min(area.width() - 8.).max(1.);
+        let x = (caret.left() - 5.)
+            .max(area.left() + 4.)
+            .min(area.right() - w - 4.);
+        let y = if area.bottom() - caret.bottom() > h + 8. {
+            caret.bottom() + 5.
+        } else {
+            (caret.top() - h - 5.).max(area.top() + 3.)
+        };
+        self.rect = bounds(x, y, w, h);
+        let p = ui.painter();
+        p.rect_filled(
+            self.rect.translate(vec2(0., 3.)).expand(3.),
+            13,
+            Color32::from_black_alpha(12),
+        );
+        p.rect_filled(self.rect, 11, theme.panel);
+        stroke(p, self.rect, 11, theme.border);
+        label(
+            p,
+            pos2(x + 16., y + 18.),
+            if self.is_math() {
+                "Tab  补全"
+            } else {
+                "回车插入"
+            },
+            bold(13.),
+            theme.minor,
+        );
+        p.text(
+            pos2(x + w - 14., y + 18.),
+            Align2::RIGHT_CENTER,
+            format!("{} / {}    Esc  关闭", self.current + 1, self.items.len()),
+            font(11.5),
+            theme.muted,
+        );
+        let (pointer, down, dy) = ui.input(|i| {
+            (
+                i.pointer.hover_pos(),
+                i.pointer.primary_pressed(),
+                i.smooth_scroll_delta.y,
+            )
+        });
+        if pointer.is_some_and(|pos| self.rect.contains(pos)) {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            if dy.abs() > 1. {
+                self.first = self
+                    .first
+                    .saturating_add_signed(if dy > 0. { -1 } else { 1 })
+                    .min(self.items.len() - visible);
+                self.current = self.current.clamp(self.first, self.first + visible - 1);
+            }
+        }
+        self.first = self
+            .first
+            .min(self.current)
+            .max((self.current + 1).saturating_sub(visible))
+            .min(self.items.len() - visible);
+        for i in self.first..self.first + visible {
+            let r = bounds(
+                x + 7.,
+                y + 35. + (i - self.first) as f32 * 35.,
+                w - 14.,
+                34.,
+            );
+            let hot = pointer.is_some_and(|pos| r.contains(pos));
+            let selected = i == self.current;
+            if hot || selected {
+                p.rect_filled(
+                    r,
+                    6,
+                    if selected {
+                        theme.selected
+                    } else {
+                        theme.hover
+                    },
+                );
+            }
+            let color = if selected { theme.accent } else { theme.text };
+            if let Some(menu) = &self.math {
+                let cmd = &menu.choices[i];
+                let icon = bounds(r.left() + 5., r.top() + 2., 36., 30.);
+                if let crate::app::art::Status::Ready(tex) =
+                    media.get(ArtKey::Math(cmd.example(), false, theme.dark))
+                {
+                    p.image(
+                        tex.handle.id(),
+                        Rect::from_center_size(icon.center(), tex.fit(1., icon.size())),
+                        bounds(0., 0., 1., 1.),
+                        Color32::WHITE,
+                    );
+                }
+                let hint = if r.width() < 242. { 73. } else { 86. };
+                short(
+                    p,
+                    pos2(r.left() + 46., r.center().y),
+                    &format!("\\{}", cmd.name),
+                    mono(13.5),
+                    color,
+                    r.width() - 46. - hint,
+                );
+                p.text(
+                    pos2(r.right() - 12., r.center().y),
+                    Align2::RIGHT_CENTER,
+                    cmd.label,
+                    font(12.),
+                    theme.minor,
+                );
+            } else {
+                let entry = &ITEMS[self.items[i]];
+                glyph(
+                    p,
+                    pos2(r.left() + 19., r.center().y),
+                    entry.icon,
+                    18.,
+                    color,
+                );
+                label(
+                    p,
+                    pos2(r.left() + 39., r.center().y),
+                    entry.title,
+                    font(14.),
+                    color,
+                );
+                p.text(
+                    pos2(r.right() - 12., r.center().y),
+                    Align2::RIGHT_CENTER,
+                    entry.hint,
+                    font(12.),
+                    theme.minor,
+                );
+            }
+            if hot && down {
+                self.current = i;
+                return true;
+            }
+        }
+        if visible < self.items.len() {
+            let height = visible as f32 * 35.;
+            let unit = height / self.items.len() as f32;
+            p.rect_filled(
+                bounds(
+                    x + w - 5.,
+                    y + 35. + self.first as f32 * unit,
+                    2.5,
+                    visible as f32 * unit,
+                ),
+                3,
+                theme.marker,
+            );
+        }
+        false
+    }
+}

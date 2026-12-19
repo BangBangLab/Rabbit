@@ -1,0 +1,221 @@
+//! Compose styled text, links, inline media and the source offset map.
+use super::*;
+impl Engine<'_> {
+    pub(super) fn rich(&mut self, row: &mut Row, spec: TextSpec<'_>) -> f32 {
+        let TextSpec {
+            content,
+            offset,
+            pos,
+            width,
+            format,
+            marks,
+        } = spec;
+        let t = self.theme;
+        let mut job = LayoutJob::default();
+        job.wrap.max_width = width;
+        job.keep_trailing_whitespace = true;
+        let mut stops = vec![offset];
+        let mut boundaries = vec![0, content.len()];
+        for m in marks {
+            boundaries.extend([m.whole.start, m.inner.start, m.inner.end, m.whole.end]);
+        }
+        boundaries.sort_unstable();
+        boundaries.dedup();
+        let mut skip_until = 0;
+        let mut embeds = vec![];
+        let mut links = vec![];
+        let mut cursor = 0;
+        let mut active = Vec::<&syntax::Mark>::new();
+        for pair in boundaries.windows(2) {
+            let lo = pair[0];
+            let hi = pair[1];
+            if lo < skip_until {
+                continue;
+            }
+            let mut fmt = format.clone();
+            let mut hide = false;
+            let mut art = None;
+            let mut literal = None;
+            active.retain(|m| m.whole.end > lo);
+            while cursor < marks.len() && marks[cursor].whole.start <= lo {
+                if marks[cursor].whole.end > lo {
+                    active.push(&marks[cursor]);
+                }
+                cursor += 1;
+            }
+            for &m in &active {
+                let whole = offset + m.whole.start..offset + m.whole.end;
+                let editing = self.active(whole.start, whole.end);
+                if !editing && let MarkStyle::Literal(value) = &m.style {
+                    literal = Some((value, whole.end));
+                    skip_until = m.whole.end;
+                    continue;
+                }
+                if !editing && lo == m.whole.start {
+                    let key = match &m.style {
+                        MarkStyle::Math { display } => Some(ArtKey::Math(
+                            content[m.inner.clone()].to_owned(),
+                            *display,
+                            t.dark,
+                        )),
+                        MarkStyle::Image(url) => Some(ArtKey::picture(url, self.base)),
+                        _ => None,
+                    };
+                    if let Some(key) = key
+                        && let Status::Ready(tex) = self.media.get(key.clone())
+                    {
+                        art = Some((tex, whole, m.inner.start, key));
+                        skip_until = m.whole.end;
+                        break;
+                    }
+                }
+                if !m.inner.contains(&lo) {
+                    let math = matches!(m.style, MarkStyle::Math { .. })
+                        || matches!(m.style, MarkStyle::Image(_)) && m.inner.is_empty();
+                    if editing || math {
+                        fmt.color = t.muted;
+                    } else {
+                        hide = true;
+                    }
+                    continue;
+                }
+                match &m.style {
+                    MarkStyle::Bold => fmt.font_id = bold(fmt.font_id.size),
+                    MarkStyle::Italic => fmt.italics = true,
+                    MarkStyle::Underline => fmt.underline = Stroke::new(1., fmt.color),
+                    MarkStyle::Strike => fmt.strikethrough = Stroke::new(1., fmt.color),
+                    MarkStyle::Superscript | MarkStyle::Subscript => {
+                        fmt.font_id.size = format.font_id.size * 0.72;
+                        fmt.valign = if m.style == MarkStyle::Superscript {
+                            Align::Min
+                        } else {
+                            Align::Max
+                        };
+                    }
+                    MarkStyle::Highlight => {
+                        fmt.background = if t.dark { rgb(0x615928) } else { rgb(0xffefac) }
+                    }
+                    MarkStyle::Code | MarkStyle::Math { .. } => {
+                        fmt.font_id = mono(fmt.font_id.size * 0.96);
+                        fmt.color = t.code;
+                        fmt.background = t.code_bg;
+                        fmt.background_corner_radius = 4.into();
+                        fmt.background_margin = Margin::symmetric(3, 0);
+                    }
+                    MarkStyle::Footnote(id) => {
+                        fmt.color = t.accent;
+                        fmt.font_id = bold(format.font_id.size * 0.74);
+                        fmt.valign = Align::Min;
+                        fmt.background = t.selected;
+                        fmt.background_corner_radius = 4.into();
+                        fmt.background_margin = Margin::symmetric(2, 0);
+                        if lo == m.inner.start
+                            && let Some((at, note)) = self.edit.syntax.footnote(id.as_str())
+                        {
+                            links.push((
+                                offset + m.inner.start..offset + m.inner.end,
+                                Action::Jump(*at),
+                                format!("{note}\nCtrl + 点击跳至脚注"),
+                            ));
+                        }
+                    }
+                    MarkStyle::Link(url) | MarkStyle::Image(url) => {
+                        fmt.color = t.accent;
+                        fmt.underline = Stroke::new(0.65, t.marker);
+                        if lo == m.inner.start && matches!(m.style, MarkStyle::Link(_)) {
+                            links.push((
+                                offset + m.inner.start..offset + m.inner.end,
+                                Action::Link(url.clone()),
+                                format!("Ctrl + 点击打开  {url}"),
+                            ));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((tex, range, inner, key)) = art {
+                let size = tex.fit(
+                    format.font_id.size / 16.5,
+                    vec2((width - 7.).max(1.), 130. * self.zoom),
+                );
+                let index = stops.len() - 1;
+                *stops.last_mut().unwrap() = range.start;
+                // A run of non-breaking spaces reserves the formula's advance.
+                // epaint applies letter-spacing *before* a cluster, so using
+                // one widely spaced glyph would put its caret at the far edge.
+                let mut placeholder = fmt;
+                placeholder.font_id = font(12. * self.zoom);
+                placeholder.color = Color32::TRANSPARENT;
+                placeholder.line_height =
+                    Some((size.y + 6. * self.zoom).max(format.line_height.unwrap_or_default()));
+                let advance = self
+                    .p
+                    .layout_no_wrap("\u{00a0}".repeat(16), placeholder.font_id.clone(), t.text)
+                    .size()
+                    .x
+                    / 16.;
+                let count = (((size.x + 3.) / advance.max(1.)).ceil() as usize).clamp(1, 1500);
+                job.append(&"\u{00a0}".repeat(count), 0., placeholder);
+                stops.extend(std::iter::repeat_n(range.start, count - 1));
+                stops.push(range.end);
+                embeds.push((index, tex, size, offset + inner, key));
+                continue;
+            }
+            if hide {
+                continue;
+            }
+            if let Some((value, end)) = literal {
+                if stops.len() == 1 {
+                    stops[0] = offset + lo;
+                }
+                job.append(value, 0., fmt);
+                stops.extend(std::iter::repeat_n(end, value.chars().count()));
+                continue;
+            }
+            let part = &content[lo..hi];
+            if stops.len() == 1 {
+                *stops.last_mut().unwrap() = offset + lo;
+            }
+            job.append(part, 0., fmt);
+            stops.extend(
+                part.char_indices()
+                    .map(|(i, c)| offset + lo + i + c.len_utf8()),
+            );
+        }
+        if job.sections.is_empty() {
+            job.append("", 0., format.clone());
+        }
+        let text = self.p.layout_job(job);
+        let h = text.size().y;
+        let mapped = Mapped {
+            at: pos,
+            text,
+            stops,
+            span: offset..offset + content.len(),
+        };
+        for (idx, tex, size, byte, key) in embeds {
+            let caret = mapped
+                .text
+                .pos_from_cursor(CCursor {
+                    index: CharIndex(idx),
+                    prefer_next_row: true,
+                })
+                .translate(pos);
+            let base = (tex.baseline * size.y / tex.size.y).clamp(0., size.y);
+            let y = (caret.center().y + format.font_id.size * 0.33 - base)
+                .clamp(caret.top(), (caret.bottom() - size.y).max(caret.top()));
+            let r = Rect::from_min_size(pos2(caret.left() + 1.5, y), size);
+            row.paint.push(Paint::Image(r, tex));
+            row.target(
+                r.expand(3.),
+                Action::Media(byte, Arc::new(key)),
+                "点击编辑源码，Ctrl + 点击放大查看",
+            );
+        }
+        for (range, action, tip) in links {
+            mapped.spans(range, |rect| row.target(rect, action.clone(), tip.clone()));
+        }
+        row.texts.push(mapped);
+        h
+    }
+}

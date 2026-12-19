@@ -1,0 +1,63 @@
+Microsoft Windows NT 10.0.26300.0
+AMD Ryzen 7 8845HS w/ Radeon 780M Graphics
+rustc 1.100.1 (20ddd0171 2026-11-25)
+dense 20000 headings/20000 code blocks/20000 footnotes/20000 references prose 100 edits: p50=105.400µs, p95=158.400µs, max=350.700µs
+dense 20000 headings/20000 code blocks/20000 footnotes/20000 references heading 100 edits: p50=114.800µs, p95=187.500µs, max=810.500µs
+Sampled peak working set: 39.67 MiB
+size=1024 MiB, lines=8388609, generated locally (warm filesystem cache), no GUI
+open=388.600µs, editor+first 40 lines incl. open=952.600µs, tail jump=69.700µs
+500 insertions + read current row: p50=2.200µs, p95=4.100µs, max=38.100µs
+elapsed incl. full outline, line index and edits=569.534ms
+Sampled peak working set: 12.00 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, 1024 MiB, first=5.674ms
+256 random jumps: median=1.483ms, p95=2.264ms, max=2.847ms
+256 scroll frames: median=215.500µs, p95=464.400µs, max=651.500µs
+100 typing frames: median=231.100µs, p95=526.700µs, max=649.700µs
+Finished scans, all edits replayed in 605.880ms
+Sampled peak working set: 62.32 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, split view, 1024 MiB, first=8.417ms
+256 random jumps: median=2.680ms, p95=3.506ms, max=4.398ms
+256 scroll frames: median=467.500µs, p95=802.200µs, max=1.799ms
+100 typing frames: median=292.200µs, p95=529.200µs, max=804.500µs
+Finished scans, all edits replayed in 870.996ms
+Sampled peak working set: 63.65 MiB
+size=2048 MiB, lines=16777217, generated locally (warm filesystem cache), no GUI
+open=480.500µs, editor+first 40 lines incl. open=999.600µs, tail jump=133.200µs
+500 insertions + read current row: p50=2.200µs, p95=5.400µs, max=33.000µs
+elapsed incl. full outline, line index and edits=1.214s
+Sampled peak working set: 12.29 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, 2048 MiB, first=6.566ms
+256 random jumps: median=1.772ms, p95=2.656ms, max=3.052ms
+256 scroll frames: median=225.300µs, p95=400.200µs, max=954.600µs
+100 typing frames: median=225.800µs, p95=445.600µs, max=576.600µs
+Finished scans, all edits replayed in 1.241s
+Sampled peak working set: 62.42 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, split view, 2048 MiB, first=8.174ms
+256 random jumps: median=2.828ms, p95=4.009ms, max=5.458ms
+256 scroll frames: median=385.200µs, p95=642.700µs, max=881.500µs
+100 typing frames: median=307.400µs, p95=557.200µs, max=1.023ms
+Finished scans, all edits replayed in 1.278s
+Sampled peak working set: 63.52 MiB
+size=4096 MiB, lines=33554433, generated locally (warm filesystem cache), no GUI
+open=1.285ms, editor+first 40 lines incl. open=1.921ms, tail jump=93.600µs
+500 insertions + read current row: p50=1.700µs, p95=2.700µs, max=46.700µs
+elapsed incl. full outline, line index and edits=2.353s
+Sampled peak working set: 12.88 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, 4096 MiB, first=6.011ms
+256 random jumps: median=1.676ms, p95=2.631ms, max=3.017ms
+256 scroll frames: median=295.400µs, p95=562.500µs, max=871.300µs
+100 typing frames: median=417.900µs, p95=703.700µs, max=940.100µs
+Finished scans, all edits replayed in 2.665s
+Sampled peak working set: 62.36 MiB
+egui viewport 1440×960, warm app and FS, CPU tessellation, split view, 4096 MiB, first=8.523ms
+256 random jumps: median=2.969ms, p95=4.119ms, max=4.565ms
+256 scroll frames: median=369.100µs, p95=644.500µs, max=1.044ms
+100 typing frames: median=303.800µs, p95=573.800µs, max=965.800µs
+Finished scans, all edits replayed in 2.559s
+Sampled peak working set: 63.95 MiB
+legacy Utf16Le 512 MiB, prefix=true, edited_during_load=true, first=3.732ms, loaded=367.147ms, 128 jumps p95=757.000µs, saved=1.030s, verified=all-bytes
+Sampled peak working set: 58.48 MiB
+legacy Utf16Be 512 MiB, prefix=true, edited_during_load=true, first=2.816ms, loaded=343.529ms, 128 jumps p95=772.100µs, saved=555.928ms, verified=all-bytes
+Sampled peak working set: 58.89 MiB
+legacy Gb18030 512 MiB, prefix=true, edited_during_load=true, first=2.673ms, loaded=391.177ms, 128 jumps p95=711.200µs, saved=553.174ms, verified=all-bytes
+Sampled peak working set: 58.82 MiB

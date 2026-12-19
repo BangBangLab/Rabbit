@@ -1,0 +1,46 @@
+bench-both-1
+input=128 MiB format=md jobs=0 parts=16 seconds=0.840 peak_mib=10.96 output_mib=128.00 verified=ok
+input=128 MiB format=html jobs=0 parts=64 seconds=1.942 peak_mib=107.82 output_mib=142.72 verified=ok
+input=128 MiB format=tex jobs=0 parts=64 seconds=2.135 peak_mib=223.43 output_mib=133.12 verified=ok
+input=128 MiB format=docx jobs=0 parts=256 seconds=2.567 peak_mib=79.27 output_mib=3.45 verified=ok
+input=128 MiB format=pdf jobs=0 parts=512 seconds=9.729 peak_mib=99.89 output_mib=405.89 verified=ok
+read_all=html parts=64 seconds=3.221 peak_mib=24.68 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=tex parts=64 seconds=1.249 peak_mib=22.80 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=docx parts=256 seconds=2.318 peak_mib=47.69 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=pdf parts=512 seconds=23.617 peak_mib=159.59 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+
+bench-both-2
+input=128 MiB format=md jobs=0 parts=16 seconds=1.111 peak_mib=10.96 output_mib=128.00 verified=ok
+input=128 MiB format=html jobs=0 parts=64 seconds=1.488 peak_mib=108.75 output_mib=142.72 verified=ok
+input=128 MiB format=tex jobs=0 parts=64 seconds=1.933 peak_mib=223.49 output_mib=133.12 verified=ok
+input=128 MiB format=docx jobs=0 parts=256 seconds=2.540 peak_mib=78.90 output_mib=3.45 verified=ok
+input=128 MiB format=pdf jobs=0 parts=512 seconds=10.547 peak_mib=97.37 output_mib=405.89 verified=ok
+read_all=html parts=64 seconds=3.140 peak_mib=24.62 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=tex parts=64 seconds=1.160 peak_mib=22.54 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=docx parts=256 seconds=2.424 peak_mib=50.77 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=pdf parts=512 seconds=23.874 peak_mib=158.92 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+
+bench-both-3
+input=128 MiB format=md jobs=0 parts=16 seconds=0.535 peak_mib=11.03 output_mib=128.00 verified=ok
+input=128 MiB format=html jobs=0 parts=64 seconds=1.432 peak_mib=101.78 output_mib=142.72 verified=ok
+input=128 MiB format=tex jobs=0 parts=64 seconds=1.849 peak_mib=224.31 output_mib=133.12 verified=ok
+input=128 MiB format=docx jobs=0 parts=256 seconds=2.595 peak_mib=75.62 output_mib=3.45 verified=ok
+input=128 MiB format=pdf jobs=0 parts=512 seconds=12.013 peak_mib=94.75 output_mib=405.89 verified=ok
+read_all=html parts=64 seconds=3.380 peak_mib=24.82 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=tex parts=64 seconds=1.293 peak_mib=22.66 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=docx parts=256 seconds=2.348 peak_mib=46.38 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+read_all=pdf parts=512 seconds=24.232 peak_mib=161.26 verified_sha256=A0A3DA7D814C2FBC6908804EB4EED4B7675C984894BF7DB5DC2B2F6F52CAC2DD
+
+bench-single-shared
+input=128 MiB format=md jobs=1 parts=16 seconds=0.600 peak_mib=11.00 output_mib=128.00 verified=ok
+input=128 MiB format=html jobs=1 parts=64 seconds=2.643 peak_mib=30.69 output_mib=142.72 verified=ok
+input=128 MiB format=tex jobs=1 parts=64 seconds=7.444 peak_mib=48.38 output_mib=133.12 verified=ok
+input=128 MiB format=docx jobs=1 parts=256 seconds=9.902 peak_mib=27.11 output_mib=3.45 verified=ok
+input=128 MiB format=pdf jobs=1 parts=512 seconds=48.567 peak_mib=59.76 output_mib=405.89 verified=ok
+
+workers-independent
+ALL OK tex 64 pdf pages 0
+ALL OK html 64 pdf pages 0
+ALL OK docx 256 pdf pages 0
+ALL OK pdf 512 pdf pages 26624
+

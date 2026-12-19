@@ -1,0 +1,90 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt]{ctexart}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amsmath,amssymb,graphicx,xltabular,fvextra,needspace,hyperref}
+\usepackage[normalem]{ulem}
+\definecolor{RabbitInk}{HTML}{23283E}
+\definecolor{RabbitLink}{HTML}{5949B1}
+\definecolor{RabbitYellow}{HTML}{FFEFAC}
+\definecolor{RabbitTint}{HTML}{F0F2F9}
+\definecolor{RabbitGrid}{HTML}{C2C8DB}
+\arrayrulecolor{RabbitGrid}
+\renewcommand{\arraystretch}{1.14}
+\fvset{breaklines=true,breakanywhere=true,breaksymbolleft={},breaksymbolright={},breakanywheresymbolpre={},fontsize=\small,formatcom=\color{RabbitInk}}
+\DefineVerbatimEnvironment{RabbitCode}{Verbatim}{}
+\DeclareRobustCommand{\RabbitMark}[1]{\begingroup\setlength{\fboxsep}{1.5pt}\colorbox{RabbitYellow}{#1}\endgroup}
+\hypersetup{colorlinks=true,linkcolor=RabbitLink,urlcolor=RabbitLink}
+\ctexset{
+  section={format=\Large\bfseries\raggedright\color{RabbitInk},beforeskip=1.1em,afterskip=.5em},
+  subsection={format=\large\bfseries\raggedright\color{RabbitInk},beforeskip=.85em,afterskip=.35em},
+  subsubsection={beforeskip=.7em,afterskip=.3em}
+}
+\pagestyle{plain}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+\setlength{\emergencystretch}{1.5em}
+\setcounter{tocdepth}{5}
+\setcounter{secnumdepth}{-1}
+\begin{document}
+
+\Needspace{6\baselineskip}
+\section{城市里的自然观察}\label{rabbit-e59f8ee5b882e9878ce79a84e887aae784b6e8a782e5af9f}
+
+\tableofcontents
+
+\Needspace{6\baselineskip}
+\subsection{认识身边的鸟}\label{rabbit-6269726473}
+
+从窗外的一棵树开始，用三分钟观察它的枝头和树下。
+
+\Needspace{6\baselineskip}
+\subsubsection{上午记录}\label{rabbit-e4b88ae58d88e8aeb0e5bd95}
+
+白头鹎在树梢停留。详见\hyperref[rabbit-e4b88ae58d88e8aeb0e5bd952d31]{第二天的记录}。
+
+\Needspace{6\baselineskip}
+\subsubsection{午后 \& 黄昏}\label{rabbit-e58d88e5908e2de9bb84e6988f}
+
+\begin{itemize}
+\setlength{\itemsep}{0.15em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+\item[$\boxtimes$] 带上笔记本
+
+\item[$\square$] 记录叫声和风向
+
+\end{itemize}
+
+\newpage
+
+\Needspace{6\baselineskip}
+\subsection{第二天}\label{rabbit-e7acace4ba8ce5a4a9}
+
+\Needspace{6\baselineskip}
+\subsubsection{上午记录}\label{rabbit-e4b88ae58d88e8aeb0e5bd952d31}
+
+今天的观察点在公园的小径旁。
+
+\Needspace{6\baselineskip}
+\paragraph{采样方法}\label{rabbit-e98787e6a0b7e696b9e6b395}
+
+请保留下面的代码原文。
+
+\Needspace{4\baselineskip}
+% language=markdown
+\begin{Verbatim}
+[TOC]
+# 代码里的标题
+\end{Verbatim}
+
+\Needspace{6\baselineskip}
+\subsubsection{数据与图表}\label{rabbit-e695b0e68daee4b88ee59bbee8a1a8}
+
+行内公式 $A = \pi r^2$。
+
+\Needspace{6\baselineskip}
+\subsection{讨论与总结}\label{rabbit-e8aea8e8aebae4b88ee680bbe7bb93}
+
+回到\hyperref[rabbit-6269726473]{认识身边的鸟}。
+
+\end{document}

@@ -1,0 +1,261 @@
+//! Status bar and progress controls for background tasks.
+use super::{divider, menu_at, model};
+use crate::app::reports;
+use crate::app::{Cmd, Menu, Rabbit, theme::*};
+use eframe::egui::*;
+use egui_phosphor::regular as ph;
+impl Rabbit {
+    pub(super) fn status(&self, ui: &Ui, t: Palette, r: Rect) -> Option<Cmd> {
+        let tab = self.tab();
+        let edit = &tab.edit;
+        let p = ui.painter();
+        let mut cmd = None;
+        p.hline(r.x_range(), r.top(), Stroke::new(1., t.border));
+        let y = r.center().y;
+        let mut x = r.left() + 18.;
+        let active_pdf = self
+            .loading
+            .iter()
+            .find_map(|job| Some((&job.path, job.pdf.as_ref()?)));
+        let (state, color) = if edit.buf.failed() {
+            ("读取失败".to_owned(), t.error)
+        } else if edit.buf.bad_encoding() {
+            ("编码错误 · 只读".to_owned(), t.error)
+        } else if tab.saving {
+            ("正在保存".into(), t.accent)
+        } else if let Some((_, progress)) = active_pdf {
+            (reports::describe(progress.stage()), t.accent)
+        } else if let Some(progress) = &self.packing {
+            (progress.label(), t.accent)
+        } else if let Some((label, _)) = self.volumes.status() {
+            (label, t.accent)
+        } else if self.batch.running.is_some() {
+            (
+                format!(
+                    "转换 {}/{}",
+                    self.batch.reports.len(),
+                    self.batch.sources.len()
+                ),
+                t.accent,
+            )
+        } else if self.pending > self.draft_jobs {
+            ("处理中…".into(), t.accent)
+        } else if edit.buf.indexed() < 1. {
+            (format!("索引 {:.0}%", edit.buf.indexed() * 100.), t.accent)
+        } else if edit.dirty() && tab.draft_failed {
+            ("暂存失败".into(), t.error)
+        } else if edit.dirty() && tab.protected == Some(edit.revision) {
+            ("已暂存".into(), t.marker)
+        } else if edit.dirty() {
+            ("未保存".into(), t.marker)
+        } else if tab.demo {
+            ("示例文档".into(), t.accent)
+        } else if tab.file.is_none() {
+            ("新文档".into(), t.muted)
+        } else {
+            ("已保存".into(), t.ok)
+        };
+        p.circle_filled(pos2(x, y), 3.3, color);
+        x += 11.;
+        if let Some((path, progress)) = active_pdf
+            && !edit.buf.failed()
+            && !edit.buf.bad_encoding()
+            && !tab.saving
+        {
+            let state = p.text(pos2(x, y), Align2::LEFT_CENTER, &state, font(12.), t.accent);
+            let tip = format!("{}  ·  查看转换记录", model::file_name(path));
+            if hover(ui, "pdf-status", state.expand2(vec2(3., 4.)), &tip).clicked() {
+                cmd = Some(Cmd::Reports);
+            }
+            let cancel = bounds(state.right() + 6., y - 11., 37., 22.);
+            if progress.stage() != rabbit_markdown::convert::pdf::PdfStage::Cancelled {
+                let resp = hover(
+                    ui,
+                    "cancel-import",
+                    cancel,
+                    &format!("取消导入 {}", model::file_name(path)),
+                );
+                if resp.hovered() {
+                    p.rect_filled(cancel, 5, t.hover);
+                }
+                p.text(
+                    cancel.center(),
+                    Align2::CENTER_CENTER,
+                    "取消",
+                    font(12.),
+                    t.minor,
+                );
+                if resp.clicked() {
+                    progress.cancel();
+                }
+            }
+            x = cancel.right() + 13.;
+        } else if let Some(progress) = &self.packing
+            && !tab.saving
+            && edit.buf.writable()
+        {
+            let label = p.text(pos2(x, y), Align2::LEFT_CENTER, &state, font(12.), t.accent);
+            x = label.right() + 15.;
+            if progress.cancellable() {
+                let cancel = bounds(label.right() + 6., y - 11., 37., 22.);
+                let resp = hover(ui, "cancel-bundle", cancel, "取消打包");
+                if resp.hovered() {
+                    p.rect_filled(cancel, 5, t.hover);
+                }
+                p.text(
+                    cancel.center(),
+                    Align2::CENTER_CENTER,
+                    "取消",
+                    font(12.),
+                    t.minor,
+                );
+                if resp.clicked() {
+                    progress.cancel();
+                }
+                x = cancel.right() + 12.;
+            }
+        } else if self.volumes.running.is_some() && !tab.saving && edit.buf.writable() {
+            let label = p.text(pos2(x, y), Align2::LEFT_CENTER, &state, font(12.), t.accent);
+            if hover(
+                ui,
+                "volume-status",
+                label.expand2(vec2(3., 4.)),
+                "查看分卷进度或取消",
+            )
+            .clicked()
+            {
+                cmd = Some(Cmd::Volumes);
+            }
+            x = label.right() + 18.;
+        } else {
+            x = p
+                .text(pos2(x, y), Align2::LEFT_CENTER, &state, font(12.), t.minor)
+                .right()
+                + 18.;
+        }
+        let limit = r.right()
+            - if r.width() > 595. {
+                316. + (tab.encoding.name().len().saturating_sub(9) as f32 * 6.)
+            } else {
+                169.
+            };
+        let mut text = |s: &str| {
+            if x + s.chars().count() as f32 * 8. > limit {
+                return;
+            }
+            x = p
+                .text(pos2(x, y), Align2::LEFT_CENTER, s, font(12.), t.minor)
+                .right()
+                + 18.;
+        };
+        let cur = edit.current();
+        let ln = edit
+            .buf
+            .line_number(edit.sel.head)
+            .map_or_else(|| "…".into(), |v| v.to_string());
+        let col = edit.buf.text(cur.start..edit.sel.head).chars().count() + 1;
+        let pos = format!("行 {ln}    列 {col}");
+        text(&pos);
+        if r.width() > 655. {
+            let count = if !edit.sel.empty() && edit.sel.range().len() <= 128 * 1024 {
+                let n = edit
+                    .selected()
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .count();
+                format!("已选 {n} 字")
+            } else if !edit.sel.empty() {
+                format!("已选 {}", model::size(edit.sel.range().len()))
+            } else if let Some((_, n)) = tab.count {
+                format!("{n} 字")
+            } else {
+                model::size(edit.buf.len())
+            };
+            text(&count);
+        }
+        if r.width() > 905.
+            && edit.buf.len() > 1024 * 1024
+            && let Some(n) = edit.buf.line_count()
+        {
+            text(&format!("{n} 行"));
+        }
+        let right = r.right() - 13.;
+        let focus = bounds(right - 29., y - 13., 27., 26.);
+        if icon_button(
+            ui,
+            t,
+            "focus",
+            focus,
+            ph::CORNERS_OUT,
+            "专注模式  F8",
+            false,
+        ) {
+            cmd = Some(Cmd::Focus);
+        }
+        let zoom = bounds(focus.left() - 87., y - 13., 60., 26.);
+        let resp = hover(ui, "zoom", zoom, "调整缩放  Ctrl + 滚轮");
+        p.text(
+            zoom.center(),
+            Align2::CENTER_CENTER,
+            format!("{}%", self.prefs.zoom),
+            font(12.),
+            if resp.hovered() { t.accent } else { t.minor },
+        );
+        if resp.clicked() {
+            cmd = Some(menu_at(Menu::Zoom, zoom, true));
+        }
+        for (delta, x, ic) in [
+            (-1, zoom.left() - 7., ph::MINUS),
+            (1, zoom.right() + 7., ph::PLUS),
+        ] {
+            let rect = Rect::from_center_size(pos2(x, y), vec2(21., 22.));
+            let resp = hover(
+                ui,
+                ("zoom-button", delta),
+                rect,
+                if delta < 0 { "缩小" } else { "放大" },
+            );
+            glyph(
+                p,
+                rect.center(),
+                ic,
+                13.,
+                if resp.hovered() { t.accent } else { t.minor },
+            );
+            if resp.clicked() {
+                cmd = Some(Cmd::Zoom(delta));
+            }
+        }
+        if r.width() > 595. {
+            divider(p, zoom.left() - 32., y - 7., 14., t.border);
+            let encoding = p.text(
+                pos2(zoom.left() - 48., y),
+                Align2::RIGHT_CENTER,
+                format!(
+                    "{}     {}",
+                    tab.encoding.name(),
+                    if edit.newline == "\r\n" { "CRLF" } else { "LF" }
+                ),
+                font(12.),
+                t.muted,
+            );
+            let resp = hover(
+                ui,
+                "status-encoding",
+                encoding.expand2(vec2(4., 6.)),
+                "选择编码重新打开，或以其他编码另存为",
+            );
+            if resp.hovered() {
+                p.hline(
+                    encoding.x_range(),
+                    encoding.bottom() + 2.,
+                    Stroke::new(1., t.accent),
+                );
+            }
+            if resp.clicked() {
+                cmd = Some(menu_at(Menu::Encoding, encoding, true));
+            }
+        }
+        cmd
+    }
+}
