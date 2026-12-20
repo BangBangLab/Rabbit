@@ -1,15 +1,26 @@
 #requires -Version 7.2
 # System install tests run only on disposable GitHub-hosted runners.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Work)
+param(
+    [Parameter(Mandatory)][string]$Package,
+    [Parameter(Mandatory)][string]$Work,
+    [Parameter(Mandatory)][string]$Version,
+    [hashtable]$Baseline
+)
 $ErrorActionPreference = 'Stop'
 if (!$IsLinux -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a hosted Linux runner' }
 if (Test-Path -LiteralPath '/usr/bin/rabbit') { throw 'Rabbit is already installed' }
 $arch = & dpkg-deb --field $Package Architecture
 if ($LASTEXITCODE -or $arch -notin 'amd64','i386','arm64') { throw 'Invalid package architecture' }
 $env:DEBIAN_FRONTEND = 'noninteractive'
-& sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends $Package
-if ($LASTEXITCODE) { throw 'DEB installation failed' }
+function Install-RabbitDeb([string]$Path, [string]$Expected) {
+    & sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends $Path
+    if ($LASTEXITCODE) { throw "DEB installation failed: $Expected" }
+    $reported = & /usr/bin/rabbit-cli --version
+    if ($LASTEXITCODE -or $reported -ne "Rabbit Markdown $Expected") { throw 'Incorrect installed DEB version' }
+}
+if ($Baseline) { Install-RabbitDeb $Baseline.Package $Baseline.Version }
+Install-RabbitDeb $Package $Version
 try {
     $env:RABBIT_FONT_DIR = $null
     $env:RABBIT_MODEL_DIR = $null

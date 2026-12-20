@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$Destination,
     [Parameter(Mandatory)][string]$Arch,
     [Parameter(Mandatory)][string]$Work,
-    [Parameter(Mandatory)][string]$Version
+    [Parameter(Mandatory)][string]$Version,
+    [hashtable]$Baseline
 )
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a hosted Windows runner' }
@@ -31,7 +32,17 @@ function Invoke-RabbitSetup([string]$Program, [string]$Options, [string]$Log) {
     }
 }
 
-foreach ($kind in 'msi', 'exe') {
+$cli = Join-Path $installed 'rabbit-cli.exe'
+$kinds = @('msi', 'exe')
+if ($Baseline) {
+    $log = Join-Path $Work 'baseline-install.log'
+    Invoke-RabbitSetup $Baseline.Package "-install -quiet -norestart -log `"$log`"" $log
+    $reported = & $cli --version
+    if ($LASTEXITCODE -or $reported -ne "Rabbit Markdown $($Baseline.Version)") { throw 'Baseline EXE installation failed' }
+    $kinds = @('msi')
+}
+
+foreach ($kind in $kinds) {
     $log = Join-Path $Work "$kind-install.log"
     if ($kind -eq 'msi') {
         Invoke-RabbitSetup $msiexec "/i `"$msi`" /qn /norestart /L*v `"$log`"" $log
@@ -70,7 +81,6 @@ foreach ($kind in 'msi', 'exe') {
             if ($registered) { $registered.Dispose() }
             $machine.Dispose()
         }
-        $cli = Join-Path $installed 'rabbit-cli.exe'
         $reported = & $cli --version
         if ($LASTEXITCODE -or $reported -ne "Rabbit Markdown $Version") { throw 'Installed CLI failed' }
         & $cli convert "$installed/docs/examples/研究笔记.md" "$Work/$kind-installed.pdf"

@@ -32,7 +32,7 @@ try {
     & cargo test @argsList --all-targets
     if ($LASTEXITCODE) { throw "Tests failed: $Id" }
     $screens = @(Get-ChildItem -LiteralPath $env:RABBIT_PREVIEW -Filter '*.png' -File)
-    if ($screens.Count -lt 45 -or ($screens | Where-Object Length -lt 1024)) {
+    if ($screens.Count -lt 55 -or ($screens | Where-Object Length -lt 1024)) {
         throw 'Off-screen desktop tests did not produce all expected screenshots.'
     }
     Write-Host "$($screens.Count) off-screen renders passed for $Id"

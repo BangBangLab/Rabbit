@@ -20,26 +20,31 @@ $destination = Join-Path $work "Rabbit-$Version-$Id"
 switch ($system) {
     'windows' {
         & "$PSScriptRoot/windows/Setup.ps1" -Base $Base -Work $work -Arch $arch -Version $Version -BinDir $BinDir -Destination $destination -Offline:$Offline
-        if ($TestInstall) {
-            & "$PSScriptRoot/windows/TestInstall.ps1" -Base $Base -Work $work -Arch $arch -Version $Version -Destination $destination
-        }
+        $testArgs = @{ Base = $Base; Arch = $arch; Destination = $destination }
         $outputs = @("$destination.msi", "$destination-setup.exe")
     }
     'macos' {
         & "$PSScriptRoot/macos/Installer.ps1" -Base $Base -Work $work -Version $Version -Destination $destination
-        if ($TestInstall) {
-            & "$PSScriptRoot/macos/TestInstall.ps1" -Base $Base -Work $work -Package "$destination.pkg"
-        }
+        $testArgs = @{ Base = $Base; Package = "$destination.pkg" }
         $outputs = @("$destination.dmg", "$destination.pkg")
     }
     'linux' {
         & "$PSScriptRoot/linux/Deb.ps1" -Base $Base -Work $work -Version $Version -Arch $arch -Destination "$destination.deb"
-        if ($TestInstall) {
-            & "$PSScriptRoot/linux/TestInstall.ps1" -Package "$destination.deb" -Work $work
-        }
+        $testArgs = @{ Package = "$destination.deb" }
         $outputs = @("$destination.deb")
     }
     default { throw "Unsupported target: $Id" }
+}
+if ($TestInstall) {
+    $test = "$PSScriptRoot/$system/TestInstall.ps1"
+    & $test @testArgs -Version $Version -Work $work
+    if (!$Offline) {
+        $upgrade = Join-Path $work 'upgrade'
+        [void][IO.Directory]::CreateDirectory($upgrade)
+        $baseline = & "$PSScriptRoot/Baseline.ps1" -Id $Id -Work $upgrade
+        & $test @testArgs -Version $Version -Work $upgrade -Baseline $baseline
+        Write-Host "Verified $Id upgrade from $($baseline.Version) to $Version and removal."
+    }
 }
 foreach ($path in $outputs) {
     Publish-RabbitArtifact $path $OutputDirectory

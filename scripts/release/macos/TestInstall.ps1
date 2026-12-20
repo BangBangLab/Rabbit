@@ -3,7 +3,9 @@
 param(
     [Parameter(Mandatory)][string]$Base,
     [Parameter(Mandatory)][string]$Work,
-    [Parameter(Mandatory)][string]$Package
+    [Parameter(Mandatory)][string]$Package,
+    [Parameter(Mandatory)][string]$Version,
+    [hashtable]$Baseline
 )
 $ErrorActionPreference = 'Stop'
 if (!$IsMacOS -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a hosted Mac runner' }
@@ -11,8 +13,14 @@ $app = '/Applications/Rabbit.app'
 if (Test-Path -LiteralPath $app) { throw 'Rabbit is already installed' }
 $env:RABBIT_FONT_DIR = $null
 $env:RABBIT_MODEL_DIR = $null
-& sudo installer -pkg $Package -target /
-if ($LASTEXITCODE) { throw 'PKG installation failed' }
+function Install-RabbitPkg([string]$Path, [string]$Expected) {
+    & sudo installer -pkg $Path -target /
+    if ($LASTEXITCODE) { throw "PKG installation failed: $Expected" }
+    $reported = & "$app/Contents/MacOS/rabbit-cli" --version
+    if ($LASTEXITCODE -or $reported -ne "Rabbit Markdown $Expected") { throw 'Incorrect installed PKG version' }
+}
+if ($Baseline) { Install-RabbitPkg $Baseline.Package $Baseline.Version }
+Install-RabbitPkg $Package $Version
 & codesign --verify --deep --strict --verbose $app
 if ($LASTEXITCODE) { throw 'Installed app signature failed' }
 & "$app/Contents/MacOS/rabbit-cli" convert "$Base/docs/examples/研究笔记.md" "$Work/pkg-installed.pdf"
@@ -40,11 +48,16 @@ function Test-FinderOpen([string]$Name, [switch]$NewWindow) {
     throw "Rabbit did not record the document sent by Finder: $Name"
 }
 try {
-    Test-FinderOpen 'First note.md' -NewWindow
-    Test-FinderOpen '第二份笔记.markdown'
+    $prefix = if ($Baseline) { 'Updated ' } else { '' }
+    Test-FinderOpen "${prefix}First note.md" -NewWindow
+    Test-FinderOpen "${prefix}第二份笔记.markdown"
 } finally {
-    Get-Process -Name rabbit -ErrorAction SilentlyContinue |
-        Where-Object Path -CEQ "$app/Contents/MacOS/rabbit" | Stop-Process
+    $running = Get-Process -Name rabbit -ErrorAction SilentlyContinue |
+        Where-Object Path -CEQ "$app/Contents/MacOS/rabbit"
+    foreach ($process in $running) {
+        Stop-Process -InputObject $process
+        if (!$process.WaitForExit(10000)) { throw 'Test app did not terminate' }
+    }
 }
 # The hosted machine is discarded after the job. Check removal by moving
 # just the newly installed application out of /Applications.
