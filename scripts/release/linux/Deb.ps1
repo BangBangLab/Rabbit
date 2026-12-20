@@ -44,7 +44,7 @@ Architecture: $debArch
 Maintainer: BangBangLab <noreply@github.com>
 Installed-Size: $size
 Depends: libc6 (>= 2.39), libgcc-s1, libx11-6, libxkbcommon0, libxkbcommon-x11-0, libgl1, libwayland-client0, xdg-utils
-Recommends: xdg-desktop-portal
+Recommends: xdg-desktop-portal, pkexec
 Homepage: https://github.com/BangBangLab/Rabbit
 Description: Native Markdown editor with local document conversion
  Edit rendered Markdown or source, typeset math and Mermaid diagrams,

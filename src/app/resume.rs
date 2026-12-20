@@ -11,6 +11,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod restart;
+pub(super) use restart::Snapshot;
+
 const MAX_RECENT: usize = 16;
 const MAX_TABS: usize = 8;
 
@@ -18,11 +21,46 @@ const MAX_TABS: usize = 8;
 struct Place {
     stamp: Stamp,
     encoding: Encoding,
+    #[serde(flatten)]
+    view: Position,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+struct Position {
     top: usize,
     offset: f32,
     head: usize,
     source: bool,
     split: Option<f32>,
+}
+
+impl Position {
+    fn capture(tab: &Tab) -> Self {
+        Self {
+            top: tab.view.anchor,
+            offset: tab.view.offset,
+            head: tab.edit.sel.head,
+            source: tab.view.source,
+            split: tab.split.as_deref().map(|s| s.ratio),
+        }
+    }
+    fn restore(self, tab: &mut Tab, navigate: bool) {
+        if self.top > tab.edit.buf.len() || self.head > tab.edit.buf.len() {
+            return;
+        }
+        tab.view.source = self.source;
+        if navigate {
+            // Do not leave a previous selection armed for replacement.
+            tab.edit.mov(tab.edit.buf.floor(self.head), false);
+            tab.view.jump(tab.edit.buf.floor(self.top));
+            tab.view.offset = self.offset.clamp(0., 32768.);
+        }
+        tab.split = self.split.map(|ratio| {
+            let mut split = Split::new(&tab.view);
+            split.ratio = ratio.clamp(0.22, 0.78);
+            Box::new(split)
+        });
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -56,6 +94,7 @@ pub(super) struct Runtime {
     skipped: usize,
     exiting: Vec<(u64, Option<PathBuf>)>,
     front_id: u64,
+    restart: Option<Snapshot>,
 }
 
 fn local_text(path: &Path) -> bool {
@@ -106,11 +145,7 @@ impl Preferences {
         let place = Place {
             stamp,
             encoding: tab.encoding,
-            top: tab.view.anchor,
-            offset: tab.view.offset,
-            head: tab.edit.sel.head,
-            source: tab.view.source,
-            split: tab.split.as_deref().map(|s| s.ratio),
+            view: Position::capture(tab),
         };
         let places = &mut self.history.places;
         if let Some((_, old)) = places.iter_mut().find(|(p, _)| same_path(p, path)) {
@@ -144,24 +179,10 @@ impl Preferences {
             || tab.encoding != place.encoding
             || tab.edit.dirty()
             || tab.reading.is_some()
-            || place.head > tab.edit.buf.len()
-            || place.top > tab.edit.buf.len()
         {
             return;
         }
-        tab.view.source = place.source;
-        if navigate {
-            // Save the insertion point, never an old selection. Immediate
-            // typing after opening must not erase the selected passage.
-            tab.edit.mov(place.head, false);
-            tab.view.jump(tab.edit.buf.floor(place.top));
-            tab.view.offset = place.offset.clamp(0., 32768.);
-        }
-        tab.split = place.split.map(|ratio| {
-            let mut split = Split::new(&tab.view);
-            split.ratio = ratio.clamp(0.22, 0.78);
-            Box::new(split)
-        });
+        place.view.restore(tab, navigate);
     }
 }
 
@@ -276,11 +297,11 @@ impl Rabbit {
             return;
         }
         self.resume.opening = None;
-        if !self.prefs.history.reopen {
+        if self.resume.restart.is_none() && !self.prefs.history.reopen {
             self.resume.queue.clear();
         }
         while let Some(path) = self.resume.queue.pop_front() {
-            if !self.prefs.history.session.contains(&path)
+            if (self.resume.restart.is_none() && !self.prefs.history.session.contains(&path))
                 || self
                     .tabs
                     .iter()
@@ -295,11 +316,12 @@ impl Rabbit {
             }
             self.resume.opening = None;
         }
+        if let Some(snapshot) = self.resume.restart.take() {
+            self.finish_restart(snapshot);
+        }
         if self.resume.skipped != 0 {
             let count = std::mem::take(&mut self.resume.skipped);
-            self.notice(format!(
-                "有 {count} 份上次的文稿未能打开，可从最近文件重试。"
-            ));
+            self.notice(format!("有 {count} 份文稿未能重新打开。"));
         }
     }
     pub(super) fn skipped_in_session(&mut self, path: &Path) -> bool {

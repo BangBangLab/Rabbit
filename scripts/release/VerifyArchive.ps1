@@ -41,4 +41,6 @@ switch ($Id.Split('-')[0]) {
 }
 & "$PSScriptRoot/Inspect.ps1" -Base $base -Id $Id -Triple $Triple -Version $Version
 & "$PSScriptRoot/Smoke.ps1" -Cli $cli -Base $base -Fixtures "$project/tests/fixtures" -Work "$work/checks" -Version $Version
+$editor = Join-Path (Split-Path -Parent $cli) $(if ($IsWindows) { 'Rabbit.exe' } else { 'rabbit' })
+& "$PSScriptRoot/TestUpdateHandoff.ps1" -Editor $editor -Id $Id -Work $work
 Write-Host "Verified $Archive in $work"

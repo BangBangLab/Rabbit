@@ -31,7 +31,7 @@ pub struct Find {
     index: usize,
     serial: u64,
     running: Option<Arc<AtomicBool>>,
-    replacing: bool,
+    pub(super) replacing: bool,
     resume: Option<bool>,
     scheduled: Option<(u64, u64, String, search::Options)>,
     remembered: bool,

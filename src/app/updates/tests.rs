@@ -84,3 +84,58 @@ fn opting_out_skips_the_startup_worker_and_cancellation_discards_late_reports() 
     assert!(app.updates.report.version.is_none() && app.dialog.is_none());
     assert_eq!(app.tab().edit.revision, before);
 }
+
+#[test]
+fn auto_restart_pauses_for_unprotected_edits_and_cannot_survive_cancellation() {
+    let mut app = Rabbit::build(Context::default(), false);
+    app.updates.sample("9.9.9");
+    app.prefs.recovery = false;
+    app.tab_mut().edit.insert("保留这些修改");
+    let finish = app.updates.sample_transfer();
+    app.updates.restart = true;
+    finish();
+    app.interactive = true;
+    app.poll_updates();
+    assert!(app.updates.ready.is_some());
+    assert!(!app.updates.restart && !app.exit && app.updates.exit_handoff.is_none());
+    assert!(app.tab().edit.dirty());
+    app.updates.ready = None;
+    let finish = app.updates.sample_transfer();
+    app.updates.restart = true;
+    app.updates.cancel();
+    finish();
+    app.poll_updates();
+    assert!(!app.updates.restart && app.updates.ready.is_none());
+    assert!(
+        app.tab()
+            .edit
+            .buf
+            .full_text()
+            .unwrap()
+            .starts_with("保留这些修改")
+    );
+}
+
+#[test]
+fn a_background_update_waits_for_active_file_tasks_and_protected_drafts() {
+    let mut app = Rabbit::build(Context::default(), false);
+    app.updates.sample("9.9.9");
+    let finish = app.updates.sample_transfer();
+    app.updates.restart = true;
+    finish();
+    app.interactive = true;
+    app.pending = 1;
+    app.poll_updates();
+    assert!(app.updates.awaiting_drafts());
+    assert!(!app.exit && app.updates.work.is_none());
+    app.pending = 0;
+    app.dialog = Some(Dialog::Help);
+    app.poll_updates();
+    assert!(app.updates.awaiting_drafts());
+    app.dialog = None;
+    app.tab_mut().edit.insert("在下载期间编辑");
+    app.poll_updates();
+    assert!(app.updates.awaiting_drafts());
+    app.updates.cancel();
+    assert!(!app.updates.restart && !app.exit);
+}

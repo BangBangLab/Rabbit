@@ -43,13 +43,15 @@ fn installer_requires_a_fresh_click_away_from_cancel_and_download() {
         h.size = size;
         h.app.updates.sample("1.2.3");
         h.app.apply(Cmd::Updates);
-        let download = h.label_pos("下载更新");
+        let update = h.label_pos("更新并重启");
+        let download = h.label_pos("仅下载");
+        assert!(update.x > download.x && update.x < size.x);
         let finish = h.app.updates.sample_transfer();
         let cancel = h.label_pos("取消下载");
         let count = h.label_pos("37.0 / 80.0 MiB");
         assert!(count.x > size.x / 2.);
         finish();
-        let install = h.label_pos("退出并安装");
+        let install = h.label_pos("安装并重启");
         assert!(download.y - install.y > 90.);
         assert!(cancel.y - install.y > 90.);
         // The cursor has not moved since the transfer ended.

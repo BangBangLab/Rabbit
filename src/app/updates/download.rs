@@ -27,7 +27,7 @@ impl Progress {
     }
 }
 
-fn cache_dir() -> PathBuf {
+pub(super) fn cache_dir() -> PathBuf {
     #[cfg(windows)]
     let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     #[cfg(target_os = "macos")]
@@ -45,7 +45,7 @@ fn cache_dir() -> PathBuf {
 #[derive(Clone)]
 pub(super) struct Ready {
     pub path: PathBuf,
-    installer: Installer,
+    pub(super) installer: Installer,
 }
 
 impl Ready {
@@ -140,8 +140,7 @@ fn fetch_from(
     stage(dir, primary, progress, get)
 }
 
-// Preserve OS download-origin protections. Updates use the normal interactive
-// system installer, never a silent replacement or an elevation script.
+// Preserve OS download-origin protections through the installer handoff.
 #[cfg(windows)]
 fn mark_origin(path: &Path, source: Source) -> Result<()> {
     let mut stream = path.as_os_str().to_owned();
@@ -174,29 +173,6 @@ fn mark_origin(path: &Path, _: Source) -> Result<()> {
 }
 #[cfg(not(any(windows, target_os = "macos")))]
 fn mark_origin(_: &Path, _: Source) -> Result<()> {
-    Ok(())
-}
-
-pub(super) fn launch(ready: &Ready) -> Result<()> {
-    use std::process::Command;
-    #[cfg(windows)]
-    let mut cmd = {
-        let root = std::env::var_os("SystemRoot").context("无法定位 Windows 安装程序。")?;
-        let mut cmd = Command::new(Path::new(&root).join("System32/msiexec.exe"));
-        cmd.arg("/i");
-        cmd
-    };
-    #[cfg(target_os = "macos")]
-    let mut cmd = Command::new("/usr/bin/open");
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let mut cmd = Command::new("/usr/bin/xdg-open");
-    let mut process = cmd
-        .arg(&ready.path)
-        .spawn()
-        .context("无法启动系统安装程序，请通过发布页手动安装。")?;
-    std::thread::spawn(move || {
-        let _ = process.wait();
-    });
     Ok(())
 }
 

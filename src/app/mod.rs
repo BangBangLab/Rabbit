@@ -26,7 +26,7 @@ mod reports;
 mod resume;
 mod review;
 mod theme;
-mod updates;
+pub(crate) mod updates;
 mod view;
 mod viewer;
 mod volumes;
@@ -133,10 +133,14 @@ pub struct Rabbit {
     draft_jobs: usize,
 }
 impl Rabbit {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        Self::build(cc.egui_ctx.clone(), true)
+    pub fn new(cc: &eframe::CreationContext<'_>, startup: updates::Startup) -> Self {
+        Self::create(cc.egui_ctx.clone(), true, startup)
     }
+    #[cfg(test)]
     fn build(ctx: Context, interactive: bool) -> Self {
+        Self::create(ctx, interactive, updates::Startup::default())
+    }
+    fn create(ctx: Context, interactive: bool, startup: updates::Startup) -> Self {
         let prefs = if interactive {
             Preferences::load()
         } else {
@@ -155,7 +159,7 @@ impl Rabbit {
             TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear)),
         );
         let (send, recv) = mpsc::channel();
-        let args = if interactive {
+        let args = if interactive && !startup.restarting() {
             std::env::args_os()
                 .skip(1)
                 .map(PathBuf::from)
@@ -168,12 +172,13 @@ impl Rabbit {
             .into_iter()
             .chain(association::finder_documents(&ctx))
             .collect::<Vec<_>>();
-        let offer = interactive && args.is_empty();
-        let mut first = if prefs.guide && args.is_empty() && !prefs.has_session() {
-            Tab::guide()
-        } else {
-            Tab::blank(1)
-        };
+        let offer = interactive && args.is_empty() && !startup.restarting();
+        let mut first =
+            if prefs.guide && args.is_empty() && !prefs.has_session() && !startup.restarting() {
+                Tab::guide()
+            } else {
+                Tab::blank(1)
+            };
         first.id = 1;
         let mut app = Self {
             ctx: ctx.clone(),
@@ -219,7 +224,9 @@ impl Rabbit {
         };
         app.start_update_check();
         app.restore_drafts();
-        if args.is_empty() {
+        if startup.restarting() {
+            startup.restore(&mut app);
+        } else if args.is_empty() {
             app.begin_session();
         }
         for path in args {
@@ -298,10 +305,13 @@ impl Rabbit {
     }
     fn frame(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        if self.exit {
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
         self.sync_image_loading();
         self.media.update(&ctx);
         self.poll();
-        self.poll_updates();
         #[cfg(target_os = "macos")]
         if self.input_target().editor_shortcuts()
             || matches!(self.dialog, Some(Dialog::DefaultEditor(_)))
@@ -440,6 +450,7 @@ impl Rabbit {
         }
         self.overlays(ui, t, area);
         self.media.remote.dispatch(&ctx);
+        self.poll_updates();
         if self.pending > 0 || !self.tab().edit.buf.failed() && self.tab().edit.buf.indexed() < 1. {
             ctx.request_repaint_after(Duration::from_millis(110));
         }
@@ -473,6 +484,7 @@ impl eframe::App for Rabbit {
         self.finish_session();
         if self.interactive {
             let _ = self.prefs.store();
+            self.updates.finish_exit();
         }
     }
 }

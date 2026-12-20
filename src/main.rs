@@ -3,6 +3,9 @@
 mod app;
 use eframe::egui;
 fn main() -> eframe::Result {
+    let Some(startup) = app::updates::startup() else {
+        return Ok(());
+    };
     let viewport = egui::ViewportBuilder::default()
         .with_title("Rabbit")
         .with_inner_size([1220., 832.])
@@ -10,7 +13,7 @@ fn main() -> eframe::Result {
         .with_drag_and_drop(true)
         .with_icon(app::icon());
     let options = eframe::NativeOptions {
-        viewport,
+        viewport: startup.viewport(viewport),
         centered: true,
         ..Default::default()
     };
@@ -21,6 +24,6 @@ fn main() -> eframe::Result {
         "Rabbit",
         options,
         Some(ctx),
-        Box::new(|cc| Ok(Box::new(app::Rabbit::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(app::Rabbit::new(cc, startup)))),
     )
 }

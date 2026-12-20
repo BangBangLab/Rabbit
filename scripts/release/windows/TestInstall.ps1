@@ -44,7 +44,19 @@ if ($Baseline) {
 
 foreach ($kind in $kinds) {
     $log = Join-Path $Work "$kind-install.log"
-    if ($kind -eq 'msi') {
+    if ($kind -eq 'msi' -and $Baseline) {
+        # Exercise Rabbit's real runas / MSI path on the disposable hosted
+        # machine. The caller still verifies every installed file below.
+        $target = Get-Content -LiteralPath "$PSScriptRoot/../targets.json" -Raw | ConvertFrom-Json |
+            Where-Object id -eq "windows-$Arch"
+        $env:RABBIT_HOSTED_UPGRADE_MSI = $msi
+        try {
+            & cargo test --frozen --release --target $target.triple --bin rabbit -- --ignored --exact app::updates::install::system::hosted_windows_msi_upgrade
+            if ($LASTEXITCODE) { throw 'Native Windows update failed.' }
+        } finally {
+            $env:RABBIT_HOSTED_UPGRADE_MSI = $null
+        }
+    } elseif ($kind -eq 'msi') {
         Invoke-RabbitSetup $msiexec "/i `"$msi`" /qn /norestart /L*v `"$log`"" $log
     } else {
         Invoke-RabbitSetup $exe "-install -quiet -norestart -log `"$log`"" $log

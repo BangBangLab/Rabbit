@@ -15,6 +15,7 @@ mod panes;
 mod performance;
 mod queries;
 mod remote;
+mod restart;
 mod resume;
 mod review;
 mod scrollbar;

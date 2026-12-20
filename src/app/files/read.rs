@@ -123,7 +123,10 @@ impl Rabbit {
         selected: Option<(PdfSource, PdfImport)>,
         requested: Option<Encoding>,
     ) {
-        let hint = self.prefs.encoding_hint(&path);
+        let hint = self
+            .resume
+            .encoding_hint(&path)
+            .or_else(|| self.prefs.encoding_hint(&path));
         let progress = (convert::ext(&path) == "pdf").then(PdfProgress::default);
         let job = Loading {
             path: path.clone(),
@@ -238,7 +241,8 @@ impl Rabbit {
                 }
             }
             Ok((mut tab, notes)) => {
-                self.prefs.restore_place(&mut tab, route.is_none());
+                self.resume
+                    .restore_place(&self.prefs, &mut tab, route.is_none());
                 self.prefs.remember(path);
                 self.persist();
                 let opened = self.admit_document(*tab, route.is_some());
@@ -302,7 +306,7 @@ impl Rabbit {
                 }
                 tab.changed();
                 if untouched {
-                    self.prefs.restore_place(tab, route.is_none());
+                    self.resume.restore_place(&self.prefs, tab, route.is_none());
                 }
                 tab.last_check = Instant::now()
                     .checked_sub(Duration::from_secs(4))

@@ -215,32 +215,28 @@ fn live_gitee_installer_matches_github() {
 
 #[test]
 fn last_check_requires_the_installer_to_still_match_the_authenticated_release() {
-    use crate::app::updates::Updates;
     let dir = tempfile::tempdir().unwrap();
-    let ctx = eframe::egui::Context::default();
     let ready = stage(dir.path(), installer(), &Progress::default(), |_, _| {
         body(b"fixture")
     })
     .unwrap();
-    let mut state = Updates {
-        ready: Some(ready.clone()),
-        ..Default::default()
-    };
-    let verify = |state: &mut Updates| {
-        state.prepare_install(&ctx);
-        let start = std::time::Instant::now();
-        while state.work.is_some() {
-            assert!(start.elapsed().as_secs() < 5);
-            if let Some(verified) = state.poll() {
-                return Some(verified.path);
-            }
-            std::thread::yield_now();
-        }
-        None
-    };
-    assert_eq!(verify(&mut state).as_deref(), Some(ready.path.as_path()));
-    fs::write(ready.path, b"changed").unwrap();
-    assert_eq!(verify(&mut state), None);
-    assert!(state.ready.is_none());
-    assert!(state.problem.as_deref().unwrap().contains("SHA-256"));
+    ready.verify(&Progress::default()).unwrap();
+    fs::write(&ready.path, b"changed").unwrap();
+    // The final worker must fail before launching any process, even when
+    // the file still has the expected size and was valid at staging time.
+    let mut app = crate::app::Rabbit::build(eframe::egui::Context::default(), false);
+    app.updates.sample("999.0.0");
+    app.updates.ready = Some(ready);
+    app.updates.restart = true;
+    let snapshot = app.restart_snapshot().unwrap();
+    app.updates.prepare_install(&app.ctx, snapshot);
+    let start = std::time::Instant::now();
+    while app.updates.work.is_some() {
+        assert!(start.elapsed().as_secs() < 5);
+        assert!(app.updates.poll().is_none());
+        std::thread::yield_now();
+    }
+    assert!(app.updates.ready.is_none());
+    assert!(!app.updates.restart);
+    assert!(app.updates.problem.as_deref().unwrap().contains("SHA-256"));
 }

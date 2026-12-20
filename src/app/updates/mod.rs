@@ -1,9 +1,11 @@
-//! Desktop-only update controller. No job blocks startup or forces an exit.
+//! Desktop-only update controller. Only an explicit update action can restart.
 //! The sole automatic notification is a dot on the settings icon.
 mod daily;
 mod download;
 mod gitee;
 mod github;
+mod install;
+pub(crate) use install::{Startup, startup};
 mod panel;
 mod release;
 mod transport;
@@ -28,7 +30,7 @@ enum Task {
 enum Outcome {
     Checked(Report),
     Staged(Ready),
-    Verified(Ready),
+    Verified(install::Pending),
 }
 struct Work {
     task: Task,
@@ -47,6 +49,8 @@ pub(super) struct Updates {
     work: Option<Work>,
     ready: Option<Ready>,
     problem: Option<String>,
+    restart: bool,
+    exit_handoff: Option<install::Pending>,
 }
 
 impl Updates {
@@ -99,6 +103,7 @@ impl Updates {
             });
             self.problem = None;
         } else {
+            self.restart = false;
             self.problem = Some("无法启动更新任务。".into());
         }
     }
@@ -108,29 +113,39 @@ impl Updates {
             Ok(Outcome::Checked(daily::check(manual)))
         });
     }
-    fn download(&mut self, ctx: &Context) {
+    fn download(&mut self, ctx: &Context, restart: bool) {
         if let Some(version) = self.newer() {
+            self.restart = restart;
             self.start(ctx, Task::Download, move |progress| {
                 download::fetch(&version, progress).map(Outcome::Staged)
             });
         }
     }
-    fn prepare_install(&mut self, ctx: &Context) {
-        if let Some(ready) = self.ready.clone() {
+    fn prepare_install(&mut self, ctx: &Context, workspace: super::resume::Snapshot) {
+        if let (Some(ready), Some(version)) = (self.ready.clone(), self.newer()) {
             self.start(ctx, Task::Verify, move |progress| {
-                ready.verify(progress)?;
-                Ok(Outcome::Verified(ready))
+                install::prepare(ready, version.to_string(), workspace, progress)
+                    .map(Outcome::Verified)
             });
         }
     }
-    fn cancel(&self) {
+    pub(super) fn finish_exit(&mut self) {
+        if let Some(pending) = self.exit_handoff.take() {
+            let _ = pending.commit();
+        }
+    }
+    pub(super) fn awaiting_drafts(&self) -> bool {
+        self.restart && self.ready.is_some() && self.work.is_none()
+    }
+    fn cancel(&mut self) {
+        self.restart = false;
         if let Some(work) = &self.work {
             work.progress.cancel.store(true, Ordering::Release);
         }
     }
 
     /// Return a freshly verified installer only for the explicit install job.
-    fn poll(&mut self) -> Option<Ready> {
+    fn poll(&mut self) -> Option<install::Pending> {
         let work = self.work.as_ref()?;
         let result = match work.result.try_recv() {
             Ok(result) => result,
@@ -149,8 +164,9 @@ impl Updates {
                 self.report = report;
             }
             Ok(Outcome::Staged(ready)) => self.ready = Some(ready),
-            Ok(Outcome::Verified(ready)) => return Some(ready),
+            Ok(Outcome::Verified(pending)) => return Some(pending),
             Err(e) => {
+                self.restart = false;
                 if work.task == Task::Verify {
                     self.ready = None;
                 }
@@ -175,25 +191,76 @@ impl Rabbit {
     }
     fn can_install(&self) -> bool {
         self.pending == 0
+            && self.draft_jobs == 0
+            && self.loading.is_empty()
             && !self.quitting
             && !self.exit
-            && self
-                .tabs
-                .iter()
-                .all(|t| !t.edit.dirty() && !t.saving && t.reading.is_none())
+            && !self.find.replacing
+            && self.packing.is_none()
+            && self.batch.running.is_none()
+            && self.volumes.running.is_none()
+            && self.tabs.iter().all(|t| {
+                !t.saving
+                    && !t.writing
+                    && t.reading.is_none()
+                    && (!t.edit.dirty()
+                        || self.prefs.recovery
+                            && t.draft.is_some()
+                            && !t.draft_failed
+                            && t.protected == Some(t.edit.revision))
+            })
     }
+
     pub(super) fn poll_updates(&mut self) {
-        if let Some(ready) = self.updates.poll()
-            && self.interactive
-            && matches!(self.dialog, Some(Dialog::Updates))
-            && self.can_install()
+        let was_busy = self.updates.work.is_some();
+        let handoff = self.updates.poll();
+        if was_busy && self.updates.work.is_none() {
+            self.ctx.request_repaint();
+        }
+        if !self.interactive || !self.updates.restart || self.exit || self.quitting {
+            return;
+        }
+        if let Some(pending) = handoff {
+            self.updates.restart = false;
+            if self.can_install() && matches!(self.dialog, Some(Dialog::Updates)) {
+                // Only this shutdown path may retain already protected edits.
+                // Normal File > Quit continues to prompt for every dirty tab.
+                self.updates.exit_handoff = Some(pending);
+                self.prepare_exit();
+                self.dialog = None;
+                self.exit = true;
+                self.ctx
+                    .send_viewport_cmd(eframe::egui::ViewportCommand::Close);
+            } else {
+                self.updates.problem = Some("工作区已变化，请重新确认安装。".into());
+            }
+            return;
+        }
+        if self.updates.work.is_some() || self.updates.ready.is_none() {
+            return;
+        }
+        if self
+            .tabs
+            .iter()
+            .any(|t| t.edit.dirty() && (!self.prefs.recovery || t.draft_failed))
         {
-            match download::launch(&ready) {
-                Ok(()) => {
-                    self.dialog = None;
-                    self.quit();
-                }
-                Err(e) => self.updates.problem = Some(e.to_string()),
+            self.updates.restart = false;
+            self.notice("已暂停更新，请先保存文稿。");
+            return;
+        }
+        // Background downloads may finish during a different modal operation.
+        if !self.can_install()
+            || !(matches!(self.dialog, Some(Dialog::Updates))
+                || self.input_target() == super::input::Target::Editor)
+        {
+            return;
+        }
+        self.dialog = Some(Dialog::Updates);
+        match self.restart_snapshot() {
+            Ok(snapshot) => self.updates.prepare_install(&self.ctx, snapshot),
+            Err(error) => {
+                self.updates.restart = false;
+                self.updates.problem = Some(error.to_string());
             }
         }
     }

@@ -65,7 +65,13 @@ impl Rabbit {
             }
             let rest = Duration::from_secs(2).saturating_sub(tab.dirty_since.elapsed());
             let max = Duration::from_secs(15).saturating_sub(tab.last_attempt.elapsed());
-            let wait = if tab.draft_failed { max } else { rest.min(max) };
+            let wait = if tab.draft_failed {
+                max
+            } else if self.updates.awaiting_drafts() {
+                Duration::ZERO
+            } else {
+                rest.min(max)
+            };
             if !wait.is_zero() {
                 self.ctx.request_repaint_after(wait);
                 continue;
