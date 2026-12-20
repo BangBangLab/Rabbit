@@ -13,6 +13,12 @@ enum Action {
     Close,
 }
 
+fn primary(label: &str, t: Palette) -> Button<'_> {
+    Button::new(RichText::new(label).color(Color32::WHITE))
+        .fill(t.button)
+        .min_size(vec2(104., 33.))
+}
+
 impl Rabbit {
     pub(in crate::app) fn show_updates(&mut self, ui: &Ui, t: Palette) {
         let ctx = ui.ctx();
@@ -47,7 +53,7 @@ impl Rabbit {
                     });
                 });
                 ui.separator();
-                self.update_status(ui, t);
+                let status_action = self.update_status(ui, t);
                 ui.separator();
                 ui.checkbox(&mut checking, "每天首次启动时自动检查更新");
                 ui.label(
@@ -58,7 +64,7 @@ impl Rabbit {
                 ui.add_space(1.);
                 ui.horizontal(|ui| {
                     ui.set_min_height(34.);
-                    action = self.update_actions(ui, t);
+                    action = self.update_actions(ui, t).or(status_action);
                 });
             });
         if checking != self.prefs.check_updates {
@@ -94,7 +100,7 @@ impl Rabbit {
         }
     }
 
-    fn update_status(&self, ui: &mut Ui, t: Palette) {
+    fn update_status(&self, ui: &mut Ui, t: Palette) -> Option<Action> {
         let updates = &self.updates;
         let report = &updates.report;
         let version = updates.newer();
@@ -105,24 +111,28 @@ impl Rabbit {
                 Task::Download => "正在下载并校验安装包…",
                 Task::Verify => "正在重新校验安装包…",
             };
-            ui.label(RichText::new(label).font(bold(15.)).color(t.ink));
             let total = work.progress.total.load(Ordering::Acquire);
             let bytes = work.progress.received.load(Ordering::Acquire);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(label).font(bold(15.)).color(t.ink));
+                if total > 0 {
+                    let mb = 1024. * 1024.;
+                    let amount = format!("{:.1} / {:.1} MiB", bytes as f32 / mb, total as f32 / mb);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(RichText::new(amount).font(font(13.)).color(t.text));
+                    });
+                }
+            });
             if total > 0 {
-                let mb = 1024. * 1024.;
                 ui.add(
                     ProgressBar::new(bytes as f32 / total as f32)
-                        .fill(t.button)
-                        .text(format!(
-                            "{:.1} / {:.1} MiB",
-                            bytes as f32 / mb,
-                            total as f32 / mb
-                        )),
+                        .desired_height(9.)
+                        .fill(t.button),
                 );
             } else {
                 ui.spinner();
             }
-            return;
+            return None;
         }
         let error = updates.problem.as_ref().or(report.error.as_ref());
         let summary = if let Some(version) = &version {
@@ -140,7 +150,30 @@ impl Rabbit {
         } else {
             "检查是否有新版本".to_owned()
         };
-        ui.label(RichText::new(summary).font(bold(16.)).color(t.ink));
+        // Committing an install must take a separate click. Never reuse the
+        // download or cancel target, even on an instant cache hit.
+        let mut action = None;
+        let heading = RichText::new(summary).font(bold(16.)).color(t.ink);
+        if updates.ready.is_some() {
+            ui.horizontal(|ui| {
+                let title_width = (ui.available_width() - 118.).max(1.);
+                ui.allocate_ui_with_layout(
+                    vec2(title_width, 33.),
+                    Layout::left_to_right(Align::Center),
+                    |ui| ui.add(Label::new(heading).wrap()),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .add_enabled(self.can_install(), primary("退出并安装", t))
+                        .clicked()
+                    {
+                        action = Some(Action::Install);
+                    }
+                });
+            });
+        } else {
+            ui.label(heading);
+        }
         let detail = if let Some(problem) = error {
             problem.clone()
         } else if updates.ready.is_some() {
@@ -163,6 +196,7 @@ impl Rabbit {
                 .font(font(13.))
                 .color(if error.is_some() { t.error } else { t.minor }),
         );
+        action
     }
 
     fn update_actions(&self, ui: &mut Ui, t: Palette) -> Option<Action> {
@@ -185,11 +219,12 @@ impl Rabbit {
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let main = |label: &str| {
-                Button::new(RichText::new(label).color(Color32::WHITE))
-                    .fill(t.button)
-                    .min_size(vec2(104., 33.))
-            };
+            // A late click on Cancel should at most dismiss the panel.
+            let close_first = updates.ready.is_some() && updates.work.is_none();
+            let close = |ui: &mut Ui| ui.add_sized([88., 32.], Button::new("关闭")).clicked();
+            if close_first && close(ui) {
+                action = Some(Action::Close);
+            }
             if let Some(task) = updates.task() {
                 if task == Task::Download
                     && ui.add_sized([88., 32.], Button::new("取消下载")).clicked()
@@ -197,26 +232,22 @@ impl Rabbit {
                     action = Some(Action::Cancel);
                 }
             } else {
-                if updates.ready.is_some() {
-                    if ui
-                        .add_enabled(self.can_install(), main("退出并安装"))
-                        .clicked()
-                    {
-                        action = Some(Action::Install);
-                    }
-                } else if version.is_some() && ui.add(main("下载更新")).clicked() {
+                if updates.ready.is_none()
+                    && version.is_some()
+                    && ui.add(primary("下载更新", t)).clicked()
+                {
                     action = Some(Action::Download);
                 }
                 let check = if version.is_some() {
                     Button::new("重新检查").min_size(vec2(80., 32.))
                 } else {
-                    main("检查更新")
+                    primary("检查更新", t)
                 };
                 if ui.add(check).clicked() {
                     action = Some(Action::Check);
                 }
             }
-            if ui.add_sized([70., 32.], Button::new("关闭")).clicked() {
+            if !close_first && close(ui) {
                 action = Some(Action::Close);
             }
         });

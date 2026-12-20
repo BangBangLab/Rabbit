@@ -35,3 +35,27 @@ fn notifications_and_check_preferences_are_user_controlled() {
     assert!(marker(&mut h));
     assert_eq!(h.text(), "正在写作");
 }
+
+#[test]
+fn installer_requires_a_fresh_click_away_from_cancel_and_download() {
+    for size in [vec2(640., 420.), vec2(1220., 832.)] {
+        let mut h = Harness::new("继续写作");
+        h.size = size;
+        h.app.updates.sample("1.2.3");
+        h.app.apply(Cmd::Updates);
+        let download = h.label_pos("下载更新");
+        let finish = h.app.updates.sample_transfer();
+        let cancel = h.label_pos("取消下载");
+        let count = h.label_pos("37.0 / 80.0 MiB");
+        assert!(count.x > size.x / 2.);
+        finish();
+        let install = h.label_pos("退出并安装");
+        assert!(download.y - install.y > 90.);
+        assert!(cancel.y - install.y > 90.);
+        // The cursor has not moved since the transfer ended.
+        h.click(cancel);
+        assert!(h.app.dialog.is_none());
+        assert!(!h.app.exit && !h.app.quitting);
+        assert_eq!(h.text(), "继续写作");
+    }
+}

@@ -10,6 +10,31 @@ fn installer() -> Installer {
     }
 }
 
+// Feed the real progress and completion messages to the off-screen UI. The
+// inert fixture is never executable and no network or installer is involved.
+impl crate::app::updates::Updates {
+    pub(in crate::app) fn sample_transfer(&mut self) -> impl FnOnce() + use<> {
+        use crate::app::updates::{Outcome, Task, Work};
+        use std::sync::mpsc;
+        let (sender, result) = mpsc::channel();
+        let progress = std::sync::Arc::new(Progress::default());
+        progress.total.store(80 * 1024 * 1024, Ordering::Release);
+        progress.received.store(37 * 1024 * 1024, Ordering::Release);
+        self.work = Some(Work {
+            task: Task::Download,
+            progress,
+            result,
+        });
+        move || {
+            let ready = Ready {
+                path: PathBuf::new(),
+                installer: installer(),
+            };
+            assert!(sender.send(Ok(Outcome::Staged(ready))).is_ok());
+        }
+    }
+}
+
 fn body(data: &'static [u8]) -> Result<Box<dyn Read>> {
     Ok(Box::new(Cursor::new(data)))
 }

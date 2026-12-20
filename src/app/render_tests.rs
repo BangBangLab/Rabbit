@@ -439,6 +439,18 @@ fn update_indicators() {
     app.prefs.ignored_update = Some("1.2.3".into());
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [960, 640], "updates-ignored");
+    app.prefs.ignored_update = None;
+    app.apply(Cmd::Dark);
+    let finish = app.updates.sample_transfer();
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [640, 420],
+        "updates-downloading",
+    );
+    finish();
+    render(&ctx, &mut app, &mut canvas, [640, 420], "updates-ready");
 }
 
 #[test]
