@@ -157,3 +157,31 @@ impl View {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stationary_thumb_never_emits_another_seek() {
+        let track = bounds(650., 105., WIDTH, 600.);
+        let thumb = Thumb {
+            top: 125.625,
+            height: MIN_HEIGHT,
+            scrollable_bytes: 36000.,
+        };
+        let grip = thumb.rect(track).center().y;
+        let mut drag = Drag::start(thumb, track, 36960, pos2(track.center().x, grip));
+        assert_eq!(drag.move_to(grip), None);
+        let stop = grip + 237.25;
+        let target = drag.move_to(stop).unwrap();
+        for _ in 0..512 {
+            assert_eq!(drag.move_to(stop), None);
+        }
+        assert_eq!(drag.move_to(910.), Some(36960.));
+        assert_eq!(drag.move_to(945.), None);
+        assert_eq!(drag.move_to(stop), Some(target));
+        assert_eq!(drag.move_to(-10.), Some(0.));
+        assert_eq!(drag.move_to(-20.), None);
+    }
+}
