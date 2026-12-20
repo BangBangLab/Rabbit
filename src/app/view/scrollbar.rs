@@ -56,77 +56,83 @@ pub(super) struct Drag {
     thumb: Thumb,
     track: Rect,
     len: usize,
-    grab: f32,
+    press_y: f32,
+    start_top: f32,
 }
 
 impl Drag {
     fn start(thumb: Thumb, track: Rect, len: usize, p: Pos2) -> Self {
-        let grab = if thumb.rect(track).expand(5.).contains(p) {
-            p.y - thumb.top
+        let start_top = if thumb.rect(track).expand(5.).contains(p) {
+            thumb.top
         } else {
-            thumb.height * 0.5
+            p.y - thumb.height * 0.5
         };
         Self {
             thumb,
             track,
             len,
-            grab,
+            press_y: p.y,
+            start_top,
         }
     }
 
     /// Clamp before comparing so holding the pointer past either end also
     /// leaves the viewport and the other pane's layout cache undisturbed.
-    fn move_to(&mut self, y: f32) -> Option<usize> {
+    fn move_to(&mut self, y: f32) -> Option<f64> {
         let travel = self.track.height() - self.thumb.height;
-        let top = (y - self.grab).clamp(self.track.top(), self.track.top() + travel);
+        let top = (self.start_top + (y - self.press_y))
+            .clamp(self.track.top(), self.track.top() + travel);
         if top == self.thumb.top || travel <= 0. {
             return None;
         }
         self.thumb.top = top;
         if top >= self.track.top() + travel {
-            return Some(self.len);
+            return Some(self.len as f64);
         }
         let progress = f64::from(top - self.track.top()) / f64::from(travel);
-        Some((self.thumb.scrollable_bytes * progress) as usize)
+        Some(self.thumb.scrollable_bytes * progress)
     }
 }
 
 impl View {
     /// Use the last painted rows only when picking up the thumb. Subsequent
     /// frames (including the release) use the same track-to-byte mapping.
-    pub(super) fn scrollbar_input(&mut self, ui: &Ui, editor: &Editor, frame: &Pane<'_>) -> bool {
+    pub(super) fn scrollbar_input(
+        &mut self,
+        ui: &Ui,
+        editor: &Editor,
+        frame: &Pane<'_>,
+    ) -> Option<f64> {
+        if !frame.pressed && self.scroll_drag.is_none() {
+            return None;
+        }
         let area = frame.settings.area;
         let len = editor.buf.len();
         let track = track(area);
         if !frame.receives_input() || !frame.focused || len == 0 {
             self.scroll_drag = None;
-            return false;
+            return None;
         }
+        // Windows can deliver the initial press and the first fast move in
+        // one frame. Hit-test the press, even if the pointer is now over text.
         if frame.pressed
-            && ui.rect_contains_pointer(track)
-            && let Some(p) = frame.pos
+            && let Some(p) = ui.input(|i| i.pointer.press_origin()).or(frame.pos)
+            && track.intersect(ui.clip_rect()).contains(p)
+            && ui.ctx().layer_id_at(p) == Some(ui.layer_id())
             && let Some(thumb) = Thumb::measure(&self.rows, len, area)
         {
             self.scroll_drag = Some(Drag::start(thumb, track, len, p));
         }
-        let Some(drag) = &mut self.scroll_drag else {
-            return false;
-        };
+        let drag = self.scroll_drag.as_mut()?;
         if drag.track != track || drag.len != len {
             self.scroll_drag = None;
-            return false;
+            return None;
         }
         let target = frame.pos.and_then(|p| drag.move_to(p.y));
         if !frame.down {
             self.scroll_drag = None;
         }
-        if let Some(byte) = target {
-            self.jump(byte);
-            // The outline and status bar were drawn before the editor.
-            ui.ctx().request_repaint();
-            return true;
-        }
-        false
+        target
     }
 
     pub(super) fn paint_scrollbar(&self, ui: &Ui, editor: &Editor, cfg: Settings<'_>) {

@@ -165,3 +165,55 @@ fn losing_the_window_or_replacing_the_document_drops_thumb_capture() {
     assert!(h.view().scroll_drag.is_none());
     assert_eq!(h.view().anchor, 0);
 }
+
+#[test]
+fn a_coalesced_press_and_move_uses_the_original_grip() {
+    let mut h = Harness::new(&"从这里开始。\n".repeat(110));
+    let handle = thumb(&mut h);
+    let start = handle.center_top() + vec2(0., 7.);
+    let delta = vec2(-25., 287.);
+    h.send(
+        Modifiers::NONE,
+        vec![
+            Event::PointerButton {
+                pos: start,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+            Event::PointerMoved(start + delta),
+        ],
+    );
+    assert!(h.view().scroll_drag.is_some() && !h.view().dragging);
+    let moved = thumb(&mut h);
+    assert!((moved.center().y - handle.center().y - delta.y).abs() < 0.1);
+    h.pointer(start + delta, false, Modifiers::NONE);
+    assert_eq!(h.editor().sel.head, 0);
+}
+
+#[test]
+fn dragging_within_one_screen_spanning_paragraph_reaches_the_last_line() {
+    let text = "a fairly long paragraph with no explicit line breaks. ".repeat(72);
+    for source in [false, true] {
+        let mut h = Harness::new(&text);
+        h.size = vec2(680., 430.);
+        if source {
+            h.key(Key::Slash, CTRL);
+        }
+        h.idle();
+        let start = thumb(&mut h).center();
+        let first_y = position(h.view()).1;
+        h.pointer(start, true, Modifiers::NONE);
+        h.event(Event::PointerMoved(start + vec2(0., 93.)));
+        let middle = position(h.view());
+        assert!(middle.1 < first_y - 30., "wrapped row stayed at {middle:?}");
+        h.idle();
+        assert_eq!(position(h.view()), middle);
+        let end = start + vec2(0., 600.);
+        h.event(Event::PointerMoved(end));
+        let last = h.pos(text.len());
+        assert!(last.y < h.size.y && last.y > h.size.y / 2.);
+        h.pointer(end, false, Modifiers::NONE);
+        assert_eq!(h.pos(text.len()), last);
+    }
+}

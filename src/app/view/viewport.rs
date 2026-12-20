@@ -71,7 +71,14 @@ impl<'a> FrameLayout<'a> {
 }
 
 impl View {
-    fn rebuild(&mut self, engine: &mut Engine<'_>, area: Rect, origin: Pos2, reuse: bool) {
+    fn rebuild(
+        &mut self,
+        engine: &mut Engine<'_>,
+        area: Rect,
+        origin: Pos2,
+        reuse: bool,
+        scroll_target: Option<f64>,
+    ) {
         // Both sequences are ordered by source offset. Move matching rows
         // forward without cloning glyphs, hit maps or growing a document cache.
         let old = if reuse {
@@ -101,7 +108,7 @@ impl View {
         }
         offset = offset.max(0.);
         let mut y = origin.y - offset;
-        for _ in 0..1200 {
+        for index in 0..1200 {
             while old.next_if(|p| p.row.start < start).is_some() {}
             // Blocks can depend on preceding code tokens, alignment or the
             // table's currently visible columns. Let the engine lay them out.
@@ -111,6 +118,15 @@ impl View {
                 .map_or_else(|| engine.row(start), |p| p.row);
             let next = row.next;
             let last = row.last;
+            // Invert the thumb's byte estimate within the first row as well.
+            // A wrapped paragraph may be taller than the entire viewport.
+            if index == 0
+                && let Some(target) = scroll_target
+                && target > 0.
+            {
+                let fraction = (target - row.start as f64) / (next - row.start).max(1) as f64;
+                y = area.top() - row.height * fraction.clamp(0., 1.) as f32;
+            }
             let bottom = y + row.height;
             if bottom > area.top() || last {
                 self.rows.push(Placed {
@@ -166,9 +182,10 @@ impl View {
         ui: &Ui,
         editor: &mut Editor,
         media: &mut ArtCache,
-        cfg: Settings<'_>,
-        passive: bool,
+        pane: &Pane<'_>,
+        scroll_target: Option<f64>,
     ) -> (Pos2, Option<usize>) {
+        let cfg = pane.settings;
         let frame = FrameLayout::measure(self, ui, editor, cfg);
         let FrameLayout { width, origin, .. } = frame;
         let Settings {
@@ -182,7 +199,7 @@ impl View {
             editor.syntax.prepare_viewport(&editor.buf, self.anchor);
             let reveal = (self.reveal && self.focused).then_some(editor.sel.head);
             let mut engine = frame.engine(self, editor, media, reveal, false);
-            self.rebuild(&mut engine, area, origin, false);
+            self.rebuild(&mut engine, area, origin, false, None);
             let target = if motion.down
                 && self
                     .rows
@@ -199,7 +216,7 @@ impl View {
             self.caret_changed();
             self.x_goal = Some(goal.x);
         }
-        let reveal = if passive {
+        let reveal = if pane.passive {
             None
         } else if self.dragging && !self.source {
             self.drag_reveal
@@ -243,12 +260,12 @@ impl View {
                 self.anchor = engine.anchor(pos);
                 self.offset = -area.height() * 0.34;
             }
-            self.rebuild(&mut engine, area, origin, reuse);
+            self.rebuild(&mut engine, area, origin, reuse, scroll_target);
             if self.ensure {
                 if !self.rows.iter().any(|r| r.row.has(pos)) {
                     self.anchor = engine.anchor(pos);
                     self.offset = -area.height() * 0.34;
-                    self.rebuild(&mut engine, area, origin, false);
+                    self.rebuild(&mut engine, area, origin, false, None);
                 }
                 if let Some(caret) = self.caret(pos) {
                     let delta = if caret.top() < area.top() + 8. {
@@ -260,7 +277,7 @@ impl View {
                     };
                     if delta != 0. {
                         self.offset += delta;
-                        self.rebuild(&mut engine, area, origin, false);
+                        self.rebuild(&mut engine, area, origin, false, None);
                     }
                 }
                 self.ensure = false;

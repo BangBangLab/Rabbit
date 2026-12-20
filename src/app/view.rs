@@ -510,10 +510,18 @@ impl View {
         passive: bool,
     ) -> PaneOutput {
         let mut signals = vec![];
-        let frame = self.begin_pane(ui, editor, cfg, passive);
-        let scrollbar_moved = self.scrollbar_input(ui, editor, &frame);
+        let mut frame = self.begin_pane(ui, editor, cfg, passive);
+        let scroll_target = self.scrollbar_input(ui, editor, &frame);
+        if self.scroll_drag.is_some() || scroll_target.is_some() {
+            frame.hovered = false;
+        }
+        if let Some(byte) = scroll_target {
+            self.jump(byte as usize);
+            // The outline and status bar were drawn before the editor.
+            ui.ctx().request_repaint();
+        }
         self.scroll_input(ui, editor, &frame);
-        let (origin, reveal) = self.arrange(ui, editor, media, cfg, passive);
+        let (origin, reveal) = self.arrange(ui, editor, media, &frame, scroll_target);
         self.pointer(ui, editor, &frame, reveal, &mut signals);
         self.paint(ui, editor, &frame, origin);
         if !self.source && media.remote.tracking() {
@@ -572,7 +580,7 @@ impl View {
         }
         PaneOutput {
             signals,
-            scrollbar_moved,
+            scrollbar_moved: scroll_target.is_some(),
         }
     }
 }
