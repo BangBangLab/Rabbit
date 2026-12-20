@@ -263,6 +263,7 @@ impl Rabbit {
             tab.outline_drag = None;
             self.prefs.capture(tab);
             if self.active != index {
+                self.viewer = None;
                 tab.view.release_rows();
                 if let Some(split) = &mut tab.split {
                     split.release_rows();
@@ -279,10 +280,16 @@ impl Rabbit {
         }
         self.ctx.request_repaint();
     }
+    fn loads_images(&self) -> bool {
+        self.tab().remote_images.unwrap_or(self.prefs.remote_images)
+    }
+    fn sync_image_loading(&mut self) {
+        self.media
+            .configure_remote(self.loads_images(), self.tab().id);
+    }
     fn frame(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
-        self.media
-            .configure_remote(self.prefs.remote_images, self.tab().id);
+        self.sync_image_loading();
         self.media.update(&ctx);
         self.poll();
         #[cfg(target_os = "macos")]
@@ -390,8 +397,7 @@ impl Rabbit {
             }
         }
         let accepting = self.input_target() == Target::Editor;
-        self.media
-            .configure_remote(self.prefs.remote_images, self.tab().id);
+        self.sync_image_loading();
         let tab = &mut self.tabs[self.active];
         let revision = tab.edit.revision;
         let signals = tab.view.show(

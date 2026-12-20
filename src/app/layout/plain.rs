@@ -190,7 +190,7 @@ impl Engine<'_> {
         if last {
             row.height += 5. * z;
             if b.body.len() <= 96 * 1024 && matches!(b.kind, BlockKind::Math | BlockKind::Mermaid) {
-                self.picture(row, self.art_key(b), None);
+                self.picture(row, self.art_key(b), None, "");
             }
         }
     }

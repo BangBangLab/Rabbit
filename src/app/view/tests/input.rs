@@ -69,7 +69,7 @@ fn live_diagram_preview_zoom_and_source_are_editable() {
     assert!(h.app.viewer.is_none());
     h.click(h.target(|a| matches!(a, Action::Media(_, _))));
     assert!(h.view().caret(source.find("flowchart").unwrap()).is_some());
-    let preview = h.target(|a| matches!(a, Action::Enlarge(_)));
+    let preview = h.target(|a| matches!(a, Action::Enlarge(..)));
     assert!(preview.y > h.pos(source.find("完成").unwrap()).y);
     h.click(h.pos(source.find("开始").unwrap()));
     h.event(Event::Text("现在".into()));
@@ -79,7 +79,7 @@ fn live_diagram_preview_zoom_and_source_are_editable() {
         .iter()
         .flat_map(|p| p.row.targets.iter())
         .find_map(|t| match &t.action {
-            Action::Enlarge(key) => Some(key),
+            Action::Enlarge(key, _) => Some(key),
             _ => None,
         })
         .unwrap();

@@ -118,6 +118,7 @@ impl Rabbit {
                 self.serial += 1;
                 new.id = self.serial;
                 new.view.source = old.view.source;
+                new.remote_images = old.remote_images;
                 new.view.jump(new.edit.buf.floor(old.view.anchor));
                 if let Some(split) = &old.split {
                     let mut panes = view::Split::new(&new.view);

@@ -44,6 +44,8 @@ pub struct Tab {
     pub original: Option<PathBuf>,
     pub pending_fragment: Option<(String, u64, usize)>,
     pub images: assets::Images,
+    /// A temporary choice for this tab only, never stored in history or drafts.
+    pub remote_images: Option<bool>,
     pub stamp: Option<Stamp>,
     pub reading: Option<Arc<Reading>>,
     pub encoding: Encoding,
@@ -88,6 +90,7 @@ impl Tab {
             original: None,
             pending_fragment: None,
             images: assets::Images::default(),
+            remote_images: None,
             stamp: None,
             reading: None,
             encoding: Encoding::Utf8,

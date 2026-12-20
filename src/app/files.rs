@@ -6,6 +6,7 @@ use rabbit_markdown::convert::{self, pdf::PdfProgress};
 use std::path::{Path, PathBuf};
 mod drafts;
 mod pictures;
+pub(super) use pictures::PendingImage;
 mod read;
 mod watch;
 mod write;

@@ -40,6 +40,7 @@ pub(super) enum Cmd {
     PastePlain,
     RichPaste,
     RemoteImages,
+    RemoteDocument,
     SelectAll,
     InsertImage,
     Table(TableAction),
@@ -331,13 +332,26 @@ impl Rabbit {
             Cmd::CopyFormatted => self.copy_formatted(),
             Cmd::RemoteImages => {
                 self.prefs.remote_images = !self.prefs.remote_images;
-                self.media
-                    .configure_remote(self.prefs.remote_images, self.tab().id);
+                for tab in &mut self.tabs {
+                    tab.remote_images = None;
+                }
+                self.sync_image_loading();
                 self.persist();
                 self.notice(if self.prefs.remote_images {
                     "仅加载可见的远程图片，图片网站会收到网络请求。"
                 } else {
                     "已停止自动加载，远程图片缓存已清空。"
+                });
+            }
+            Cmd::RemoteDocument => {
+                let enabled = !self.loads_images();
+                self.tab_mut().remote_images =
+                    (enabled != self.prefs.remote_images).then_some(enabled);
+                self.sync_image_loading();
+                self.notice(if enabled {
+                    "这份文稿会按需加载可见图片，关闭文稿后恢复默认设置。"
+                } else {
+                    "已暂停这份文稿的远程图片，图片缓存已清空。"
                 });
             }
             Cmd::RichPaste => {

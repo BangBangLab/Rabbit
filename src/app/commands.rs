@@ -754,6 +754,17 @@ impl Commands {
                 Cmd::RemoteImages,
             );
             add(
+                ph::FILE_TEXT,
+                if app.loads_images() {
+                    "暂停此文稿的远程图片"
+                } else {
+                    "仅此文稿按需加载远程图片"
+                },
+                "本次 图片 隐私 网络 当前文件 remote images document",
+                "",
+                Cmd::RemoteDocument,
+            );
+            add(
                 ph::ARROW_CLOCKWISE,
                 "刷新图片与公式",
                 "reload refresh 清空缓存",

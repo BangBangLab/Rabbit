@@ -281,6 +281,17 @@ impl Rabbit {
                     .on(self.prefs.rich_paste),
                 e(ph::IMAGE, "按需加载远程图片", "", Cmd::RemoteImages)
                     .on(self.prefs.remote_images),
+                e(
+                    ph::FILE_TEXT,
+                    if self.prefs.remote_images {
+                        "暂停此文稿的远程图片"
+                    } else {
+                        "仅在此文稿按需加载"
+                    },
+                    "",
+                    Cmd::RemoteDocument,
+                )
+                .on(tab.remote_images.is_some()),
                 e(ph::FLOPPY_DISK, "暂存未保存的修改", "", Cmd::Recovery).on(self.prefs.recovery),
                 e(
                     ph::CLOCK_COUNTER_CLOCKWISE,

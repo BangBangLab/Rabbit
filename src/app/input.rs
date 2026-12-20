@@ -244,7 +244,7 @@ impl Rabbit {
             view::Signal::Style(f) => self.apply(Cmd::Format(f)),
             view::Signal::Language => self.apply(Cmd::Language),
             view::Signal::Contents => self.apply(Cmd::Commands(true)),
-            view::Signal::Inspect(key) => self.viewer = Some(viewer::Viewer::new(key)),
+            view::Signal::Inspect(key, at) => self.viewer = Some(viewer::Viewer::new(key, at)),
         }
     }
 }

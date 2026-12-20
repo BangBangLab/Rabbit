@@ -179,12 +179,12 @@ impl View {
                                 }
                                 click = false;
                             }
-                            Action::Enlarge(key) => {
-                                signals.push(Signal::Inspect(key));
+                            Action::Enlarge(key, at) => {
+                                signals.push(Signal::Inspect(key, at));
                                 click = false;
                             }
-                            Action::Media(_, key) if ctrl => {
-                                signals.push(Signal::Inspect(key));
+                            Action::Media(at, key) if ctrl => {
+                                signals.push(Signal::Inspect(key, Some(at)));
                                 click = false;
                             }
                             Action::Edit(p) | Action::Media(p, _) => {
@@ -210,9 +210,10 @@ impl View {
                                 {
                                     ctx.open_url(OpenUrl::new_tab(url));
                                 } else if crate::app::files::is_image(Path::new(&url)) {
-                                    signals.push(Signal::Inspect(Arc::new(ArtKey::picture(
-                                        &url, base,
-                                    ))));
+                                    signals.push(Signal::Inspect(
+                                        Arc::new(ArtKey::picture(&url, base)),
+                                        None,
+                                    ));
                                 } else {
                                     signals.push(Signal::Link(url));
                                 }

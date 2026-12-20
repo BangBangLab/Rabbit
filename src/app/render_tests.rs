@@ -223,7 +223,7 @@ fn editor_rendering() {
     tab.view.caret_changed();
     render(&ctx, &mut app, &mut canvas, [1120, 760], "live-preview");
     app.viewer=Some(viewer::Viewer::new(std::sync::Arc::new(art::Key::Diagram(
-        "flowchart TD\n    A[新建草稿] --> B{选择格式}\n    B -->|发布到网页| C[HTML]\n    B -->|打印| D[PDF]\n    B -->|协作| E[Word]".to_string(),false))));
+        "flowchart TD\n    A[新建草稿] --> B{选择格式}\n    B -->|发布到网页| C[HTML]\n    B -->|打印| D[PDF]\n    B -->|协作| E[Word]".to_string(),false)), None));
     render(&ctx, &mut app, &mut canvas, [980, 720], "diagram");
     render(&ctx, &mut app, &mut canvas, [640, 420], "diagram-small");
     app.viewer = None;
@@ -393,4 +393,35 @@ fn editor_rendering() {
     assert!(matches!(app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()));
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [640, 420], "bundle-small");
+}
+
+#[test]
+fn remote_image_previews() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    let url = "https://images.example.org/figure.png";
+    let mut tab = Tab::blank(1);
+    tab.title = "研究笔记.md".into();
+    let text = format!(
+        "# 一张图的两种用法\n\n## 预览远程配图\n\n![实验记录]({url})\n\n在段落中也能放一张 ![结果图](https://images.example.org/summary.png) 作为参考。\n\n## 离线阅读\n\n将图片转为本地配图后，保存文稿时会一并保存 PNG。"
+    );
+    tab.edit = rabbit_markdown::edit::Editor::text(&text);
+    tab.view.focused = false;
+    app.add_tab(tab);
+    app.media.remote.set_fetch(|_, _| {
+        Ok(include_bytes!("../../docs/examples/rabbit-assets/figure-001.png").to_vec())
+    });
+    render(&ctx, &mut app, &mut canvas, [1060, 650], "remote-paused");
+    app.viewer = Some(viewer::Viewer::new(
+        std::sync::Arc::new(art::Key::Remote(url.into())),
+        text.find("实验记录"),
+    ));
+    render(&ctx, &mut app, &mut canvas, [640, 420], "remote-choice");
+    app.apply(Cmd::RemoteDocument);
+    render(&ctx, &mut app, &mut canvas, [1000, 720], "remote-preview");
+    app.viewer = None;
+    app.apply(Cmd::Dark);
+    app.toast = None;
+    render(&ctx, &mut app, &mut canvas, [900, 660], "remote-night");
 }

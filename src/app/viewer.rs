@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 pub(super) struct Viewer {
     key: Arc<ArtKey>,
+    image_at: Option<usize>,
     pub scale: Option<f32>,
     pan: Vec2,
 }
@@ -21,11 +22,14 @@ enum Action {
     Copy,
     Save(bool),
     Request,
+    Localize,
+    EnableDocument,
 }
 impl Viewer {
-    pub fn new(key: Arc<ArtKey>) -> Self {
+    pub fn new(key: Arc<ArtKey>, image_at: Option<usize>) -> Self {
         Self {
             key,
+            image_at,
             scale: None,
             pan: Vec2::ZERO,
         }
@@ -125,11 +129,14 @@ impl Viewer {
                 ) {
                     action = Some(Action::Close);
                 }
-                if btn(
-                    bounds(x - 127., mid - 15., 86., 30.),
-                    "保存 PNG",
-                    "另存为 PNG",
-                ) {
+                let remote = matches!(&*self.key, ArtKey::Remote(_));
+                if (!remote || ready)
+                    && btn(
+                        bounds(x - 127., mid - 15., 86., 30.),
+                        "保存 PNG",
+                        "另存为 PNG",
+                    )
+                {
                     action = Some(Action::Save(false));
                 }
                 if !matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
@@ -149,16 +156,51 @@ impl Viewer {
                         ctx.copy_text(src);
                     }
                 }
+                if let ArtKey::Remote(url) = &*self.key {
+                    if ready && width >= 570. {
+                        short(
+                            p,
+                            pos2(header.left() + 85., mid),
+                            &super::remote::host(url),
+                            font(12.),
+                            t.minor,
+                            width - 460.,
+                        );
+                    }
+                    if ready
+                        && self.image_at.is_some()
+                        && btn(
+                            bounds(x - 323., mid - 15., 104., 30.),
+                            "转为本地图片",
+                            "只替换此处的图片地址。保存文稿时将当前画面存为 PNG",
+                        )
+                    {
+                        action = Some(Action::Localize);
+                    }
+                    if icon_button(
+                        ui,
+                        t,
+                        "image-link",
+                        bounds(x - if ready { 360. } else { 68. }, mid - 15., 30., 30.),
+                        ph::LINK,
+                        "复制图片链接",
+                        false,
+                    ) {
+                        ctx.copy_text(url.to_string());
+                    }
+                }
                 let dx = if matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
                     212.
                 } else {
                     305.
                 };
-                if btn(
-                    bounds(x - dx, mid - 15., 78., 30.),
-                    "复制图片",
-                    "复制到剪贴板  Ctrl + C",
-                ) {
+                if (!remote || ready)
+                    && btn(
+                        bounds(x - dx, mid - 15., 78., 30.),
+                        "复制图片",
+                        "复制到剪贴板  Ctrl + C",
+                    )
+                {
                     action = Some(Action::Copy);
                 }
                 let (area, hit) =
@@ -169,46 +211,53 @@ impl Viewer {
                 let (tools, _) = ui.allocate_exact_size(vec2(width, 33.), Sense::hover());
                 let y = tools.center().y;
                 let mid = tools.center().x;
-                if icon_button(
-                    ui,
-                    t,
-                    "zoom-out-image",
-                    bounds(mid - 96., y - 15., 30., 30.),
-                    ph::MINUS,
-                    "缩小",
-                    false,
-                ) {
+                if rendered
+                    && icon_button(
+                        ui,
+                        t,
+                        "zoom-out-image",
+                        bounds(mid - 96., y - 15., 30., 30.),
+                        ph::MINUS,
+                        "缩小",
+                        false,
+                    )
+                {
                     zoom = 0.8;
                 }
-                if icon_button(
-                    ui,
-                    t,
-                    "zoom-in-image",
-                    bounds(mid + 10., y - 15., 30., 30.),
-                    ph::PLUS,
-                    "放大",
-                    false,
-                ) {
+                if rendered
+                    && icon_button(
+                        ui,
+                        t,
+                        "zoom-in-image",
+                        bounds(mid + 10., y - 15., 30., 30.),
+                        ph::PLUS,
+                        "放大",
+                        false,
+                    )
+                {
                     zoom = 1.25;
                 }
-                if icon_button(
-                    ui,
-                    t,
-                    "fit-image",
-                    bounds(mid + 52., y - 15., 30., 30.),
-                    ph::CORNERS_OUT,
-                    "适应窗口  0",
-                    false,
-                ) {
+                if rendered
+                    && icon_button(
+                        ui,
+                        t,
+                        "fit-image",
+                        bounds(mid + 52., y - 15., 30., 30.),
+                        ph::CORNERS_OUT,
+                        "适应窗口  0",
+                        false,
+                    )
+                {
                     reset = true;
                 }
-                if hover(
-                    ui,
-                    "actual-size",
-                    bounds(mid - 66., y - 15., 74., 30.),
-                    "原始大小  1",
-                )
-                .clicked()
+                if rendered
+                    && hover(
+                        ui,
+                        "actual-size",
+                        bounds(mid - 66., y - 15., 74., 30.),
+                        "原始大小  1",
+                    )
+                    .clicked()
                 {
                     original = true;
                 }
@@ -299,8 +348,8 @@ impl Viewer {
                         } else {
                             None
                         };
-                        if remote_prompt(ui, area, t, url, error) {
-                            action = Some(Action::Request);
+                        if let Some(choice) = remote_prompt(ui, area, t, url, error) {
+                            action = Some(choice);
                         }
                     }
                     (Status::Blocked, _) => {}
@@ -322,17 +371,23 @@ impl Viewer {
     }
 }
 
-fn remote_prompt(ui: &mut Ui, area: Rect, t: Palette, url: &str, error: Option<&str>) -> bool {
+fn remote_prompt(
+    ui: &mut Ui,
+    area: Rect,
+    t: Palette,
+    url: &str,
+    error: Option<&str>,
+) -> Option<Action> {
     let (message, label) = match error {
         Some(e) => (e, "重新加载"),
         None => (
-            "自动加载已关闭。仅本次加载会向图片网站发送请求，网站可获知你的 IP 地址。",
+            "自动加载已关闭。加载时，图片网站可获知你的 IP 地址。",
             "仅加载这张图",
         ),
     };
     let r = Rect::from_center_size(
         area.center(),
-        vec2((area.width() - 24.).clamp(80., 410.), 154.),
+        vec2((area.width() - 24.).clamp(80., 410.), 166.),
     );
     ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
         ui.vertical_centered(|ui| {
@@ -347,11 +402,24 @@ fn remote_prompt(ui: &mut Ui, area: Rect, t: Palette, url: &str, error: Option<&
             ui.add_space(5.);
             ui.label(RichText::new(message).font(font(14.)).color(t.minor));
             ui.add_space(9.);
-            ui.add_sized(
-                [130., 34.],
-                Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.button),
-            )
-            .clicked()
+            if ui
+                .add_sized(
+                    [130., 34.],
+                    Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.button),
+                )
+                .clicked()
+            {
+                return Some(Action::Request);
+            }
+            if error.is_none()
+                && ui
+                    .link("仅在此文稿按需加载")
+                    .on_hover_text("仅对当前标签页生效，关闭文稿后恢复默认设置")
+                    .clicked()
+            {
+                return Some(Action::EnableDocument);
+            }
+            None
         })
         .inner
     })
@@ -369,6 +437,7 @@ impl Rabbit {
         let action = viewer.show(ui, t, &mut self.media);
         let key = viewer.key.clone();
         let title = viewer.title();
+        let image_at = viewer.image_at;
         let images = self.tab().images.clone();
         let bytes = if let ArtKey::Remote(url) = &*key {
             self.media.remote.bytes(url)
@@ -376,6 +445,16 @@ impl Rabbit {
             None
         };
         match action {
+            Some(Action::Localize) => {
+                if let (Some(at), ArtKey::Remote(url), Some(data)) = (image_at, &*key, bytes) {
+                    self.localize_picture(at, url.clone(), data);
+                }
+            }
+            Some(Action::EnableDocument) => {
+                if !self.loads_images() {
+                    self.apply(super::Cmd::RemoteDocument);
+                }
+            }
             Some(Action::Request) => {
                 if let ArtKey::Remote(url) = &*key {
                     self.media.remote.request_once(url);

@@ -32,7 +32,7 @@ pub enum Action {
     Fold(usize),
     Edit(usize),
     Media(usize, Arc<ArtKey>),
-    Enlarge(Arc<ArtKey>),
+    Enlarge(Arc<ArtKey>, Option<usize>),
     Link(String),
     Jump(usize),
     Chapter(usize),

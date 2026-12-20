@@ -10,7 +10,7 @@ impl Engine<'_> {
         }
     }
     pub(super) fn figure(&mut self, row: &mut Row, b: &syntax::Block) {
-        self.picture(row, self.art_key(b), Some(b.body.start));
+        self.picture(row, self.art_key(b), Some(b.body.start), "");
         row.next = b.next;
         row.last = b.next == self.edit.buf.len()
             && self.edit.buf.byte(b.next.saturating_sub(1)) != Some(b'\n');
@@ -20,7 +20,13 @@ impl Engine<'_> {
             b.next.saturating_sub(1)
         };
     }
-    pub(super) fn picture(&mut self, row: &mut Row, key: ArtKey, edit_at: Option<usize>) {
+    pub(super) fn picture(
+        &mut self,
+        row: &mut Row,
+        key: ArtKey,
+        edit_at: Option<usize>,
+        alt: &str,
+    ) {
         let z = self.zoom;
         let t = self.theme;
         let start = row.height;
@@ -46,6 +52,12 @@ impl Engine<'_> {
                     t.minor,
                 ),
             };
+            let alt: String = alt.trim().chars().take(60).collect();
+            let caption = if alt.is_empty() {
+                format!("{label}  ·  {site}")
+            } else {
+                format!("{alt}  ·  {label}  ·  {site}")
+            };
             let h = 46. * z;
             let y = start + h * 0.5;
             row.height += h;
@@ -56,7 +68,7 @@ impl Engine<'_> {
                     .push(Paint::Icon(pos2(19. * z, y), ph::IMAGE, 18. * z, t.muted));
                 row.paint.push(Paint::Short(
                     pos2(37. * z, y),
-                    format!("{label}  ·  {site}"),
+                    caption,
                     font(13. * z),
                     color,
                     (self.width - btn - 56. * z).max(4.),
@@ -72,7 +84,7 @@ impl Engine<'_> {
                 t.accent,
             ));
             let key = Arc::new(key);
-            row.target(rect, Action::Enlarge(key.clone()), detail.clone());
+            row.target(rect, Action::Enlarge(key.clone(), edit_at), detail.clone());
             if let Some(at) = edit_at {
                 row.target(
                     bounds(0., start, self.width, h),
@@ -142,7 +154,7 @@ impl Engine<'_> {
             if let Some(at) = edit_at {
                 Action::Media(at, Arc::new(key))
             } else {
-                Action::Enlarge(Arc::new(key))
+                Action::Enlarge(Arc::new(key), None)
             },
             tip,
         );

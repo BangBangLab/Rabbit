@@ -154,6 +154,47 @@ impl LinkDraft {
 }
 
 impl Editor {
+    /// Replace only the image that was previewed. Reference-style images
+    /// become inline links so their shared definition stays intact. Keep the
+    /// spelling of the alt text and any surrounding link, brackets or title.
+    pub fn replace_image_url(&mut self, at: usize, expected: &str, destination: &str) -> bool {
+        if !self.buf.writable() || at > self.buf.len() || destination.chars().any(char::is_control)
+        {
+            return false;
+        }
+        let Some(image) = self.marks_at(at).into_iter().find(|mark| {
+            mark.inner.start == at && matches!(&mark.style, Style::Image(url) if url == expected)
+        }) else {
+            return false;
+        };
+        let source = self.buf.text(image.whole.clone());
+        let end = image.inner.end - image.whole.start;
+        let encoded = encode_destination(destination);
+        let (range, text) = if let Some(old) = inline_address(&source, end) {
+            (
+                image.whole.start + old.start..image.whole.start + old.end,
+                encoded,
+            )
+        } else if source[end..].starts_with("][") || &source[end..] == "]" {
+            (image.inner.end + 1..image.whole.end, format!("({encoded})"))
+        } else {
+            return false;
+        };
+        let adjust = |pos: usize| {
+            if pos < range.start {
+                pos
+            } else if pos >= range.end {
+                pos - range.len() + text.len()
+            } else {
+                range.start + text.len()
+            }
+        };
+        let (a, b) = (adjust(self.sel.anchor), adjust(self.sel.head));
+        self.replace(range, &text);
+        self.select(a, b);
+        true
+    }
+
     pub fn link_draft(&self) -> Result<LinkDraft, &'static str> {
         let mut range = self.sel.range();
         if range.len() > 32 * 1024 {
@@ -218,5 +259,47 @@ impl Editor {
             buffer: self.buf.clone(),
             existing: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod image_tests {
+    use super::*;
+    #[test]
+    fn image_replacement_is_local_to_one_reference_and_preserves_selection() {
+        let url = "https://images.example.org/gallery/test(a).jpg";
+        let new = "rabbit-assets/test.png";
+        for (before, after) in [
+            (
+                format!("![图](<{url}> '说明')"),
+                format!("![图](<{new}> '说明')"),
+            ),
+            (format!("![]({url})"), format!("![]({new})")),
+            (
+                format!("| 甲 | ![图]({url}) |"),
+                format!("| 甲 | ![图]({new}) |"),
+            ),
+            (
+                format!("[![图]({url})](https://example.org)"),
+                format!("[![图]({new})](https://example.org)"),
+            ),
+            ("![图][编号]".into(), format!("![图]({new})")),
+            ("![编号][]".into(), format!("![编号]({new})")),
+            ("![编号]".into(), format!("![编号]({new})")),
+        ] {
+            let wrap =
+                |body: &str| format!("开头\n\n{body}\n\n![同址][编号]\n\n[编号]: {url}\n\n结尾");
+            let text = wrap(&before);
+            let mut edit = Editor::text(&text);
+            let at = text.find("![").unwrap() + 2;
+            edit.select(text.len(), text.len() - "结尾".len());
+            assert!(!edit.replace_image_url(at, "wrong", new));
+            assert!(edit.replace_image_url(at, url, new), "{before}");
+            assert_eq!(edit.buf.full_text().unwrap(), wrap(&after));
+            assert_eq!(edit.selected(), "结尾");
+            edit.undo();
+            assert_eq!(edit.buf.full_text().unwrap(), text);
+            assert_eq!(edit.selected(), "结尾");
+        }
     }
 }

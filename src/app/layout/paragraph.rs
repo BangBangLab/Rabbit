@@ -156,7 +156,12 @@ impl Engine<'_> {
                 _ => None,
             };
             if let Some(key) = key {
-                self.picture(row, key, Some(offset + m.inner.start));
+                self.picture(
+                    row,
+                    key,
+                    Some(offset + m.inner.start),
+                    &content[m.inner.clone()],
+                );
                 return;
             }
         }

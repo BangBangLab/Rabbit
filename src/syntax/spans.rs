@@ -2,7 +2,7 @@
 //! source bytes for bidirectional cursor mapping and round-trip editing.
 use super::{Structure, escaped, normalized_id};
 use memchr::memchr_iter;
-use pulldown_cmark::{Event, Options, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
 use std::ops::Range;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Style {
@@ -177,7 +177,17 @@ pub(super) fn inline_in(s: &str, structure: Option<&Structure>) -> Vec<Mark> {
         if range.start == 0 || range.end < 1 {
             continue;
         }
-        let whole = range.start - 1..range.end - 1;
+        let mut whole = range.start - 1..range.end - 1;
+        // pulldown-cmark can end the span of a resolved collapsed reference
+        // at the first closing bracket. Its empty second label is syntax too.
+        if let Event::Start(Tag::Image { link_type, .. } | Tag::Link { link_type, .. }) = &event
+            && matches!(link_type, LinkType::Collapsed | LinkType::CollapsedUnknown)
+            && s.get(whole.end..)
+                .is_some_and(|rest| rest.starts_with("[]"))
+            && !s.get(whole.clone()).is_some_and(|raw| raw.ends_with("][]"))
+        {
+            whole.end += 2;
+        }
         let Some(part) = s.get(whole.clone()) else {
             continue;
         };

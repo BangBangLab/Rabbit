@@ -122,7 +122,7 @@ fn manual_preview_only_requests_one_url_retry_is_explicit_and_tab_scoped() {
         anyhow::ensure!(flag.swap(true, Ordering::Relaxed), "第一次加载失败");
         Ok(IMAGE.as_bytes().to_vec())
     });
-    h.click(h.target(|a| matches!(a, Action::Enlarge(_))));
+    h.click(h.target(|a| matches!(a, Action::Enlarge(..))));
     assert!(h.app.viewer.is_some());
     assert!(!attempted.load(Ordering::Relaxed));
     h.click_label("仅加载这张图");
@@ -170,4 +170,121 @@ fn cancelling_slow_requests_discards_late_results_and_does_not_stall_local_media
     settle(&mut h);
     assert!(matches!(state(&mut h, URL), Status::Blocked));
     assert!(h.app.media.remote.bytes(&URL.into()).is_none());
+}
+
+#[test]
+fn localize_the_clicked_image_then_save_reopen_and_package_offline() {
+    use rabbit_markdown::{assets, storage::Encoding};
+    let dir = tempfile::tempdir().unwrap();
+    let source = format!("# 图册\n\n![第一张](<{URL}> \"图一\")\n\n![同址]({URL})\n\n结尾");
+    let mut h = Harness::new(&source);
+    let requests = track(&mut h);
+    h.click(h.target(|a| matches!(a, Action::Enlarge(..))));
+    h.click_label("仅加载这张图");
+    settle(&mut h);
+    h.click_label("转为本地图片");
+    h.drain();
+    assert!(h.app.viewer.is_none());
+    assert!(!h.app.prefs.remote_images);
+    let names = assets::references(&h.editor().buf).unwrap();
+    assert_eq!(names.len(), 1);
+    let local = format!("rabbit-assets/{}", names.into_iter().next().unwrap());
+    let expected = source.replacen(URL, &local, 1);
+    assert_eq!(h.text(), expected);
+    assert!(!dir.path().join(&local).exists());
+    assert!(rabbit_markdown::media::picture(&local, &h.app.tab().images).is_ok());
+    h.key(Key::Z, CTRL);
+    assert_eq!(h.text(), source);
+    h.key(Key::Y, CTRL);
+    assert_eq!(h.text(), expected);
+    let path = dir.path().join("旅行.md");
+    h.app.save_to(path.clone(), Encoding::Utf8, false);
+    h.drain();
+    assert!(!h.editor().dirty());
+    assert!(dir.path().join(&local).is_file());
+    let (tab, _) = Tab::open(&path).unwrap();
+    assert_eq!(tab.edit.buf.full_text().unwrap(), expected);
+    assert!(rabbit_markdown::media::picture(&local, &tab.images).is_ok());
+    let plan = assets::bundle::Plan::inspect(
+        tab.edit.buf.clone(),
+        tab.images.clone(),
+        "旅行.md",
+        |_| Ok(()),
+    )
+    .unwrap();
+    let zip = dir.path().join("带图.zip");
+    h.app.write_bundle(plan, zip.clone());
+    h.drain();
+    let zip = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
+    assert_eq!(zip.len(), 2);
+    assert_eq!(*requests.lock().unwrap(), [URL]);
+}
+
+#[test]
+fn failed_load_or_stale_localization_never_replaces_new_text() {
+    let original = format!("![原图]({URL})");
+    let mut h = Harness::new(&original);
+    let at = original.find('原').unwrap();
+    let localize = |h: &mut Harness| {
+        h.app
+            .localize_picture(at, URL.into(), IMAGE.as_bytes().into())
+    };
+    localize(&mut h);
+    h.app.tab_mut().edit.insert("新内容");
+    h.drain();
+    assert_eq!(h.text(), format!("新内容{original}"));
+    h.app.tab_mut().edit.undo();
+    localize(&mut h);
+    let mut second = Tab::blank(2);
+    second.edit = Editor::text(&original);
+    h.app.add_tab(second);
+    h.drain();
+    assert_eq!(h.text(), original);
+    h.app.switch(0);
+    assert_eq!(h.text(), original);
+    localize(&mut h);
+    h.app.discard(0);
+    h.drain();
+    assert_eq!(h.text(), original);
+    h.app
+        .localize_picture(at, URL.into(), b"bad".as_slice().into());
+    h.drain();
+    assert!(matches!(h.app.dialog, Some(Dialog::Error(_))));
+    assert_eq!(h.text(), original);
+}
+
+#[test]
+fn document_only_permission_stays_in_one_tab_and_is_reversible() {
+    let text = format!("前言\n\n![封面]({URL})\n\n![第二张]({ALT})");
+    let mut h = Harness::new(&text);
+    let requests = track(&mut h);
+    h.click(h.target(|a| matches!(a, Action::Enlarge(..))));
+    h.click_label("仅在此文稿按需加载");
+    settle(&mut h);
+    assert!(h.app.loads_images() && !h.app.prefs.remote_images);
+    assert_eq!(requests.lock().unwrap().len(), 2);
+    h.key(Key::Escape, Modifiers::NONE);
+    let mut tab = Tab::blank(2);
+    tab.edit = Editor::text(&text);
+    h.app.add_tab(tab);
+    settle(&mut h);
+    assert!(!h.app.loads_images());
+    assert!(matches!(state(&mut h, URL), Status::Blocked));
+    assert_eq!(requests.lock().unwrap().len(), 2);
+    h.app.switch(0);
+    settle(&mut h);
+    assert!(h.app.loads_images());
+    h.app.apply(Cmd::RemoteDocument);
+    assert!(!h.app.loads_images() && h.app.tab().remote_images.is_none());
+    h.app.apply(Cmd::RemoteImages);
+    h.app.apply(Cmd::RemoteDocument);
+    settle(&mut h);
+    assert!(!h.app.loads_images() && h.app.prefs.remote_images);
+    assert_eq!(requests.lock().unwrap().len(), 4);
+    h.app.switch(1);
+    settle(&mut h);
+    assert!(h.app.loads_images());
+    h.app.apply(Cmd::RemoteImages);
+    assert!(h.app.tabs.iter().all(|t| t.remote_images.is_none()));
+    assert!(!h.app.loads_images());
 }

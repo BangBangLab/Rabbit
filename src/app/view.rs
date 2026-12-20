@@ -49,7 +49,7 @@ pub enum Signal {
     Context(Pos2),
     Picture(Arc<ColorImage>),
     Zoom(i8),
-    Inspect(Arc<ArtKey>),
+    Inspect(Arc<ArtKey>, Option<usize>),
     Link(String),
     Style(Format),
     Language,
@@ -481,7 +481,7 @@ impl View {
         if !self.source {
             for placed in &self.rows {
                 for target in &placed.row.targets {
-                    if let Action::Media(_, key) | Action::Enlarge(key) = &target.action
+                    if let Action::Media(_, key) | Action::Enlarge(key, _) = &target.action
                         && let ArtKey::Remote(url) = key.as_ref()
                         && cfg
                             .area

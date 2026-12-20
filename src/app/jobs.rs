@@ -21,6 +21,10 @@ pub enum Completion {
     BatchFinished(Outcome<()>),
     VolumesFinished(Outcome<convert::volumes::Completed>),
     CopiedImage(Outcome<eframe::egui::ColorImage>),
+    Localized(
+        Box<super::files::PendingImage>,
+        Outcome<(rabbit_markdown::assets::Scratch, String)>,
+    ),
     Reloaded {
         id: u64,
         revision: u64,
@@ -116,6 +120,7 @@ impl Rabbit {
             Completion::ParsedClipboard(location, result) => self.finish_paste(location, result),
             Completion::BatchFinished(outcome) => self.batch_done(outcome),
             Completion::VolumesFinished(outcome) => self.volumes_done(outcome),
+            Completion::Localized(target, result) => self.finish_local_picture(*target, result),
             Completion::CopiedImage(result) => match result {
                 Ok(image) => {
                     self.ctx.copy_image(image);
