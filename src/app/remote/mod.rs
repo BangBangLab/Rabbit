@@ -157,6 +157,9 @@ impl Loader {
         self.manual = Some(url.clone());
         self.observe(url, true);
     }
+    pub(super) fn tracking(&self) -> bool {
+        self.automatic || self.manual.is_some() || !self.active.is_empty()
+    }
     pub(super) fn observe(&mut self, url: &Address, priority: bool) {
         if !self.automatic && self.manual.as_ref() != Some(url) && !self.active.contains_key(url) {
             return;

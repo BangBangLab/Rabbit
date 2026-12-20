@@ -21,6 +21,103 @@ fn navigate_megabytes_without_laying_out_hidden_rows() {
     assert!(h.view().rows.len() < 60);
 }
 
+#[test]
+fn a_small_scroll_moves_existing_rows_but_never_across_edits_or_reflow() {
+    let text = "正文\n[第二行](#继续)\n".repeat(80);
+    let mut h = Harness::new(&text);
+    h.drain();
+    let tag = |h: &mut Harness| {
+        h.app.tab_mut().view.rows[1].row.targets[0].tip = "cached".into();
+    };
+    let cached = |h: &Harness| h.view().rows[1].row.targets[0].tip == "cached";
+    tag(&mut h);
+    let before = h.pos(text.find('第').unwrap());
+    let scroll = |h: &mut Harness| {
+        h.app.tab_mut().view.scroll_by(3.);
+        h.idle();
+    };
+    scroll(&mut h);
+    assert!(cached(&h));
+    assert_eq!(h.pos(text.find('第').unwrap()), before - vec2(0., 3.));
+    h.app.prefs.body_width = crate::app::width::Width::Percent(75);
+    scroll(&mut h);
+    assert!(!cached(&h));
+    tag(&mut h);
+    h.app.tab_mut().edit.insert("新增");
+    scroll(&mut h);
+    assert!(!cached(&h));
+    assert!(
+        h.view().rows[0].row.texts[0]
+            .text
+            .text()
+            .starts_with("新增")
+    );
+    tag(&mut h);
+    h.app.media.clear();
+    scroll(&mut h);
+    assert!(!cached(&h));
+}
+
+#[test]
+fn scrolling_matches_full_layout_for_mixed_content_in_both_modes() {
+    let note = "# 观察\n\n这是一段 **粗体** 和 [链接](#观察)，文字较长。\n- [ ] 继续\n> 引用\n\n| 甲 | 乙 |\n| --- | --- |\n| A | B |\n\n```rust\n/* 多行\n注释 */\nlet number = 42;\n```\n\n![图](https://images.example.org/photo.png)\n\n";
+    let snapshot = |v: &View| {
+        v.rows
+            .iter()
+            .map(|p| {
+                let texts: Vec<_> = p
+                    .row
+                    .texts
+                    .iter()
+                    .map(|m| {
+                        (
+                            m.span.clone(),
+                            m.at,
+                            m.text.text().to_owned(),
+                            m.text.size(),
+                        )
+                    })
+                    .collect();
+                let targets: Vec<_> = p
+                    .row
+                    .targets
+                    .iter()
+                    .map(|t| (t.rect, t.tip.clone()))
+                    .collect();
+                let hit = p.row.byte(vec2(35., p.row.height * 0.5));
+                (
+                    p.row.start,
+                    p.row.next,
+                    p.origin,
+                    p.row.height,
+                    texts,
+                    targets,
+                    hit,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut h = Harness::new(&note.repeat(30));
+    h.drain();
+    for source in [false, true] {
+        if source {
+            h.key(Key::Slash, CTRL);
+        }
+        h.app.tab_mut().view.jump(0);
+        h.idle();
+        for delta in [
+            8., 57., 47.5, 199., -148., 489., 720., -61.5, -718., 70., -1320.,
+        ] {
+            h.app.tab_mut().view.scroll_by(delta);
+            h.idle();
+            let reused = snapshot(h.view());
+            h.app.tab_mut().view.invalidate();
+            h.idle();
+            assert_eq!(reused, snapshot(h.view()), "source={source}, delta={delta}");
+        }
+    }
+}
+
 /// Explicit opt-in because this test writes up to several GiB to a temporary
 /// file. Includes layout, the app chrome and tessellation, no display driver.
 #[test]
@@ -89,11 +186,13 @@ fn large_viewport_benchmark() {
     let mut scroll = Vec::new();
     for _ in 0..256 {
         let v = &mut h.app.tab_mut().view;
-        v.offset += 54.;
-        v.invalidate();
+        v.scroll_by(54.);
         let t = Instant::now();
         paint(&mut h);
         scroll.push(t.elapsed());
+        if split {
+            assert!(h.other().anchor.abs_diff(h.view().anchor) < 4096);
+        }
     }
     scroll.sort();
     h.key(Key::End, CTRL);

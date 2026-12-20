@@ -168,7 +168,6 @@ impl View {
             });
         self.align = Some(mark);
         self.ensure = false;
-        self.invalidate();
     }
     pub(in crate::app) fn show(
         &mut self,
@@ -226,6 +225,7 @@ impl View {
         let visible_change = |view: &View, area: Rect| {
             view.key.is_none_or(|k| {
                 k.rect.height() != area.height()
+                    || k.pixels_per_point != ui.ctx().pixels_per_point()
                     || k.art != media.version
                     || k.scale != cfg.zoom
                     || k.body_width != cfg.body_width
@@ -242,8 +242,10 @@ impl View {
             self.pane(ui, editor, media, primary, false)
         } else {
             let moving = edited || self.ensure || self.paging.is_some() || resized || reflow;
-            let scrolling =
-                self.dragging || self.scroll_drag.is_some() || inside(active) && scroll != 0.;
+            let scrolling = self.scrolled
+                || self.dragging
+                || self.scroll_drag.is_some()
+                || inside(active) && scroll != 0.;
             let signals = self.pane(ui, editor, media, primary, false);
             if sync && (moving || scrolling || refresh && self.source == split.following_source) {
                 let follow_caret = moving && !scrolling && self.focused;

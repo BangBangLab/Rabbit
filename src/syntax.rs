@@ -325,6 +325,12 @@ impl Structure {
         out.reflow(limit);
         out
     }
+    /// The local syntax window can change link and footnote resolution even
+    /// when the same document revision is visible in two different panes.
+    pub fn viewport_range(&self) -> Option<&Range<usize>> {
+        self.window.as_ref().map(|(range, _)| range)
+    }
+
     /// A bounded, secondary index keeps a viewport near the end of a very
     /// dense document renderable before (or beyond) the global sparse scan.
     pub fn prepare_viewport(&mut self, buf: &Buffer, pos: usize) {

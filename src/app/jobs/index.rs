@@ -78,6 +78,9 @@ impl Rabbit {
                 && tab.edit.install_scan(revision, s)
             {
                 tab.view.invalidate();
+                if let Some(split) = &mut tab.split {
+                    split.invalidate();
+                }
             }
             if tab.edit.revision == revision {
                 tab.count = count.map(|c| (revision, c));

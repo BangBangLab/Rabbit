@@ -71,8 +71,18 @@ impl<'a> FrameLayout<'a> {
 }
 
 impl View {
-    fn rebuild(&mut self, engine: &mut Engine<'_>, area: Rect, origin: Pos2) {
-        self.rows.clear();
+    fn rebuild(&mut self, engine: &mut Engine<'_>, area: Rect, origin: Pos2, reuse: bool) {
+        // Both sequences are ordered by source offset. Move matching rows
+        // forward without cloning glyphs, hit maps or growing a document cache.
+        let old = if reuse {
+            let rows = std::mem::take(&mut self.rows);
+            self.rows.reserve(rows.len());
+            rows
+        } else {
+            self.rows.clear();
+            Vec::new()
+        };
+        let mut old = old.into_iter().peekable();
         if let Some(align) = self.align.take() {
             self.anchor = engine.anchor(align.at);
             self.offset = align.offset(&engine.row(self.anchor), origin);
@@ -92,7 +102,13 @@ impl View {
         offset = offset.max(0.);
         let mut y = origin.y - offset;
         for _ in 0..1200 {
-            let row = engine.row(start);
+            while old.next_if(|p| p.row.start < start).is_some() {}
+            // Blocks can depend on preceding code tokens, alignment or the
+            // table's currently visible columns. Let the engine lay them out.
+            let row = old
+                .next_if(|p| p.row.start == start)
+                .filter(|_| engine.edit.syntax.block(start).is_none())
+                .map_or_else(|| engine.row(start), |p| p.row);
             let next = row.next;
             let last = row.last;
             let bottom = y + row.height;
@@ -166,7 +182,7 @@ impl View {
             editor.syntax.prepare_viewport(&editor.buf, self.anchor);
             let reveal = (self.reveal && self.focused).then_some(editor.sel.head);
             let mut engine = frame.engine(self, editor, media, reveal, false);
-            self.rebuild(&mut engine, area, origin);
+            self.rebuild(&mut engine, area, origin, false);
             let target = if motion.down
                 && self
                     .rows
@@ -197,6 +213,7 @@ impl View {
             available: frame.available,
             body_width: cfg.body_width,
             scale: z,
+            pixels_per_point: ui.ctx().pixels_per_point(),
             source: self.source,
             dark: t.dark,
             reveal,
@@ -204,13 +221,21 @@ impl View {
             art: media.version,
             folds: editor.navigation.fold_count(),
         };
-        if self.key != Some(key) || self.ensure || self.rows.is_empty() {
+        let moved = std::mem::take(&mut self.scrolled) || self.align.is_some();
+        if moved || self.key != Some(key) || self.ensure || self.rows.is_empty() {
             let focus = if self.ensure {
                 editor.sel.head
             } else {
                 self.anchor
             };
             editor.syntax.prepare_viewport(&editor.buf, focus);
+            let window = editor.syntax.viewport_range();
+            let reuse = moved
+                && !self.ensure
+                && !self.follow_cell
+                && self.key == Some(key)
+                && self.syntax_window.as_ref() == window;
+            self.syntax_window = window.cloned();
             let mut engine =
                 frame.engine(self, editor, media, reveal, self.ensure || self.follow_cell);
             let pos = editor.sel.head;
@@ -218,12 +243,12 @@ impl View {
                 self.anchor = engine.anchor(pos);
                 self.offset = -area.height() * 0.34;
             }
-            self.rebuild(&mut engine, area, origin);
+            self.rebuild(&mut engine, area, origin, reuse);
             if self.ensure {
                 if !self.rows.iter().any(|r| r.row.has(pos)) {
                     self.anchor = engine.anchor(pos);
                     self.offset = -area.height() * 0.34;
-                    self.rebuild(&mut engine, area, origin);
+                    self.rebuild(&mut engine, area, origin, false);
                 }
                 if let Some(caret) = self.caret(pos) {
                     let delta = if caret.top() < area.top() + 8. {
@@ -235,7 +260,7 @@ impl View {
                     };
                     if delta != 0. {
                         self.offset += delta;
-                        self.rebuild(&mut engine, area, origin);
+                        self.rebuild(&mut engine, area, origin, false);
                     }
                 }
                 self.ensure = false;

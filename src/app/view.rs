@@ -34,6 +34,7 @@ struct LayoutKey {
     available: f32,
     body_width: super::width::Width,
     scale: f32,
+    pixels_per_point: f32,
     source: bool,
     dark: bool,
     reveal: Option<usize>,
@@ -65,6 +66,8 @@ pub struct View {
     pub(in crate::app) offset: f32,
     rows: Vec<Placed>,
     key: Option<LayoutKey>,
+    syntax_window: Option<Range<usize>>,
+    scrolled: bool,
     x_goal: Option<f32>,
     ensure: bool,
     dragging: bool,
@@ -91,6 +94,8 @@ impl Default for View {
             offset: 0.,
             rows: vec![],
             key: None,
+            syntax_window: None,
+            scrolled: false,
             x_goal: None,
             ensure: false,
             dragging: false,
@@ -167,6 +172,10 @@ impl View {
                 .round()
                 .clamp(0., 100.) as u8,
         )
+    }
+    fn scroll_by(&mut self, delta: f32) {
+        self.offset += delta;
+        self.scrolled = true;
     }
     pub fn invalidate(&mut self) {
         self.key = None;
@@ -499,7 +508,7 @@ impl View {
         let (origin, reveal) = self.arrange(ui, editor, media, cfg, passive);
         self.pointer(ui, editor, &frame, reveal, &mut signals);
         self.paint(ui, editor, &frame, origin);
-        if !self.source {
+        if !self.source && media.remote.tracking() {
             for placed in &self.rows {
                 for target in &placed.row.targets {
                     if let Action::Media(_, key) | Action::Enlarge(key, _) = &target.action

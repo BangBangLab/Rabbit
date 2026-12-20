@@ -50,8 +50,7 @@ impl View {
             }
         }
         if hovered && wheel != 0. && self.scroll_drag.is_none() {
-            self.offset -= wheel.clamp(-area.height() * 2., area.height() * 2.);
-            self.invalidate();
+            self.scroll_by(-wheel.clamp(-area.height() * 2., area.height() * 2.));
             self.ensure = false;
         }
         if self.dragging && !down {
@@ -66,8 +65,7 @@ impl View {
             && (p.y < area.top() || p.y > area.bottom())
         {
             let delta = (p.y - p.y.clamp(area.top(), area.bottom())).clamp(-40., 40.);
-            self.offset += delta;
-            self.invalidate();
+            self.scroll_by(delta);
             ctx.request_repaint_after(Duration::from_millis(12));
         }
     }
