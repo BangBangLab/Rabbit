@@ -1,5 +1,5 @@
-//! Anonymous image requests. Validate every redirect and filter the actual
-//! socket addresses passed to the connector, without a second DNS lookup.
+//! Anonymous image requests. Validate every redirect, filter the actual
+//! direct socket addresses and limit proxy use to fixed HTTPS media hosts.
 #[cfg(test)]
 mod tests;
 
@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 use ureq::{
-    Agent, Error,
+    Agent, Error, Proxy,
     config::Config,
     http::Uri,
     unversioned::{
@@ -141,14 +141,68 @@ fn redirect(url: &Url, location: &str) -> Result<Url> {
     Ok(next)
 }
 
-pub(super) fn client() -> Agent {
-    with_resolver(PublicDns::default())
+pub(super) struct Client {
+    direct: Agent,
+    github: Option<Agent>,
 }
 
-fn with_resolver(resolver: impl Resolver) -> Agent {
-    let config = Agent::config_builder()
+pub(super) fn client() -> Client {
+    with_resolver(PublicDns::default(), Proxy::try_from_env())
+}
+
+// A proxy resolves hostnames itself, so never send arbitrary document URLs
+// through it. These fixed public HTTPS origins are common in GitHub README
+// files. Every redirect is routed afresh. No proxy credentials are supplied.
+fn github_media(url: &Url) -> bool {
+    url.scheme() == "https"
+        && matches!(
+            url.host_str(),
+            Some(
+                "github.com"
+                    | "raw.githubusercontent.com"
+                    | "media.githubusercontent.com"
+                    | "avatars.githubusercontent.com"
+                    | "user-images.githubusercontent.com"
+                    | "private-user-images.githubusercontent.com"
+                    | "camo.githubusercontent.com"
+                    | "github.githubassets.com"
+            )
+        )
+}
+
+impl Client {
+    fn agent(&self, url: &Url) -> &Agent {
+        if github_media(url)
+            && let Some(agent) = &self.github
+            && let Some(proxy) = agent.config().proxy()
+            && let Ok(uri) = url.as_str().parse::<Uri>()
+            && !proxy.is_no_proxy(&uri)
+        {
+            return agent;
+        }
+        &self.direct
+    }
+}
+
+fn with_resolver(resolver: impl Resolver, proxy: Option<Proxy>) -> Client {
+    let direct = Agent::with_parts(config(None), DefaultConnector::default(), resolver);
+    let github = proxy
+        .filter(|p| {
+            p.username().is_none()
+                && p.password().is_none()
+                && matches!(
+                    p.protocol(),
+                    ureq::ProxyProtocol::Http | ureq::ProxyProtocol::Https
+                )
+        })
+        .map(|p| config(Some(p)).new_agent());
+    Client { direct, github }
+}
+
+fn config(proxy: Option<Proxy>) -> Config {
+    Agent::config_builder()
         .tls_config(crate::app::network::tls())
-        .proxy(None)
+        .proxy(proxy)
         .user_agent("Rabbit Markdown")
         .max_redirects(0)
         .http_status_as_error(false)
@@ -157,8 +211,7 @@ fn with_resolver(resolver: impl Resolver) -> Agent {
         .timeout_resolve(Some(Duration::from_secs(4)))
         .timeout_per_read(Some(Duration::from_secs(6)))
         .timeout_global(Some(TOTAL))
-        .build();
-    Agent::with_parts(config, DefaultConnector::default(), resolver)
+        .build()
 }
 
 // Do not expose query strings, access tokens or verbose transport diagnostics.
@@ -171,7 +224,7 @@ fn friendly(error: Error) -> anyhow::Error {
     })
 }
 
-pub(super) fn fetch(agent: &Agent, raw: &str, cancelled: &AtomicBool) -> Result<Vec<u8>> {
+pub(super) fn fetch(client: &Client, raw: &str, cancelled: &AtomicBool) -> Result<Vec<u8>> {
     let mut url = parse(raw)?;
     let start = Instant::now();
     for _ in 0..=REDIRECTS {
@@ -179,7 +232,8 @@ pub(super) fn fetch(agent: &Agent, raw: &str, cancelled: &AtomicBool) -> Result<
         let left = TOTAL
             .checked_sub(start.elapsed())
             .context("图片加载超时。")?;
-        let mut response = agent
+        let mut response = client
+            .agent(&url)
             .get(url.as_str())
             .header(
                 "Accept",

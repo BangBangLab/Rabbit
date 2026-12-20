@@ -50,7 +50,7 @@ fn only_public_web_images_and_standard_ports() {
 
 #[test]
 fn real_resolver_checks_the_returned_socket_addresses() {
-    let err = client().get("http://127.0.0.1/").call().unwrap_err();
+    let err = client().direct.get("http://127.0.0.1/").call().unwrap_err();
     assert_eq!(friendly(err).to_string(), PRIVATE);
 }
 
@@ -90,7 +90,7 @@ impl Resolver for Fixture {
 fn request(responses: &[&str]) -> (Result<Vec<u8>>, Vec<String>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();
-    let agent = with_resolver(Fixture(listener.local_addr().unwrap()));
+    let agent = with_resolver(Fixture(listener.local_addr().unwrap()), None);
     std::thread::scope(|scope| {
         let server = scope.spawn(move || {
             let start = Instant::now();
@@ -173,6 +173,34 @@ fn invalid_responses_do_not_leak_signed_queries() {
         .unwrap_err()
         .to_string();
     assert!(message.contains("次数过多"), "{message}");
+}
+
+#[test]
+fn only_fixed_github_https_media_hosts_use_an_anonymous_proxy() {
+    let proxy = Proxy::new("http://127.0.0.1:7890").unwrap();
+    let c = with_resolver(PublicDns::default(), Some(proxy));
+    let github = parse("https://raw.githubusercontent.com/repo/example.png").unwrap();
+    assert!(c.agent(&github).config().proxy().is_some());
+    for raw in [
+        "http://raw.githubusercontent.com/x",
+        "https://github.com.example.org/f",
+        "https://images.example.org/f",
+    ] {
+        assert!(c.agent(&parse(raw).unwrap()).config().proxy().is_none());
+    }
+    let next = redirect(&github, "https://other.example.org/image").unwrap();
+    assert!(c.agent(&next).config().proxy().is_none());
+    let excluded = Proxy::builder(ureq::ProxyProtocol::Http)
+        .host("127.0.0.1")
+        .port(7890)
+        .no_proxy("raw.githubusercontent.com")
+        .build()
+        .unwrap();
+    let c = with_resolver(PublicDns::default(), Some(excluded));
+    assert!(c.agent(&github).config().proxy().is_none());
+    let private = Proxy::new("http://user:password@127.0.0.1:7890").unwrap();
+    let c = with_resolver(PublicDns::default(), Some(private));
+    assert!(c.agent(&github).config().proxy().is_none());
 }
 
 #[test]
