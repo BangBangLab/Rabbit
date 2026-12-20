@@ -28,6 +28,19 @@ fn menu_at(m: Menu, r: Rect, right: bool) -> Cmd {
 }
 
 impl Rabbit {
+    // Keep exactly one settings button (and update indicator) visible when
+    // the sidebar collapses, without adding another row of controls.
+    fn settings_button(&self, ui: &Ui, t: Palette, rect: Rect, in_header: bool) -> Option<Cmd> {
+        let clicked = icon_button(ui, t, "settings", rect, ph::GEAR_SIX, "偏好设置", false);
+        if self.update_dot() {
+            let center = rect.right_top() + vec2(-5., 5.);
+            ui.painter()
+                .circle_filled(center, 5.4, if in_header { t.paper } else { t.side });
+            ui.painter().circle_filled(center, 3.8, t.error);
+        }
+        clicked.then(|| menu_at(Menu::Settings, rect, in_header))
+    }
+
     pub(super) fn reading_bar(&self, ui: &Ui, t: Palette, area: Rect) {
         let tab = self.tab();
         let (Some(reading), Some(stamp)) = (&tab.reading, tab.stamp) else {

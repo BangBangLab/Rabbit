@@ -1,6 +1,6 @@
 //! Open documents, recent files, resizable outline and writing preferences.
-use super::{divider, menu_at, model, outline};
-use crate::app::{Cmd, Menu, Rabbit, theme::*};
+use super::{divider, model, outline};
+use crate::app::{Cmd, Rabbit, theme::*};
 use eframe::egui::*;
 use egui_phosphor::regular as ph;
 fn item_button(
@@ -429,14 +429,7 @@ impl Rabbit {
             cmd = Some(Cmd::Help);
         }
         let settings = bounds(right - 25., fy - 15., 30., 30.);
-        if icon_button(ui, t, "settings", settings, ph::GEAR_SIX, "偏好设置", false) {
-            cmd = Some(menu_at(Menu::Settings, settings, false));
-        }
-        if self.update_dot() {
-            let center = settings.right_top() + vec2(-5., 5.);
-            p.circle_filled(center, 5.4, t.side);
-            p.circle_filled(center, 3.8, t.error);
-        }
+        cmd = self.settings_button(ui, t, settings, false).or(cmd);
         let edge = bounds(r.right() - 3., r.top(), 6., r.height());
         let resize = ui
             .interact(edge, ui.scope_id().with("resize-side"), Sense::drag())

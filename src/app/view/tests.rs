@@ -16,6 +16,7 @@ mod queries;
 mod remote;
 mod resume;
 mod review;
+mod settings;
 mod updates;
 mod width;
 

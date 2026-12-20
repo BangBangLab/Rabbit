@@ -261,30 +261,7 @@ impl Rabbit {
                     concat!("v", env!("CARGO_PKG_VERSION")),
                     Cmd::Updates,
                 ),
-                e(ph::MOON, "深色主题", "", Cmd::Dark).on(self.prefs.dark),
-                e(ph::SIDEBAR, "显示侧栏", "", Cmd::Sidebar).on(self.prefs.sidebar),
-                e(ph::TEXT_AA, "格式工具栏", "", Cmd::Toolbar).on(self.prefs.toolbar),
-                e(
-                    ph::SELECTION,
-                    "选中文字时显示工具条",
-                    "",
-                    Cmd::SelectionTools,
-                )
-                .on(self.prefs.selection_tools),
                 e(ph::ARROWS_HORIZONTAL, "正文宽度…", "", Cmd::BodyWidth),
-                e(ph::LIST_NUMBERS, "源码行号", "", Cmd::LineNumbers).on(self.prefs.line_nums),
-                e(
-                    ph::BRACKETS_SQUARE,
-                    "自动配对括号与引号",
-                    "",
-                    Cmd::AutoPairs,
-                )
-                .on(self.prefs.auto_pairs),
-                e(ph::PLUS_CIRCLE, "空行输入 / 快速插入", "", Cmd::QuickInsert)
-                    .on(self.prefs.slash),
-                e(ph::FUNCTION, "公式命令补全", "", Cmd::MathHelp).on(self.prefs.math_help),
-                e(ph::CLIPBOARD, "粘贴时保留网页格式", "", Cmd::RichPaste)
-                    .on(self.prefs.rich_paste),
                 e(ph::IMAGE, "按需加载远程图片", "", Cmd::RemoteImages)
                     .on(self.prefs.remote_images),
                 e(
@@ -298,6 +275,29 @@ impl Rabbit {
                     Cmd::RemoteDocument,
                 )
                 .on(tab.remote_images.is_some()),
+                e(ph::MOON, "深色主题", "", Cmd::Dark).on(self.prefs.dark),
+                e(ph::SIDEBAR, "显示侧栏", "", Cmd::Sidebar).on(self.prefs.sidebar),
+                e(ph::TEXT_AA, "格式工具栏", "", Cmd::Toolbar).on(self.prefs.toolbar),
+                e(
+                    ph::SELECTION,
+                    "选中文字时显示工具条",
+                    "",
+                    Cmd::SelectionTools,
+                )
+                .on(self.prefs.selection_tools),
+                e(ph::LIST_NUMBERS, "源码行号", "", Cmd::LineNumbers).on(self.prefs.line_nums),
+                e(
+                    ph::BRACKETS_SQUARE,
+                    "自动配对括号与引号",
+                    "",
+                    Cmd::AutoPairs,
+                )
+                .on(self.prefs.auto_pairs),
+                e(ph::PLUS_CIRCLE, "空行输入 / 快速插入", "", Cmd::QuickInsert)
+                    .on(self.prefs.slash),
+                e(ph::FUNCTION, "公式命令补全", "", Cmd::MathHelp).on(self.prefs.math_help),
+                e(ph::CLIPBOARD, "粘贴时保留网页格式", "", Cmd::RichPaste)
+                    .on(self.prefs.rich_paste),
                 e(ph::FLOPPY_DISK, "暂存未保存的修改", "", Cmd::Recovery).on(self.prefs.recovery),
                 e(
                     ph::CLOCK_COUNTER_CLOCKWISE,

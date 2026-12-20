@@ -1,8 +1,45 @@
 //! Draw the active command menu and commit at most one user choice.
 use super::{Menu, Rabbit};
-use crate::app::theme::*;
+use crate::app::{OpenMenu, theme::*};
 use eframe::egui::*;
 use egui_phosphor::regular as ph;
+const ROW: f32 = 34.;
+const INSET: f32 = 7.; // 6 pt margin + 1 pt frame
+
+fn menu_rect(screen: Rect, menu: OpenMenu, rows: usize) -> Rect {
+    let room = screen.shrink(6.);
+    let anchor_y = menu.at.y.min(room.bottom()).max(room.top());
+    let width = match menu.kind {
+        Menu::Zoom => 152.,
+        Menu::Heading => 177.,
+        Menu::Recent | Menu::Tabs | Menu::Encoding | Menu::File => 277.,
+        Menu::Settings => 270.,
+        _ => 249.,
+    };
+    let width = room.width().min(width);
+    let x = menu.at.x - if menu.align_right { width } else { 0. };
+    let height = (rows as f32 * ROW + 2. * INSET).min(room.height());
+    let below = room.bottom() - anchor_y;
+    // menu_at places the anchor 5 pt below a 30 pt button.
+    let above = anchor_y - 40. - room.top();
+    let (y, height) = if below >= height || anchor_y <= room.top() + 96. {
+        (anchor_y, height.min(below))
+    } else if above >= height || anchor_y >= room.bottom() - 96. {
+        let h = height.min(above);
+        (anchor_y - 40. - h, h)
+    } else {
+        // A context menu in the middle of a short window may span its anchor.
+        (room.bottom() - height, height)
+    };
+    Rect::from_min_size(
+        pos2(
+            x.min(room.right() - width).max(room.left()),
+            y.max(room.top()),
+        ),
+        vec2(width.max(2. * INSET), height.max(2. * INSET)),
+    )
+}
+
 impl Rabbit {
     pub(in crate::app::chrome) fn menu_popup(&mut self, ui: &Ui, t: Palette) {
         let screen = ui.max_rect();
@@ -14,23 +51,13 @@ impl Rabbit {
             }
             let entries = self.entries(menu.kind);
             let mut chosen = None;
-            let w = match menu.kind {
-                Menu::Zoom => 150.,
-                Menu::Heading => 175.,
-                Menu::Recent | Menu::Tabs | Menu::Encoding | Menu::File => 275.,
-                _ => 247.,
-            };
-            let h = (entries.len() as f32 * 34. + 12.).min(screen.height() - 20.);
-            let x = (menu.at.x - if menu.align_right { w } else { 0. })
-                .clamp(screen.left() + 6., screen.right() - w - 6.);
-            let y = if menu.at.y + h > screen.bottom() - 6. && menu.at.y > h + 34. {
-                menu.at.y - h - 38.
-            } else {
-                menu.at.y.min(screen.bottom() - h - 6.)
-            }
-            .max(5.);
-            let popup = Area::new(Id::unique(("popup", menu.kind)))
-                .fixed_pos(pos2(x, y))
+            let rect = menu_rect(screen, menu, entries.len());
+            let id = Id::unique(("popup", menu.kind));
+            let layer = LayerId::new(Order::Foreground, id);
+            let opening = !ctx.memory(|m| m.areas().visible_last_frame(&layer));
+            let popup = Area::new(id)
+                .fixed_pos(rect.min)
+                .default_size(rect.size())
                 .order(Order::Foreground)
                 .movable(false)
                 .show(ctx, |ui| {
@@ -40,60 +67,64 @@ impl Rabbit {
                         .corner_radius(10)
                         .stroke(Stroke::new(1., t.border))
                         .show(ui, |ui| {
-                            ui.set_width(w - 12.);
+                            // Override egui's 400 pt default and any stale area size
+                            // after a resize. Reserve space for a visible scrollbar.
+                            ui.set_width(rect.width() - 2. * INSET);
+                            ui.set_height(rect.height() - 2. * INSET);
                             ui.spacing_mut().item_spacing = Vec2::ZERO;
-                            ScrollArea::vertical()
-                                .max_height(h - 12.)
-                                .auto_shrink([false, true])
-                                .show(ui, |ui| {
-                                    for item in &entries {
-                                        let (r, resp) = ui.allocate_exact_size(
-                                            vec2(w - 12., 34.),
-                                            Sense::click(),
-                                        );
-                                        let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-                                        if resp.hovered() {
-                                            ui.painter().rect_filled(r, 6, t.hover);
-                                        }
-                                        let color = if item.checked { t.accent } else { t.text };
+                            ui.spacing_mut().scroll = style::ScrollStyle::solid();
+                            let mut scroll = ScrollArea::vertical().auto_shrink([false, false]);
+                            if opening {
+                                scroll = scroll.vertical_scroll_offset(0.);
+                            }
+                            scroll.show(ui, |ui| {
+                                for item in &entries {
+                                    let (r, resp) = ui.allocate_exact_size(
+                                        vec2(ui.available_width(), ROW),
+                                        Sense::click(),
+                                    );
+                                    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                                    if resp.hovered() {
+                                        ui.painter().rect_filled(r, 6, t.hover);
+                                    }
+                                    let color = if item.checked { t.accent } else { t.text };
+                                    glyph(
+                                        ui.painter(),
+                                        pos2(r.left() + 17., r.center().y),
+                                        item.icon,
+                                        17.,
+                                        if item.checked { t.accent } else { t.minor },
+                                    );
+                                    short(
+                                        ui.painter(),
+                                        pos2(r.left() + 36., r.center().y),
+                                        &item.name,
+                                        font(13.5),
+                                        color,
+                                        r.width() - if item.hint.is_empty() { 68. } else { 109. },
+                                    );
+                                    if item.checked {
                                         glyph(
                                             ui.painter(),
-                                            pos2(r.left() + 17., r.center().y),
-                                            item.icon,
-                                            17.,
-                                            if item.checked { t.accent } else { t.minor },
+                                            pos2(r.right() - 16., r.center().y),
+                                            ph::CHECK,
+                                            15.,
+                                            t.accent,
                                         );
-                                        short(
-                                            ui.painter(),
-                                            pos2(r.left() + 36., r.center().y),
-                                            &item.name,
-                                            font(13.5),
-                                            color,
-                                            r.width()
-                                                - if item.hint.is_empty() { 68. } else { 109. },
+                                    } else if !item.hint.is_empty() {
+                                        ui.painter().text(
+                                            pos2(r.right() - 10., r.center().y),
+                                            Align2::RIGHT_CENTER,
+                                            item.hint,
+                                            font(11.5),
+                                            t.muted,
                                         );
-                                        if item.checked {
-                                            glyph(
-                                                ui.painter(),
-                                                pos2(r.right() - 16., r.center().y),
-                                                ph::CHECK,
-                                                15.,
-                                                t.accent,
-                                            );
-                                        } else if !item.hint.is_empty() {
-                                            ui.painter().text(
-                                                pos2(r.right() - 10., r.center().y),
-                                                Align2::RIGHT_CENTER,
-                                                item.hint,
-                                                font(11.5),
-                                                t.muted,
-                                            );
-                                        }
-                                        if resp.clicked() {
-                                            chosen = Some(item.action.clone());
-                                        }
                                     }
-                                });
+                                    if resp.clicked() {
+                                        chosen = Some(item.action.clone());
+                                    }
+                                }
+                            });
                         });
                 });
             if let Some(cmd) = chosen {

@@ -138,10 +138,24 @@ impl Rabbit {
         if icon_button(ui, t, "main-menu", more, ph::DOTS_THREE, "更多", false) {
             cmd = Some(menu_at(Menu::More, more, true));
         }
+        let controls_end = if side {
+            more.left()
+        } else {
+            let settings = more.translate(vec2(-35., 0.));
+            cmd = self.settings_button(ui, t, settings, true).or(cmd);
+            settings.left()
+        };
+        let export_width = if !narrow {
+            86.
+        } else if side {
+            72.
+        } else {
+            62.
+        };
         let export = bounds(
-            more.left() - if narrow { 80. } else { 96. },
+            controls_end - export_width - if narrow { 8. } else { 10. },
             mid - 16.,
-            if narrow { 72. } else { 86. },
+            export_width,
             32.,
         );
         let resp = hover(ui, "export", export, "导出 Word、PDF、LaTeX 或 HTML");
@@ -172,7 +186,8 @@ impl Rabbit {
         if resp.clicked() {
             cmd = Some(menu_at(Menu::Export, export, true));
         }
-        let save = bounds(export.left() - 43., mid - 16., 32., 32.);
+        let save_gap = if narrow && !side { 38. } else { 43. };
+        let save = bounds(export.left() - save_gap, mid - 16., 32., 32.);
         if icon_button(
             ui,
             t,
