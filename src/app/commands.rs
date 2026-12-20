@@ -793,6 +793,13 @@ impl Commands {
                 Cmd::DefaultEditor,
             );
             add(
+                ph::ARROW_CIRCLE_UP,
+                "检查更新",
+                "版本 升级 软件更新 GitHub release install update upgrade",
+                "",
+                Cmd::Updates,
+            );
+            add(
                 ph::KEYBOARD,
                 "查看键盘快捷键",
                 "帮助 help keyboard",

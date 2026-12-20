@@ -13,13 +13,18 @@ required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd", "dep:clipboard-win", "dep:rabbit-macos", "dep:ureq", "dep:rustls", "dep:url"]
+desktop = [
+    "dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd",
+    "dep:clipboard-win", "dep:rabbit-macos",
+    "dep:ureq", "dep:rustls", "dep:url", "dep:chrono", "dep:semver", "dep:sha2",
+]
 
 [dependencies]
 anyhow = "1"
 arboard = { optional = true, version = "3.7", default-features = false }
 base64 = "0.22"
 calamine = { version = "0.40", features = ["dates"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"], optional = true }
 csv = "1.4"
 docxleaf = "0.2.4"
 eframe = { optional = true, version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "clipboard", "links", "x11", "wayland"] }
@@ -50,14 +55,16 @@ regex = "1"
 resvg = { version = "0.47", default-features = false, features = ["text", "system-fonts"] }
 rfd = { version = "0.17", optional = true }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+semver = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = { version = "0.10", optional = true }
 simdutf8 = "0.1"
 tempfile = "3"
 tiff = { version = "0.11.3", default-features = false, features = ["deflate","lzw","jpeg","fax"] }
 ttf-parser = "0.25"
 unicode-segmentation = "1"
-ureq = { version = "~3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"], optional = true }
+ureq = { version = "~3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "win-system-proxy"], optional = true }
 url = { version = "2.5", optional = true }
 roxmltree = "0.21"
 zip = { version = "2", default-features = false, features = ["deflate"] }

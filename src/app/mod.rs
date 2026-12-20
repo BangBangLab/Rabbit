@@ -16,6 +16,7 @@ mod jobs;
 mod layout;
 mod links;
 mod model;
+mod network;
 mod preferences;
 mod print;
 mod remote;
@@ -25,6 +26,7 @@ mod reports;
 mod resume;
 mod review;
 mod theme;
+mod updates;
 mod view;
 mod viewer;
 mod volumes;
@@ -75,6 +77,7 @@ enum Dialog {
     Bundle(Box<bundle::Panel>),
     Reports,
     DefaultEditor(bool),
+    Updates,
     Dirty(u64),
     Reload(u64),
     Error(String),
@@ -90,6 +93,7 @@ pub struct Rabbit {
     interactive: bool,
     logo: TextureHandle,
     media: art::ArtCache,
+    updates: updates::Updates,
     tabs: Vec<Tab>,
     active: usize,
     serial: u64,
@@ -174,6 +178,7 @@ impl Rabbit {
             interactive,
             logo,
             media: art::ArtCache::new(ctx),
+            updates: Default::default(),
             tabs: vec![first],
             active: 0,
             serial: 1,
@@ -209,6 +214,7 @@ impl Rabbit {
             draft_dir: interactive.then(rabbit_markdown::recovery::root),
             draft_jobs: 0,
         };
+        app.start_update_check();
         app.restore_drafts();
         if args.is_empty() {
             app.begin_session();
@@ -292,6 +298,7 @@ impl Rabbit {
         self.sync_image_loading();
         self.media.update(&ctx);
         self.poll();
+        self.poll_updates();
         #[cfg(target_os = "macos")]
         if self.input_target().editor_shortcuts()
             || matches!(self.dialog, Some(Dialog::DefaultEditor(_)))

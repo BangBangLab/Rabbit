@@ -255,6 +255,12 @@ impl Rabbit {
                 items
             }
             Menu::Settings => vec![
+                e(
+                    ph::ARROW_CIRCLE_UP,
+                    "检查更新…",
+                    concat!("v", env!("CARGO_PKG_VERSION")),
+                    Cmd::Updates,
+                ),
                 e(ph::MOON, "深色主题", "", Cmd::Dark).on(self.prefs.dark),
                 e(ph::SIDEBAR, "显示侧栏", "", Cmd::Sidebar).on(self.prefs.sidebar),
                 e(ph::TEXT_AA, "格式工具栏", "", Cmd::Toolbar).on(self.prefs.toolbar),

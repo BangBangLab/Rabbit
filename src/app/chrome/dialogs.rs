@@ -139,6 +139,7 @@ impl Rabbit {
             return;
         };
         let title = match dialog {
+            Dialog::Updates => return self.show_updates(ui, t),
             Dialog::Bundle(panel) => {
                 self.show_bundle(panel, t);
                 return;
@@ -170,7 +171,7 @@ impl Rabbit {
                         let note = if *checked { crate::app::association::explanation() } else { "保留当前的打开方式。以后可以在偏好设置中更改。" };
                         ui.label(RichText::new(note).color(t.minor));
                     }
-                    Dialog::Review(_)|Dialog::Bundle(_)=>(),
+                    Dialog::Review(_)|Dialog::Bundle(_)|Dialog::Updates=>(),
                     Dialog::Reports=>{retry=self.report_panel(ui,t,(screen.height()-234.).clamp(120.,550.));}
                     Dialog::Dirty(id)=>{
                         if let Some(tab)=self.tabs.iter().find(|tab|tab.id==*id) {

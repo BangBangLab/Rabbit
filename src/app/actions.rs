@@ -55,6 +55,7 @@ pub(super) enum Cmd {
     Scale(u16),
     Guide,
     DefaultEditor,
+    Updates,
     Help,
     Find(bool),
     Goto,
@@ -398,6 +399,7 @@ impl Rabbit {
                 }
             }
             Cmd::DefaultEditor => self.dialog = Some(Dialog::DefaultEditor(true)),
+            Cmd::Updates => self.dialog = Some(Dialog::Updates),
             Cmd::Help => self.dialog = Some(Dialog::Help),
             Cmd::Find(replace) => {
                 let active = self.active;

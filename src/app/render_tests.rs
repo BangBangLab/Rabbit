@@ -425,3 +425,18 @@ fn remote_image_previews() {
     app.toast = None;
     render(&ctx, &mut app, &mut canvas, [900, 660], "remote-night");
 }
+
+#[test]
+fn update_indicators() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    app.updates.sample("1.2.3");
+    render(&ctx, &mut app, &mut canvas, [1060, 650], "updates-dot");
+    assert!(app.dialog.is_none() && app.toast.is_none());
+    app.apply(Cmd::Updates);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "updates-available");
+    app.prefs.ignored_update = Some("1.2.3".into());
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [960, 640], "updates-ignored");
+}

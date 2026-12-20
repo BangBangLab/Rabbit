@@ -14,7 +14,6 @@ use ureq::{
     Agent, Error,
     config::Config,
     http::Uri,
-    tls::TlsConfig,
     unversioned::{
         resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver},
         transport::{DefaultConnector, NextTimeout},
@@ -147,18 +146,8 @@ pub(super) fn client() -> Agent {
 }
 
 fn with_resolver(resolver: impl Resolver) -> Agent {
-    // Choose the same rustls provider on all eight release targets, including
-    // 32-bit x86. WebPKI verification and rustls' protocol defaults stay on.
-    #[expect(
-        deprecated,
-        reason = "ring lacks post-quantum key exchange, but supports all our targets"
-    )]
-    let provider = rustls::crypto::ring::default_provider();
-    let tls = TlsConfig::builder()
-        .unversioned_rustls_crypto_provider(provider.into())
-        .build();
     let config = Agent::config_builder()
-        .tls_config(tls)
+        .tls_config(crate::app::network::tls())
         .proxy(None)
         .user_agent("Rabbit Markdown")
         .max_redirects(0)
