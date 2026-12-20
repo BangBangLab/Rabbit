@@ -3,6 +3,7 @@
 use super::*;
 use crate::app::{Dialog, Rabbit, model::Tab};
 use rabbit_markdown::edit::Selection;
+mod colors;
 mod conversion;
 mod documents;
 mod formatting;

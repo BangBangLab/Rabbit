@@ -1,6 +1,8 @@
 //! The single command dispatch point shared by menus, the command palette,
 //! keyboard shortcuts and signals from the document viewport.
-use super::{Dialog, Menu, OpenMenu, Palette, Rabbit, Tab, commands, gallery, links, view};
+use super::{
+    Dialog, Menu, OpenMenu, Rabbit, Tab, commands, gallery, links, theme::ColorTheme, view,
+};
 use eframe::egui::{Pos2, ViewportCommand};
 use rabbit_markdown::{
     convert::Format as Export,
@@ -47,6 +49,7 @@ pub(super) enum Cmd {
     Sidebar,
     Toolbar,
     BodyWidth,
+    Colors,
     LineNumbers,
     Dark,
     Focus,
@@ -94,6 +97,17 @@ pub(super) enum Cmd {
 }
 
 impl Rabbit {
+    pub(super) fn set_colors(&mut self, theme: ColorTheme, dark: bool) {
+        if self.prefs.color_theme == theme && self.prefs.dark == dark {
+            return;
+        }
+        self.prefs.color_theme = theme;
+        self.prefs.dark = dark;
+        self.prefs.palette().apply(&self.ctx);
+        self.persist();
+        self.ctx.request_repaint();
+    }
+
     pub(super) fn zoom(&mut self, steps: i8) {
         self.prefs.zoom = if steps == 0 {
             100
@@ -384,11 +398,14 @@ impl Rabbit {
                 self.full = !self.full;
                 ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.full));
             }
-            Cmd::Dark => {
-                self.prefs.dark = !self.prefs.dark;
-                Palette::new(self.prefs.dark).apply(&ctx);
-                self.persist();
+            Cmd::Colors => {
+                self.menu = Some(OpenMenu {
+                    kind: Menu::Colors,
+                    align_right: false,
+                    at: Pos2::ZERO,
+                });
             }
+            Cmd::Dark => self.set_colors(self.prefs.color_theme, !self.prefs.dark),
             Cmd::Zoom(step) => self.zoom(step),
             Cmd::Scale(amount) => {
                 self.prefs.zoom = amount;

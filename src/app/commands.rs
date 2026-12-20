@@ -693,6 +693,13 @@ impl Commands {
                 );
             }
             add(
+                ph::PALETTE,
+                "主题配色",
+                "颜色 外观 紫 蓝 绿 杏 茶 红 灰 粉 theme color palette",
+                "",
+                Cmd::Colors,
+            );
+            add(
                 ph::MOON,
                 "切换深浅主题",
                 "暗色 夜间 白天 配色 theme dark",

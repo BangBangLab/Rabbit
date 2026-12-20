@@ -233,6 +233,7 @@ impl View {
             pixels_per_point: ui.ctx().pixels_per_point(),
             source: self.source,
             dark: t.dark,
+            color_theme: t.color_theme,
             reveal,
             revision: editor.revision,
             art: media.version,

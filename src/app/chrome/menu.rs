@@ -275,6 +275,12 @@ impl Rabbit {
                     Cmd::RemoteDocument,
                 )
                 .on(tab.remote_images.is_some()),
+                e(
+                    ph::PALETTE,
+                    "主题配色…",
+                    self.prefs.color_theme.name(),
+                    Cmd::Colors,
+                ),
                 e(ph::MOON, "深色主题", "", Cmd::Dark).on(self.prefs.dark),
                 e(ph::SIDEBAR, "显示侧栏", "", Cmd::Sidebar).on(self.prefs.sidebar),
                 e(ph::TEXT_AA, "格式工具栏", "", Cmd::Toolbar).on(self.prefs.toolbar),
@@ -532,7 +538,7 @@ impl Rabbit {
                 })
                 .collect()
             }
-            Menu::BodyWidth => Vec::new(), // custom slider panel
+            Menu::BodyWidth | Menu::Colors => Vec::new(), // custom panels
             Menu::Zoom => [75, 90, 100, 110, 125, 150, 175, 200]
                 .into_iter()
                 .map(|n| {

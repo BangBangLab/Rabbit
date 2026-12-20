@@ -454,6 +454,26 @@ fn update_indicators() {
 }
 
 #[test]
+fn colors_in_reading_and_split_modes() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    app.set_colors(ColorTheme::Mist, false);
+    app.apply(Cmd::Colors);
+    render(&ctx, &mut app, &mut canvas, [1480, 840], "colors-mist");
+    app.menu = None;
+    app.set_colors(ColorTheme::Leaf, false);
+    render(&ctx, &mut app, &mut canvas, [1050, 720], "colors-leaf");
+    app.apply(Cmd::Split);
+    app.apply(Cmd::Dark);
+    render(&ctx, &mut app, &mut canvas, [1350, 820], "colors-split");
+    app.apply(Cmd::Split);
+    app.set_colors(ColorTheme::Rose, true);
+    app.apply(Cmd::Colors);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "colors-compact");
+}
+
+#[test]
 fn body_width_fullscreen_and_compact_controls() {
     let ctx = Context::default();
     let mut app = Rabbit::build(ctx.clone(), false);

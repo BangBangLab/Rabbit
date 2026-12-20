@@ -10,6 +10,7 @@ use std::path::PathBuf;
 #[serde(default)]
 pub struct Preferences {
     pub dark: bool,
+    pub color_theme: super::theme::ColorTheme,
     pub sidebar: bool,
     pub toolbar: bool,
     #[serde(alias = "wide", deserialize_with = "super::width::Width::read")]
@@ -36,6 +37,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             dark: false,
+            color_theme: Default::default(),
             sidebar: true,
             toolbar: true,
             body_width: Default::default(),
@@ -60,6 +62,10 @@ impl Default for Preferences {
     }
 }
 impl Preferences {
+    pub fn palette(&self) -> super::theme::Palette {
+        self.color_theme.palette(self.dark)
+    }
+
     fn path() -> PathBuf {
         storage::config_dir().join("preferences.json")
     }

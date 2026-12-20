@@ -65,6 +65,7 @@ enum Menu {
     Settings,
     Zoom,
     BodyWidth,
+    Colors,
     Tabs,
     Table,
 }
@@ -142,7 +143,7 @@ impl Rabbit {
             Preferences::default()
         };
         theme::install_fonts(&ctx);
-        Palette::new(prefs.dark).apply(&ctx);
+        prefs.palette().apply(&ctx);
         ctx.options_mut(|opt| opt.zoom_with_keyboard = false);
         let art = icon();
         let logo = ctx.load_texture(
@@ -367,7 +368,7 @@ impl Rabbit {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.cached_title = title;
         }
-        let t = Palette::new(self.prefs.dark);
+        let t = self.prefs.palette();
         let send = self.send.clone();
         self.tab_mut().schedule_index(&ctx, &send);
         let (mut area, cmd) = self.chrome(ui, t);

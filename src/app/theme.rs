@@ -1,5 +1,7 @@
 use eframe::egui::{self, *};
 use rabbit_markdown::media::{self, Face};
+mod colors;
+pub use colors::ColorTheme;
 
 pub fn font(size: f32) -> FontId {
     FontId::proportional(size)
@@ -97,6 +99,7 @@ pub fn install_fonts(ctx: &egui::Context) {
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub dark: bool,
+    pub color_theme: ColorTheme,
     pub paper: Color32,
     pub side: Color32,
     pub panel: Color32,
@@ -123,6 +126,7 @@ impl Palette {
         let pick = |day, night| rgb(if dark { night } else { day });
         Self {
             dark,
+            color_theme: ColorTheme::Classic,
             paper: pick(0xffffff, 0x1d1e26),
             side: pick(0xf7f8fc, 0x181920),
             panel: pick(0xffffff, 0x262831),

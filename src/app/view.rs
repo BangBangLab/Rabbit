@@ -38,6 +38,7 @@ struct LayoutKey {
     pixels_per_point: f32,
     source: bool,
     dark: bool,
+    color_theme: ColorTheme,
     reveal: Option<usize>,
     revision: u64,
     art: u64,

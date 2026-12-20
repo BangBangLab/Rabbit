@@ -49,6 +49,10 @@ impl Rabbit {
                 self.width_popup(ui, t, menu);
                 return;
             }
+            if menu.kind == Menu::Colors {
+                self.colors_popup(ui, t);
+                return;
+            }
             let entries = self.entries(menu.kind);
             let mut chosen = None;
             let rect = menu_rect(screen, menu, entries.len());

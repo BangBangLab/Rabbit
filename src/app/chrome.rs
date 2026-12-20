@@ -3,6 +3,7 @@ use super::{Cmd, Menu, Rabbit, model, theme::*};
 use eframe::egui::*;
 use egui_phosphor::regular as ph;
 use std::time::Instant;
+mod colors;
 mod dialogs;
 mod header;
 mod menu;
@@ -158,12 +159,16 @@ impl Rabbit {
         }
         None
     }
+    pub(super) fn sidebar_visible(&self, screen: Rect) -> bool {
+        self.prefs.sidebar && !self.focus_mode && screen.width() >= 830.
+    }
+
     pub(super) fn chrome(&mut self, ui: &mut Ui, t: Palette) -> (Rect, Option<Cmd>) {
         let full = ui.max_rect();
         let p = ui.painter().clone();
         p.rect_filled(full, 0, t.paper);
         let mut cmd = None;
-        let side = self.prefs.sidebar && !self.focus_mode && full.width() >= 830.;
+        let side = self.sidebar_visible(full);
         let sw = if side {
             self.prefs.sidebar_width.min(full.width() - 596.)
         } else {
