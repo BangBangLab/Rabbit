@@ -130,7 +130,7 @@ pub struct Settings<'a> {
     pub selection_tools: bool,
 }
 
-/// One immutable sample of the pane's input for this frame.
+/// Input for this pane. A captured scrollbar consumes the hover before text hit-testing.
 struct Pane<'a> {
     settings: Settings<'a>,
     response: Response,
@@ -511,10 +511,7 @@ impl View {
     ) -> PaneOutput {
         let mut signals = vec![];
         let mut frame = self.begin_pane(ui, editor, cfg, passive);
-        let scroll_target = self.scrollbar_input(ui, editor, &frame);
-        if self.scroll_drag.is_some() || scroll_target.is_some() {
-            frame.hovered = false;
-        }
+        let scroll_target = self.scrollbar_input(ui, editor, &mut frame);
         if let Some(byte) = scroll_target {
             self.jump(byte as usize);
             // The outline and status bar were drawn before the editor.

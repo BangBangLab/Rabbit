@@ -176,21 +176,76 @@ fn a_coalesced_press_and_move_uses_the_original_grip() {
     let delta = vec2(-25., 287.);
     h.send(
         Modifiers::NONE,
-        vec![
-            Event::PointerButton {
-                pos: start,
-                button: PointerButton::Primary,
-                pressed: true,
-                modifiers: Modifiers::NONE,
-            },
-            Event::PointerMoved(start + delta),
-        ],
+        vec![button(start, true), Event::PointerMoved(start + delta)],
     );
     assert!(h.view().scroll_drag.is_some() && !h.view().dragging);
     let moved = thumb(&mut h);
     assert!((moved.center().y - handle.center().y - delta.y).abs() < 0.1);
     h.pointer(start + delta, false, Modifiers::NONE);
     assert_eq!(h.editor().sel.head, 0);
+}
+
+fn button(pos: Pos2, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+#[test]
+fn a_fast_cross_pane_drag_belongs_to_the_pane_where_it_started() {
+    for start_in_source in [false, true] {
+        let mut h = Harness::new(&mixed_document());
+        if start_in_source {
+            h.key(Key::Slash, CTRL);
+        }
+        h.key(Key::Slash, CTRL_SHIFT);
+        assert_eq!(h.view().source, start_in_source);
+        let grip = thumb(&mut h).center();
+        let across = pos2(260., grip.y + 255.);
+        h.send(
+            Modifiers::NONE,
+            vec![button(grip, true), Event::PointerMoved(across)],
+        );
+        assert!(!h.view().source && h.view().scroll_drag.is_some());
+        assert!(h.other().scroll_drag.is_none());
+        assert!(h.view().anchor > 0 && h.other().anchor > 0);
+        let stopped = (position(h.view()), position(h.other()));
+        for _ in 0..12 {
+            h.idle();
+            assert_eq!((position(h.view()), position(h.other())), stopped);
+        }
+        h.pointer(across, false, Modifiers::NONE);
+        assert_eq!(h.editor().sel.head, 0);
+        assert!(!h.view().dragging && !h.other().dragging);
+    }
+}
+
+#[test]
+fn a_complete_drag_in_one_frame_never_clicks_the_text() {
+    for dy in [0., 255.] {
+        let mut h = Harness::new(&"some text\n".repeat(4000));
+        let grip = thumb(&mut h).center();
+        let end = grip + vec2(-250., dy);
+        h.send(
+            Modifiers::NONE,
+            vec![
+                button(grip, true),
+                Event::PointerMoved(end),
+                button(end, false),
+                Event::PointerMoved(end + vec2(10., 120.)),
+            ],
+        );
+        assert_eq!(h.editor().sel.head, 0);
+        assert!(!h.view().dragging && h.view().scroll_drag.is_none());
+        assert_eq!(h.view().anchor > 0, dy > 0.);
+        let released = position(h.view());
+        h.idle();
+        assert_eq!(position(h.view()), released);
+        assert!((thumb(&mut h).center().y - end.y).abs() < 0.2);
+    }
 }
 
 #[test]

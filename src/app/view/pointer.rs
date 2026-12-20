@@ -2,6 +2,37 @@
 //! afterwards so clicks are evaluated against the newly visible rows.
 use super::*;
 use std::path::Path;
+
+// A full drag may arrive between two frames. egui clears press_origin on
+// release, and interact_pos may already refer to a later hover or another pane.
+pub(super) fn primary_button_pos(input: &InputState, pressed: bool) -> Option<Pos2> {
+    input.raw.events.iter().rev().find_map(|event| match event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: state,
+            ..
+        } if *state == pressed => Some(*pos),
+        _ => None,
+    })
+}
+
+/// Use the same hit test when activating a pane and picking up its scrollbar.
+pub(super) fn press_in(ui: &Ui, area: Rect) -> Option<Pos2> {
+    let pos = ui.input(|i| {
+        if i.pointer.primary_pressed() {
+            primary_button_pos(i, true)
+        } else {
+            i.pointer
+                .press_origin()
+                .or_else(|| i.pointer.interact_pos())
+        }
+    })?;
+    (area.intersect(ui.clip_rect()).contains(pos)
+        && ui.ctx().layer_id_at(pos) == Some(ui.layer_id()))
+    .then_some(pos)
+}
+
 impl View {
     pub(super) fn scroll_input(&mut self, ui: &Ui, editor: &mut Editor, frame: &Pane<'_>) {
         let Pane {

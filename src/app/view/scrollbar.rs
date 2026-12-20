@@ -101,7 +101,7 @@ impl View {
         &mut self,
         ui: &Ui,
         editor: &Editor,
-        frame: &Pane<'_>,
+        frame: &mut Pane<'_>,
     ) -> Option<f64> {
         if !frame.pressed && self.scroll_drag.is_none() {
             return None;
@@ -113,12 +113,8 @@ impl View {
             self.scroll_drag = None;
             return None;
         }
-        // Windows can deliver the initial press and the first fast move in
-        // one frame. Hit-test the press, even if the pointer is now over text.
         if frame.pressed
-            && let Some(p) = ui.input(|i| i.pointer.press_origin()).or(frame.pos)
-            && track.intersect(ui.clip_rect()).contains(p)
-            && ui.ctx().layer_id_at(p) == Some(ui.layer_id())
+            && let Some(p) = pointer::press_in(ui, track)
             && let Some(thumb) = Thumb::measure(&self.rows, len, area)
         {
             self.scroll_drag = Some(Drag::start(thumb, track, len, p));
@@ -128,7 +124,15 @@ impl View {
             self.scroll_drag = None;
             return None;
         }
-        let target = frame.pos.and_then(|p| drag.move_to(p.y));
+        // Consume even a horizontal drag that ended over text in this frame.
+        // It must not start a selection or activate a link at the release point.
+        frame.hovered = false;
+        let pos = if frame.down {
+            frame.pos
+        } else {
+            ui.input(|i| pointer::primary_button_pos(i, false))
+        };
+        let target = pos.and_then(|p| drag.move_to(p.y));
         if !frame.down {
             self.scroll_drag = None;
         }

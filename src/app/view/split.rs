@@ -193,8 +193,7 @@ impl View {
         let inside = |r: Rect| {
             cfg.accepting && pointer.is_some_and(|p| r.contains(p)) && ui.rect_contains_pointer(r)
         };
-        let over_other = inside(pane(!self.source));
-        if press && over_other {
+        if press && cfg.accepting && pointer::press_in(ui, pane(!self.source)).is_some() {
             editor.clear_visual_selection();
             split.swap(self, false);
         }
