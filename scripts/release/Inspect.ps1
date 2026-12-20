@@ -64,8 +64,8 @@ switch ($system) {
     'windows' {
         $gui = 'Rabbit.exe'
         $cli = 'rabbit-cli.exe'
-        if ($IsWindows -and [Diagnostics.FileVersionInfo]::GetVersionInfo("$Base/$gui").ProductVersion -ne $Version) {
-            throw 'Missing or incorrect Windows version resource'
+        if ($IsWindows) {
+            & "$PSScriptRoot/windows/CheckVersion.ps1" -Path "$Base/$gui" -Version $Version
         }
     }
     'linux' { $required += 'Rabbit.png' }

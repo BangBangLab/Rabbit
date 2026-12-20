@@ -77,6 +77,16 @@ jobs:
         run: cargo clippy --frozen --release --all-targets -- -D warnings
       - name: Test desktop, library, CLI and examples
         run: cargo test --release --frozen --all-targets
+      - name: Check Windows desktop and CLI versions
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --release --frozen --bins
+          if ($LASTEXITCODE) { throw 'Windows build failed' }
+          $metadata = cargo metadata --no-deps --format-version 1 --frozen | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq 'rabbit-markdown').version
+          $reported = & ./target/release/rabbit-cli.exe --version
+          if ($LASTEXITCODE -or $reported -cne "Rabbit Markdown $version") { throw 'CLI version mismatch' }
+          & ./scripts/release/windows/CheckVersion.ps1 -Path target/release/rabbit.exe -Version $version
       - name: Test the CLI without desktop features
         if: runner.os == 'Linux'
         run: cargo test --release --frozen --no-default-features --lib --test cli --test merge
