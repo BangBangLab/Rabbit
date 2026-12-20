@@ -16,6 +16,7 @@ mod queries;
 mod remote;
 mod resume;
 mod review;
+mod scrollbar;
 mod settings;
 mod updates;
 mod width;
@@ -58,13 +59,16 @@ impl Harness {
     }
     fn send(&mut self, modifiers: Modifiers, mut events: Vec<Event>) -> FullOutput {
         events.insert(0, Event::ModifiersChanged(modifiers));
+        self.raw_frame(events, true)
+    }
+    fn raw_frame(&mut self, events: Vec<Event>, focused: bool) -> FullOutput {
         self.time += 0.18;
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             max_texture_side: Some(8192),
             time: Some(self.time),
             events,
-            focused: true,
+            focused,
             ..Default::default()
         };
         let mut output = self.ctx.run_ui(input, |ui| self.app.frame(ui));

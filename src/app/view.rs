@@ -12,6 +12,7 @@ mod keyboard;
 mod paint;
 mod pointer;
 mod quick;
+mod scrollbar;
 mod selection;
 mod split;
 mod viewport;
@@ -73,7 +74,7 @@ pub struct View {
     dragging: bool,
     drag_reveal: Option<usize>,
     tools: Option<Rect>,
-    scroll_drag: Option<f32>,
+    scroll_drag: Option<scrollbar::Drag>,
     table_offset: Option<(usize, usize)>,
     table_wheel: f32,
     follow_cell: bool,
@@ -144,6 +145,10 @@ struct Pane<'a> {
     wheel: f32,
     focused: bool,
 }
+struct PaneOutput {
+    signals: Vec<Signal>,
+    scrollbar_moved: bool,
+}
 impl Pane<'_> {
     fn receives_input(&self) -> bool {
         self.settings.accepting && !self.passive
@@ -182,6 +187,7 @@ impl View {
     }
     // Inactive tabs keep their scroll position but do not pin textures.
     pub(super) fn release_rows(&mut self) {
+        self.scroll_drag = None;
         self.rows.clear();
         self.invalidate();
     }
@@ -257,6 +263,7 @@ impl View {
         self.hard_end = false;
     }
     pub fn toggle(&mut self) {
+        self.scroll_drag = None;
         self.source = !self.source;
         self.follow_cell = true;
         self.focused = true;
@@ -451,7 +458,7 @@ impl View {
         if self.blink < 0. {
             self.blink = now;
         }
-        let draw_area = Rect::from_min_max(area.min, area.max - vec2(14., 0.));
+        let draw_area = Rect::from_min_max(area.min, area.max - vec2(scrollbar::WIDTH, 0.));
         let id = ui.scope_id().with(("rabbit-editor", self.source));
         let response = ui.interact(draw_area, id, Sense::click_and_drag());
         if self.source && !passive {
@@ -501,9 +508,10 @@ impl View {
         media: &mut ArtCache,
         cfg: Settings<'_>,
         passive: bool,
-    ) -> Vec<Signal> {
+    ) -> PaneOutput {
         let mut signals = vec![];
         let frame = self.begin_pane(ui, editor, cfg, passive);
+        let scrollbar_moved = self.scrollbar_input(ui, editor, &frame);
         self.scroll_input(ui, editor, &frame);
         let (origin, reveal) = self.arrange(ui, editor, media, cfg, passive);
         self.pointer(ui, editor, &frame, reveal, &mut signals);
@@ -526,7 +534,6 @@ impl View {
         let Settings {
             area,
             theme: t,
-            accepting,
             selection_tools,
             ..
         } = cfg;
@@ -534,7 +541,7 @@ impl View {
         let receives_input = frame.receives_input();
         let draw_area = frame.response.rect;
         let ctx = ui.ctx();
-        self.scroll_bar(ui, editor, area, t, accepting);
+        self.paint_scrollbar(ui, editor, cfg);
         if selection_tools
             && self.focused
             && focused
@@ -563,6 +570,9 @@ impl View {
                 self.quick = Some(picker);
             }
         }
-        signals
+        PaneOutput {
+            signals,
+            scrollbar_moved,
+        }
     }
 }

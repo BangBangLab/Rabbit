@@ -178,7 +178,7 @@ impl View {
         cfg: Settings<'_>,
     ) -> Vec<Signal> {
         let Some(split) = split else {
-            return self.pane(ui, editor, media, cfg, false);
+            return self.pane(ui, editor, media, cfg, false).signals;
         };
         let [left, right] = split.panes(ui, cfg.area, cfg.accepting, cfg.theme);
         let pane = |source: bool| if source { left } else { right };
@@ -205,7 +205,8 @@ impl View {
         let from_other = !edited
             && !self.dragging
             && self.scroll_drag.is_none()
-            && (split.other.scroll_drag.is_some() || inside(secondary) && scroll != 0.);
+            && inside(secondary)
+            && scroll != 0.;
         let reflow = split
             .other
             .key
@@ -239,14 +240,15 @@ impl View {
                 self.align_with(other, secondary, None);
                 split.following_source = other.source;
             }
-            self.pane(ui, editor, media, primary, false)
+            self.pane(ui, editor, media, primary, false).signals
         } else {
             let moving = edited || self.ensure || self.paging.is_some() || resized || reflow;
-            let scrolling = self.scrolled
-                || self.dragging
-                || self.scroll_drag.is_some()
-                || inside(active) && scroll != 0.;
-            let signals = self.pane(ui, editor, media, primary, false);
+            let scrolling = self.scrolled || self.dragging || inside(active) && scroll != 0.;
+            let PaneOutput {
+                signals,
+                scrollbar_moved,
+            } = self.pane(ui, editor, media, primary, false);
+            let scrolling = scrolling || scrollbar_moved;
             if sync && (moving || scrolling || refresh && self.source == split.following_source) {
                 let follow_caret = moving && !scrolling && self.focused;
                 other.align_with(self, active, follow_caret.then_some(editor.sel.head));
