@@ -29,6 +29,9 @@ pub(in crate::app) struct Split {
     following_source: bool,
 }
 impl Split {
+    pub(in crate::app) fn release_rows(&mut self) {
+        self.other.release_rows();
+    }
     pub(in crate::app) fn invalidate(&mut self) {
         self.other.invalidate();
     }

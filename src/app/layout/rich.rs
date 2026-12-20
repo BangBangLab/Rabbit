@@ -61,12 +61,47 @@ impl Engine<'_> {
                         MarkStyle::Image(url) => Some(ArtKey::picture(url, self.base)),
                         _ => None,
                     };
-                    if let Some(key) = key
-                        && let Status::Ready(tex) = self.media.get(key.clone())
-                    {
-                        art = Some((tex, whole, m.inner.start, key));
-                        skip_until = m.whole.end;
-                        break;
+                    if let Some(key) = key {
+                        let status = self.media.get(key.clone());
+                        if let Status::Ready(tex) = status {
+                            art = Some((tex, whole, m.inner.start, key));
+                            skip_until = m.whole.end;
+                            break;
+                        }
+                        if let ArtKey::Remote(url) = &key {
+                            let hint = match status {
+                                Status::Blocked => "已暂停",
+                                Status::Error(_) => "加载失败",
+                                _ => "加载中…",
+                            };
+                            let alt = content[m.inner.clone()].trim();
+                            let title = if alt.is_empty() { "远程图片" } else { alt };
+                            let title = format!(
+                                "〔{} · {hint}〕",
+                                title.chars().take(48).collect::<String>()
+                            );
+                            fmt.color = t.accent;
+                            fmt.background = t.code_bg;
+                            fmt.background_corner_radius = 4.into();
+                            let n = title.chars().count();
+                            *stops.last_mut().unwrap() = whole.start;
+                            job.append(&title, 0., fmt.clone());
+                            // Map the entire chip to the original image span, including
+                            // the first glyph, even if the Markdown has empty alt text.
+                            stops.extend(std::iter::repeat_n(whole.end, n));
+                            let tip = format!(
+                                "{}\n点击编辑源码，Ctrl + 点击查看选项",
+                                crate::app::remote::host(url)
+                            );
+                            links.push((
+                                whole,
+                                Action::Media(offset + m.inner.start, Arc::new(key)),
+                                tip,
+                            ));
+                            skip_until = m.whole.end;
+                            hide = true;
+                            break;
+                        }
                     }
                 }
                 if !m.inner.contains(&lo) {

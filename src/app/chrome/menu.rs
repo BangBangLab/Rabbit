@@ -279,6 +279,8 @@ impl Rabbit {
                 e(ph::FUNCTION, "公式命令补全", "", Cmd::MathHelp).on(self.prefs.math_help),
                 e(ph::CLIPBOARD, "粘贴时保留网页格式", "", Cmd::RichPaste)
                     .on(self.prefs.rich_paste),
+                e(ph::IMAGE, "按需加载远程图片", "", Cmd::RemoteImages)
+                    .on(self.prefs.remote_images),
                 e(ph::FLOPPY_DISK, "暂存未保存的修改", "", Cmd::Recovery).on(self.prefs.recovery),
                 e(
                     ph::CLOCK_COUNTER_CLOCKWISE,

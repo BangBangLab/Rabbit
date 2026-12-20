@@ -13,7 +13,7 @@ required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd", "dep:clipboard-win", "dep:rabbit-macos"]
+desktop = ["dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd", "dep:clipboard-win", "dep:rabbit-macos", "dep:ureq", "dep:rustls", "dep:url"]
 
 [dependencies]
 anyhow = "1"
@@ -49,6 +49,7 @@ qppocr = { version = "0.5.0", default-features = false, features = ["std", "para
 regex = "1"
 resvg = { version = "0.47", default-features = false, features = ["text", "system-fonts"] }
 rfd = { version = "0.17", optional = true }
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 simdutf8 = "0.1"
@@ -56,6 +57,8 @@ tempfile = "3"
 tiff = { version = "0.11.3", default-features = false, features = ["deflate","lzw","jpeg","fax"] }
 ttf-parser = "0.25"
 unicode-segmentation = "1"
+ureq = { version = "~3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"], optional = true }
+url = { version = "2.5", optional = true }
 roxmltree = "0.21"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 

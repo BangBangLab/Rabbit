@@ -20,6 +20,7 @@ enum Action {
     Close,
     Copy,
     Save(bool),
+    Request,
 }
 impl Viewer {
     pub fn new(key: Arc<ArtKey>) -> Self {
@@ -34,6 +35,7 @@ impl Viewer {
             ArtKey::Math(..) => "LaTeX 公式",
             ArtKey::Diagram(..) => "Mermaid 图表",
             ArtKey::Picture(..) | ArtKey::Thumbnail(_) => "图片预览",
+            ArtKey::Remote(_) => "远程图片",
         }
     }
     fn show(&mut self, ui: &Ui, t: Palette, media: &mut ArtCache) -> Option<Action> {
@@ -42,6 +44,9 @@ impl Viewer {
         let width = (screen.width() - 78.).min(1670.);
         let height = (screen.height() - 173.).min(1280.);
         let mut action = None;
+        if let ArtKey::Remote(url) = &*self.key {
+            media.remote.observe(url, true);
+        }
         let status = media.get((*self.key).clone());
         let rendered = matches!(status, Status::Ready(_));
         let mut zoom = 1.;
@@ -127,7 +132,7 @@ impl Viewer {
                 ) {
                     action = Some(Action::Save(false));
                 }
-                if !matches!(&*self.key, ArtKey::Picture(..)) {
+                if !matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
                     if btn(
                         bounds(x - 220., mid - 15., 86., 30.),
                         "保存 SVG",
@@ -144,7 +149,7 @@ impl Viewer {
                         ctx.copy_text(src);
                     }
                 }
-                let dx = if matches!(&*self.key, ArtKey::Picture(..)) {
+                let dx = if matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
                     212.
                 } else {
                     305.
@@ -207,8 +212,8 @@ impl Viewer {
                 {
                     original = true;
                 }
-                match &status {
-                    Status::Ready(tex) => {
+                match (&status, &*self.key) {
+                    (Status::Ready(tex), _) => {
                         let fit = ((area.width() - 36.) / tex.size.x)
                             .min((area.height() - 36.) / tex.size.y)
                             .clamp(0.001, 2.5);
@@ -275,16 +280,31 @@ impl Viewer {
                             t.muted,
                         );
                     }
-                    Status::Waiting => {
+                    (Status::Waiting, _) => {
                         painter.text(
                             area.center(),
                             Align2::CENTER_CENTER,
-                            "正在排版…",
+                            if matches!(&*self.key, ArtKey::Remote(_)) {
+                                "正在加载图片…"
+                            } else {
+                                "正在排版…"
+                            },
                             font(15.),
                             t.muted,
                         );
                     }
-                    Status::Error(error) => {
+                    (Status::Blocked | Status::Error(_), ArtKey::Remote(url)) => {
+                        let error = if let Status::Error(error) = &status {
+                            Some(error.as_ref())
+                        } else {
+                            None
+                        };
+                        if remote_prompt(ui, area, t, url, error) {
+                            action = Some(Action::Request);
+                        }
+                    }
+                    (Status::Blocked, _) => {}
+                    (Status::Error(error), _) => {
                         let galley = painter.layout(
                             error.to_string(),
                             font(14.),
@@ -302,6 +322,42 @@ impl Viewer {
     }
 }
 
+fn remote_prompt(ui: &mut Ui, area: Rect, t: Palette, url: &str, error: Option<&str>) -> bool {
+    let (message, label) = match error {
+        Some(e) => (e, "重新加载"),
+        None => (
+            "自动加载已关闭。仅本次加载会向图片网站发送请求，网站可获知你的 IP 地址。",
+            "仅加载这张图",
+        ),
+    };
+    let r = Rect::from_center_size(
+        area.center(),
+        vec2((area.width() - 24.).clamp(80., 410.), 154.),
+    );
+    ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
+        ui.vertical_centered(|ui| {
+            ui.add(
+                Label::new(
+                    RichText::new(super::remote::host(url))
+                        .font(bold(16.))
+                        .color(t.ink),
+                )
+                .truncate(),
+            );
+            ui.add_space(5.);
+            ui.label(RichText::new(message).font(font(14.)).color(t.minor));
+            ui.add_space(9.);
+            ui.add_sized(
+                [130., 34.],
+                Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.button),
+            )
+            .clicked()
+        })
+        .inner
+    })
+    .inner
+}
+
 impl Rabbit {
     pub(super) fn show_viewer(&mut self, ui: &Ui, t: Palette) {
         if self.dialog.is_some() {
@@ -314,7 +370,19 @@ impl Rabbit {
         let key = viewer.key.clone();
         let title = viewer.title();
         let images = self.tab().images.clone();
+        let bytes = if let ArtKey::Remote(url) = &*key {
+            self.media.remote.bytes(url)
+        } else {
+            None
+        };
         match action {
+            Some(Action::Request) => {
+                if let ArtKey::Remote(url) = &*key {
+                    self.media.remote.request_once(url);
+                    self.media.version += 1;
+                    self.ctx.request_repaint();
+                }
+            }
             None => {}
             Some(Action::Close) => {
                 self.viewer = None;
@@ -324,7 +392,11 @@ impl Rabbit {
                 self.background(move || {
                     let _images = images;
                     Completion::CopiedImage(guarded(|| {
-                        let art = key.render()?;
+                        let art = if let Some(data) = bytes {
+                            rabbit_markdown::media::decode_picture(&data)?
+                        } else {
+                            key.render()?
+                        };
                         Ok(ColorImage::from_rgba_unmultiplied(
                             [art.width as usize, art.height as usize],
                             &art.pixels,
@@ -361,7 +433,13 @@ impl Rabbit {
                     Completion::Exported(
                         dest.clone(),
                         guarded(|| {
-                            let data = if svg { key.svg()? } else { key.png()? };
+                            let data = if let Some(data) = bytes {
+                                rabbit_markdown::media::decode_picture(&data)?.png()?
+                            } else if svg {
+                                key.svg()?
+                            } else {
+                                key.png()?
+                            };
                             storage::atomic_write(&dest, expected, |w| {
                                 w.write_all(&data)?;
                                 Ok(())

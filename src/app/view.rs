@@ -150,6 +150,11 @@ impl View {
     pub fn invalidate(&mut self) {
         self.key = None;
     }
+    // Inactive tabs keep their scroll position but do not pin textures.
+    pub(super) fn release_rows(&mut self) {
+        self.rows.clear();
+        self.invalidate();
+    }
     pub fn jump(&mut self, byte: usize) {
         self.dismiss_quick();
         self.follow_cell = true;
@@ -473,6 +478,20 @@ impl View {
         let (origin, reveal) = self.arrange(ui, editor, media, cfg, passive);
         self.pointer(ui, editor, &frame, reveal, &mut signals);
         self.paint(ui, editor, &frame, origin);
+        if !self.source {
+            for placed in &self.rows {
+                for target in &placed.row.targets {
+                    if let Action::Media(_, key) | Action::Enlarge(key) = &target.action
+                        && let ArtKey::Remote(url) = key.as_ref()
+                        && cfg
+                            .area
+                            .intersects(target.rect.translate(placed.origin.to_vec2()))
+                    {
+                        media.remote.observe(url, false);
+                    }
+                }
+            }
+        }
 
         let Settings {
             area,

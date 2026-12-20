@@ -24,7 +24,65 @@ impl Engine<'_> {
         let z = self.zoom;
         let t = self.theme;
         let start = row.height;
-        let (width, tip) = match self.media.get(key.clone()) {
+        let status = self.media.get(key.clone());
+        if let ArtKey::Remote(url) = &key
+            && !matches!(status, Status::Ready(_))
+        {
+            let site = crate::app::remote::host(url);
+            let (label, button, detail, color) = match status {
+                Status::Blocked => (
+                    "远程图片已暂停",
+                    "查看选项",
+                    "自动加载已关闭，可单独加载这张图片。".to_string(),
+                    t.minor,
+                ),
+                Status::Error(error) => {
+                    ("远程图片未能加载", "查看原因", error.to_string(), t.error)
+                }
+                _ => (
+                    "正在加载图片…",
+                    "查看",
+                    "仅在图片进入视野时开始下载。".to_string(),
+                    t.minor,
+                ),
+            };
+            let h = 46. * z;
+            let y = start + h * 0.5;
+            row.height += h;
+            row.background(bounds(0., start + 2., self.width, h - 4.), 7, t.code_bg);
+            let btn = (self.width - 10. * z).min(86. * z);
+            if self.width > 150. * z {
+                row.paint
+                    .push(Paint::Icon(pos2(19. * z, y), ph::IMAGE, 18. * z, t.muted));
+                row.paint.push(Paint::Short(
+                    pos2(37. * z, y),
+                    format!("{label}  ·  {site}"),
+                    font(13. * z),
+                    color,
+                    (self.width - btn - 56. * z).max(4.),
+                ));
+            }
+            let rect = bounds(self.width - btn - 5. * z, start + 7. * z, btn, h - 14. * z);
+            row.paint.push(Paint::Fill(rect, 6, t.selected));
+            row.paint.push(Paint::Label(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                if btn < 62. * z { "…" } else { button }.into(),
+                bold(13. * z),
+                t.accent,
+            ));
+            let key = Arc::new(key);
+            row.target(rect, Action::Enlarge(key.clone()), detail.clone());
+            if let Some(at) = edit_at {
+                row.target(
+                    bounds(0., start, self.width, h),
+                    Action::Media(at, key),
+                    format!("{detail}\n点击编辑源码，Ctrl + 点击查看选项"),
+                );
+            }
+            return;
+        }
+        let (width, tip) = match status {
             Status::Ready(tex) => {
                 let size = tex.fit(z, vec2(self.width, 540. * z));
                 let rect =
@@ -41,7 +99,7 @@ impl Engine<'_> {
                     .into(),
                 )
             }
-            Status::Waiting => {
+            Status::Waiting | Status::Blocked => {
                 row.height += 50. * z;
                 row.paint.push(Paint::Label(
                     pos2(self.width * 0.5, start + 25. * z),

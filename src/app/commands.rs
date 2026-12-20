@@ -743,6 +743,17 @@ impl Commands {
                 Cmd::LineNumbers,
             );
             add(
+                ph::IMAGE,
+                if app.prefs.remote_images {
+                    "关闭远程图片自动加载"
+                } else {
+                    "按需加载远程图片"
+                },
+                "偏好设置 隐私 网络 在线 图像 懒加载 remote images lazy load",
+                "",
+                Cmd::RemoteImages,
+            );
+            add(
                 ph::ARROW_CLOCKWISE,
                 "刷新图片与公式",
                 "reload refresh 清空缓存",

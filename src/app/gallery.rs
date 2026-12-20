@@ -468,7 +468,7 @@ impl Gallery {
                     .on_hover_text(message.to_string());
                 false
             }
-            Status::Waiting => {
+            Status::Waiting | Status::Blocked => {
                 p.text(
                     rect.center(),
                     Align2::CENTER_CENTER,

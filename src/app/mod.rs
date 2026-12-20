@@ -18,6 +18,7 @@ mod links;
 mod model;
 mod preferences;
 mod print;
+mod remote;
 #[cfg(test)]
 mod render_tests;
 mod reports;
@@ -261,6 +262,12 @@ impl Rabbit {
         if let Some(tab) = self.tabs.get_mut(self.active) {
             tab.outline_drag = None;
             self.prefs.capture(tab);
+            if self.active != index {
+                tab.view.release_rows();
+                if let Some(split) = &mut tab.split {
+                    split.release_rows();
+                }
+            }
         }
         self.active = index;
         self.show_recent = false;
@@ -274,6 +281,8 @@ impl Rabbit {
     }
     fn frame(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        self.media
+            .configure_remote(self.prefs.remote_images, self.tab().id);
         self.media.update(&ctx);
         self.poll();
         #[cfg(target_os = "macos")]
@@ -381,6 +390,8 @@ impl Rabbit {
             }
         }
         let accepting = self.input_target() == Target::Editor;
+        self.media
+            .configure_remote(self.prefs.remote_images, self.tab().id);
         let tab = &mut self.tabs[self.active];
         let revision = tab.edit.revision;
         let signals = tab.view.show(
@@ -412,6 +423,7 @@ impl Rabbit {
             self.signal(signal);
         }
         self.overlays(ui, t, area);
+        self.media.remote.dispatch(&ctx);
         if self.pending > 0 || !self.tab().edit.buf.failed() && self.tab().edit.buf.indexed() < 1. {
             ctx.request_repaint_after(Duration::from_millis(110));
         }

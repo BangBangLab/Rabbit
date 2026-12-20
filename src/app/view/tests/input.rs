@@ -310,34 +310,19 @@ fn language_picker_works_from_the_code_header_and_both_editor_modes() {
 #[test]
 fn default_editor_dialog_can_be_unchecked_or_dismissed_before_confirming() {
     use crate::app::Cmd;
-    fn click_label(h: &mut Harness, text: &str) {
-        h.idle();
-        let output = h.send(Modifiers::NONE, vec![]);
-        let pos = output
-            .shapes
-            .iter()
-            .find_map(|s| match &s.shape {
-                epaint::Shape::Text(t) if t.galley.text() == text => {
-                    Some(t.pos + t.galley.size() * 0.5)
-                }
-                _ => None,
-            })
-            .expect("visible dialog label");
-        h.click(pos);
-    }
     let mut h = Harness::new("原稿");
     h.size = vec2(640., 420.);
     h.app.apply(Cmd::DefaultEditor);
     h.idle();
     assert!(matches!(h.app.dialog, Some(Dialog::DefaultEditor(true))));
-    click_label(&mut h, "将 Rabbit 设为默认 Markdown 编辑器");
+    h.click_label("将 Rabbit 设为默认 Markdown 编辑器");
     assert!(matches!(h.app.dialog, Some(Dialog::DefaultEditor(false))));
-    click_label(&mut h, "完成");
+    h.click_label("完成");
     assert!(h.app.dialog.is_none());
     assert!(h.app.prefs.default_editor_prompt_seen);
     h.app.apply(Cmd::DefaultEditor);
     h.idle();
-    click_label(&mut h, "取消");
+    h.click_label("取消");
     assert!(h.app.dialog.is_none());
     h.app.apply(Cmd::DefaultEditor);
     h.idle();

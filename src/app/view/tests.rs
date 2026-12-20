@@ -13,6 +13,7 @@ mod navigation;
 mod panes;
 mod performance;
 mod queries;
+mod remote;
 mod resume;
 mod review;
 
@@ -97,6 +98,21 @@ impl Harness {
                 },
             ],
         );
+    }
+    fn click_label(&mut self, text: &str) {
+        self.idle();
+        let output = self.send(Modifiers::NONE, vec![]);
+        let pos = output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                epaint::Shape::Text(t) if t.galley.text() == text => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing label {text}"));
+        self.click(pos);
     }
     fn click(&mut self, pos: Pos2) {
         self.pointer(pos, true, Modifiers::NONE);
