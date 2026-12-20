@@ -51,11 +51,11 @@ pub(super) fn prompt(seen: bool) -> Option<Dialog> {
 
 pub(super) fn explanation() -> &'static str {
     if cfg!(windows) {
-        "Windows 需要你在系统设置中确认。请选择 Rabbit Markdown，并将 .md 和 .markdown 的打开方式设为 Rabbit。"
+        "请在 Windows 设置中将 .md 和 .markdown 的打开方式设为 Rabbit。"
     } else if cfg!(target_os = "macos") {
-        "以后在访达中双击 .md 和 .markdown 文稿，就能用 Rabbit 打开。请在 macOS 提示时确认更改。"
+        "请在 macOS 提示时确认更改。"
     } else {
-        "以后在文件管理器里双击 Markdown 文稿，就能用 Rabbit 打开。只更改当前用户的 Markdown 打开方式。"
+        "仅对当前用户生效。"
     }
 }
 

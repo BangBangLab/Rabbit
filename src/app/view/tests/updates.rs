@@ -23,12 +23,12 @@ fn notifications_and_check_preferences_are_user_controlled() {
     h.app.updates.sample("1.2.4");
     assert!(marker(&mut h));
     h.app.apply(Cmd::Updates);
-    h.click_label("每天首次启动时自动检查更新");
+    h.click_label("每天自动检查更新");
     assert!(!h.app.prefs.check_updates);
     h.key(Key::Escape, Modifiers::NONE);
     assert!(h.app.dialog.is_none() && !marker(&mut h));
     h.app.apply(Cmd::Updates);
-    h.click_label("每天首次启动时自动检查更新");
+    h.click_label("每天自动检查更新");
     h.click_label("忽略这个版本");
     h.click_label("恢复此版本提示");
     h.key(Key::Escape, Modifiers::NONE);

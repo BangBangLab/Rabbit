@@ -51,7 +51,6 @@ impl Updates {
     pub(super) fn sample(&mut self, version: &str) {
         self.report = Report {
             version: Some(Version::parse(version).unwrap()),
-            day: "2026-12-20".into(),
             error: None,
         };
     }

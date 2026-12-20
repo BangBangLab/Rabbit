@@ -6,7 +6,7 @@ impl Rabbit {
     pub(in crate::app::chrome) fn width_popup(&mut self, ui: &Ui, t: Palette, menu: OpenMenu) {
         let screen = ui.max_rect();
         let x = (menu.at.x.min(screen.right() - 142.) - 326.).max(screen.left() + 8.);
-        let y = (menu.at.y.min(screen.bottom()) - 212.).max(screen.top() + 8.);
+        let y = (menu.at.y.min(screen.bottom()) - 178.).max(screen.top() + 8.);
         let width = self.prefs.body_width;
         let mut next = width;
         let mut percent = match width {
@@ -89,11 +89,6 @@ impl Rabbit {
                                 next = Width::Percent(percent);
                             }
                         });
-                        ui.label(
-                            RichText::new("按窗口或分栏的可用宽度调整，不影响字号和导出。")
-                                .font(font(12.))
-                                .color(t.minor),
-                        );
                     });
             });
         if next != width {

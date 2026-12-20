@@ -30,17 +30,14 @@ impl Record {
     }
     fn report(&self, error: Option<String>) -> Report {
         Report {
-            day: self.day.clone(),
             version: self.version.as_deref().and_then(github::stable),
-            error: error
-                .or_else(|| (!self.success).then(|| "今天未能连接 GitHub，可手动重试。".into())),
+            error: error.or_else(|| (!self.success).then(|| "请检查网络后重试。".into())),
         }
     }
 }
 
 #[derive(Default)]
 pub(super) struct Report {
-    pub day: String,
     pub version: Option<Version>,
     pub error: Option<String>,
 }

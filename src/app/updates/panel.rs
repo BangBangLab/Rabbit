@@ -47,21 +47,24 @@ impl Rabbit {
                         );
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.link("GitHub 发布页").clicked() {
+                        if ui.link("发行说明").clicked() {
                             ctx.open_url(OpenUrl::new_tab(github::RELEASES));
                         }
                     });
                 });
+                let status_action = if self.updates.work.is_some()
+                    || self.updates.report.version.is_some()
+                    || self.updates.report.error.is_some()
+                    || self.updates.problem.is_some()
+                {
+                    ui.separator();
+                    self.update_status(ui, t)
+                } else {
+                    None
+                };
                 ui.separator();
-                let status_action = self.update_status(ui, t);
-                ui.separator();
-                ui.checkbox(&mut checking, "每天首次启动时自动检查更新");
-                ui.label(
-                    RichText::new("仅查询 GitHub 正式版。发现更新时只在设置图标上标记小点。")
-                        .font(font(12.5))
-                        .color(t.minor),
-                );
-                ui.add_space(1.);
+                ui.checkbox(&mut checking, "每天自动检查更新");
+                ui.add_space(6.);
                 ui.horizontal(|ui| {
                     ui.set_min_height(34.);
                     action = self.update_actions(ui, t).or(status_action);
@@ -107,9 +110,9 @@ impl Rabbit {
         if let Some(work) = &updates.work {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
             let label = match work.task {
-                Task::Check { .. } => "正在检查 GitHub 正式版…",
-                Task::Download => "正在下载并校验安装包…",
-                Task::Verify => "正在重新校验安装包…",
+                Task::Check { .. } => "正在检查更新…",
+                Task::Download => "正在下载更新…",
+                Task::Verify => "正在校验安装包…",
             };
             let total = work.progress.total.load(Ordering::Acquire);
             let bytes = work.progress.received.load(Ordering::Acquire);
@@ -137,7 +140,7 @@ impl Rabbit {
         let error = updates.problem.as_ref().or(report.error.as_ref());
         let summary = if let Some(version) = &version {
             if updates.ready.is_some() {
-                format!("已下载 {version}，SHA-256 校验通过")
+                format!("{version} 已就绪")
             } else if self.prefs.ignored_update.as_deref() == Some(&version.to_string()) {
                 format!("已忽略版本 {version}")
             } else {
@@ -145,10 +148,8 @@ impl Rabbit {
             }
         } else if error.is_some() {
             "暂时无法检查更新".to_owned()
-        } else if report.version.is_some() {
-            "已是最新版本".to_owned()
         } else {
-            "检查是否有新版本".to_owned()
+            "已是最新版本".to_owned()
         };
         // Committing an install must take a separate click. Never reuse the
         // download or cancel target, even on an instant cache hit.
@@ -174,28 +175,15 @@ impl Rabbit {
         } else {
             ui.label(heading);
         }
-        let detail = if let Some(problem) = error {
-            problem.clone()
-        } else if updates.ready.is_some() {
-            if self.can_install() {
-                "将退出 Rabbit 并打开系统安装程序，按提示完成升级。".into()
-            } else {
-                "请先保存所有文稿，等待后台文件任务完成后再安装。".into()
-            }
-        } else if let Some(version) = &version {
-            github::file_name(version, std::env::consts::OS, std::env::consts::ARCH)
-                .map(|name| format!("{name}  ·  下载后由你确认安装"))
-                .unwrap_or_else(|| "请从 GitHub 发布页选择适合此设备的软件包。".into())
-        } else if report.day.is_empty() {
-            "可以手动检查并下载适合这台设备的安装包。".into()
-        } else {
-            format!("上次检查  {}", report.day)
-        };
-        ui.label(
-            RichText::new(detail)
-                .font(font(13.))
-                .color(if error.is_some() { t.error } else { t.minor }),
-        );
+        if let Some(problem) = error {
+            ui.label(RichText::new(problem).font(font(13.)).color(t.error));
+        } else if updates.ready.is_some() && !self.can_install() {
+            ui.label(
+                RichText::new("请先保存文稿，等待文件任务完成。")
+                    .font(font(13.))
+                    .color(t.minor),
+            );
+        }
         action
     }
 

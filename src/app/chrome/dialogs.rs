@@ -157,34 +157,59 @@ impl Rabbit {
             Dialog::Reports => "转换记录",
         };
         let mut retry = None;
-        let response=Modal::new(Id::unique("confirm"))
-            .frame(Frame::popup(ui.style()).inner_margin(22).corner_radius(13).fill(t.panel).stroke(Stroke::new(1.,t.border)))
-            .show(ctx,|ui|{
-                let width:f32=match dialog{Dialog::Help|Dialog::Reports=>500.,_=>394.};
-                ui.set_width(width.min(screen.width()-90.));
-                ui.spacing_mut().item_spacing=vec2(10.,12.);
+        let response = Modal::new(Id::unique("confirm"))
+            .frame(
+                Frame::popup(ui.style())
+                    .inner_margin(22)
+                    .corner_radius(13)
+                    .fill(t.panel)
+                    .stroke(Stroke::new(1., t.border)),
+            )
+            .show(ctx, |ui| {
+                let width: f32 = match dialog {
+                    Dialog::Help | Dialog::Reports => 500.,
+                    _ => 394.,
+                };
+                ui.set_width(width.min(screen.width() - 90.));
+                ui.spacing_mut().item_spacing = vec2(10., 12.);
                 ui.add_space(2.);
                 ui.label(RichText::new(title).font(bold(19.)).color(t.ink));
                 match &mut dialog {
-                    Dialog::DefaultEditor(checked)=>{
-                        ui.checkbox(checked,RichText::new("将 Rabbit 设为默认 Markdown 编辑器").font(bold(15.)).color(t.ink));
-                        let note = if *checked { crate::app::association::explanation() } else { "保留当前的打开方式。以后可以在偏好设置中更改。" };
-                        ui.label(RichText::new(note).color(t.minor));
-                    }
-                    Dialog::Review(_)|Dialog::Bundle(_)|Dialog::Updates=>(),
-                    Dialog::Reports=>{retry=self.report_panel(ui,t,(screen.height()-234.).clamp(120.,550.));}
-                    Dialog::Dirty(id)=>{
-                        if let Some(tab)=self.tabs.iter().find(|tab|tab.id==*id) {
-                            ui.label(format!("“{}” 有尚未保存的内容。关闭前可以将修改写入文件。",tab.title));
+                    Dialog::DefaultEditor(checked) => {
+                        ui.checkbox(
+                            checked,
+                            RichText::new("将 Rabbit 设为默认 Markdown 编辑器")
+                                .font(bold(15.))
+                                .color(t.ink),
+                        );
+                        if *checked {
+                            ui.label(
+                                RichText::new(crate::app::association::explanation())
+                                    .color(t.minor),
+                            );
                         }
                     }
-                    Dialog::Reload(_)=>{ui.label("重新加载将放弃尚未保存的编辑。要保留两份内容，可以先取消并使用「比较磁盘版本」或「另存为」。");}
-                    Dialog::Error(e)=>{
-                        ScrollArea::vertical().max_height(225.).show(ui,|ui|{ui.label(e.as_str());});
+                    Dialog::Review(_) | Dialog::Bundle(_) | Dialog::Updates => (),
+                    Dialog::Reports => {
+                        retry =
+                            self.report_panel(ui, t, (screen.height() - 234.).clamp(120., 550.));
                     }
-                    Dialog::Help=>keyboard_help(ui,t,screen.height()-205.),
+                    Dialog::Dirty(id) => {
+                        if let Some(tab) = self.tabs.iter().find(|tab| tab.id == *id) {
+                            ui.label(format!("“{}” 有未保存的修改。", tab.title));
+                        }
+                    }
+                    Dialog::Reload(_) => {
+                        ui.label("重新加载会丢失未保存的修改。要保留两份内容，请先另存为。");
+                    }
+                    Dialog::Error(e) => {
+                        ScrollArea::vertical().max_height(225.).show(ui, |ui| {
+                            ui.label(e.as_str());
+                        });
+                    }
+                    Dialog::Help => keyboard_help(ui, t, screen.height() - 205.),
                 }
-                actions(ui,t,&dialog)
+                actions(ui, t, &dialog)
             });
         let answer = if response.should_close() {
             Answer::Cancel
