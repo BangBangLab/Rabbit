@@ -3,7 +3,7 @@
 use super::release::{Installer, Source};
 use anyhow::{Context, Result, bail, ensure};
 use serde::de::DeserializeOwned;
-use std::{io::Read, time::Duration};
+use std::{io::Read, ops::Range, time::Duration};
 use ureq::{
     Agent, Body,
     http::{HeaderMap, Response},
@@ -28,13 +28,18 @@ fn agent(timeout: Duration) -> Agent {
         .new_agent()
 }
 
-fn get(agent: &Agent, url: &str, accept: &str, offset: u64) -> Result<Response<Body>> {
+fn get(
+    agent: &Agent,
+    url: &str,
+    accept: &str,
+    range: Option<&Range<u64>>,
+) -> Result<Response<Body>> {
     let mut request = agent
         .get(url)
         .header("Accept", accept)
         .header("Accept-Encoding", "identity");
-    if offset != 0 {
-        request = request.header("Range", format!("bytes={offset}-"));
+    if let Some(range) = range {
+        request = request.header("Range", format!("bytes={}-{}", range.start, range.end - 1));
     }
     request.call().map_err(|e| match e {
         ureq::Error::Timeout(_) => anyhow::anyhow!("连接超时，请稍后再试。"),
@@ -46,7 +51,7 @@ fn get(agent: &Agent, url: &str, accept: &str, offset: u64) -> Result<Response<B
 }
 
 pub(super) fn metadata(api: &str, accept: &str) -> Result<Response<Body>> {
-    let response = get(&agent(Duration::from_secs(16)), api, accept, 0)?;
+    let response = get(&agent(Duration::from_secs(16)), api, accept, None)?;
     match response.status().as_u16() {
         200 => Ok(response),
         403 | 429 => bail!("检查过于频繁，请稍后再试。"),
@@ -102,22 +107,28 @@ fn numeric(id: &str) -> bool {
 }
 
 /// A 200 response to a Range request is the *entire* file. Never append it.
-fn verify_headers(status: u16, headers: &HeaderMap, size: u64, offset: u64) -> Result<u64> {
-    let start = match status {
-        200 if !headers.contains_key("Content-Range") => 0,
-        206 if offset > 0 && offset < size => {
-            let expected = format!("bytes {offset}-{}/{size}", size - 1);
+fn verify_headers(
+    status: u16,
+    headers: &HeaderMap,
+    size: u64,
+    requested: Option<Range<u64>>,
+) -> Result<Option<Range<u64>>> {
+    let range = match (status, requested) {
+        (200, _) if !headers.contains_key("Content-Range") => None,
+        (206, Some(span)) if span.start < span.end && span.end <= size => {
+            let expected = format!("bytes {}-{}/{size}", span.start, span.end - 1);
             ensure!(
                 headers.get("Content-Range").and_then(|v| v.to_str().ok()) == Some(&expected),
                 "续传位置不正确，请重试。"
             );
-            offset
+            Some(span)
         }
         _ => bail!("无法下载更新（HTTP {status}）。"),
     };
+    let bytes = range.as_ref().map_or(size, |span| span.end - span.start);
     if let Some(length) = headers.get("Content-Length") {
         ensure!(
-            length.to_str().ok().and_then(|s| s.parse::<u64>().ok()) == Some(size - start),
+            length.to_str().ok().and_then(|s| s.parse::<u64>().ok()) == Some(bytes),
             "文件大小与发布页不符。"
         );
     }
@@ -130,26 +141,37 @@ fn verify_headers(status: u16, headers: &HeaderMap, size: u64, offset: u64) -> R
             "更新文件无法直接下载。"
         );
     }
-    Ok(start)
+    Ok(range)
 }
 
 pub(super) struct Transfer {
-    pub start: u64,
+    /// None indicates a whole-file 200 response, including ignored ranges.
+    pub range: Option<Range<u64>>,
     pub reader: Box<dyn Read>,
 }
 
-pub(super) fn attachment(
+fn attachment(
+    client: &Agent,
     source: Source,
     url: &str,
     name: &str,
     size: u64,
-    offset: u64,
+    mut range: Option<Range<u64>>,
 ) -> Result<Transfer> {
-    let timeout = if size <= 64 * 1024 { 20 } else { 30 * 60 };
-    let client = agent(Duration::from_secs(timeout));
+    if let Some(span) = &range {
+        ensure!(span.start < span.end && span.end <= size, "下载范围无效。");
+    }
     let mut url = url.to_owned();
     for _ in 0..=3 {
-        let response = get(&client, &url, "application/octet-stream", offset)?;
+        let mut response = get(client, &url, "application/octet-stream", range.as_ref())?;
+        if matches!(response.status().as_u16(), 400 | 416 | 501)
+            && range.as_ref() == Some(&(0..size))
+        {
+            // Some mirrors reject ranges instead of ignoring them. This is
+            // safe for the initial request only, never for a worker's part.
+            range = None;
+            response = get(client, &url, "application/octet-stream", None)?;
+        }
         let status = response.status().as_u16();
         if matches!(status, 301 | 302 | 303 | 307 | 308) {
             let next = response
@@ -161,18 +183,40 @@ pub(super) fn attachment(
             url = next.to_owned();
             continue;
         }
-        let start = verify_headers(status, response.headers(), size, offset)?;
+        let range = verify_headers(status, response.headers(), size, range)?;
         return Ok(Transfer {
-            start,
+            range,
             reader: Box::new(response.into_body().into_reader()),
         });
     }
     bail!("文件重定向次数过多。")
 }
 
-impl Installer {
-    pub fn open(&self, offset: u64) -> Result<Transfer> {
-        attachment(self.source, &self.url, &self.name, self.size, offset)
+pub(super) fn checksum(url: &str, name: &str, size: u64) -> Result<Box<dyn Read>> {
+    Ok(attachment(
+        &agent(Duration::from_secs(20)),
+        Source::Gitee,
+        url,
+        name,
+        size,
+        None,
+    )?
+    .reader)
+}
+
+/// Pool connections for this download only. The first request spans the
+/// whole installer. Its actual status (206 or 200) determines how we read it.
+pub(super) fn downloads() -> impl Fn(&Installer, Range<u64>) -> Result<Transfer> + Sync {
+    let client = agent(Duration::from_secs(30 * 60));
+    move |file, span| {
+        attachment(
+            &client,
+            file.source,
+            &file.url,
+            &file.name,
+            file.size,
+            Some(span),
+        )
     }
 }
 

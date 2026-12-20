@@ -1,18 +1,24 @@
 //! Stage only an explicitly requested update. Use a private app cache,
 //! verify every byte before publication and recheck at installer handoff.
+mod parallel;
+mod speed;
 mod transfer;
 use super::{
     release::{self, Installer, Source},
-    transport::Transfer,
+    transport::{self, Transfer},
 };
 use anyhow::{Context, Result, ensure};
 use semver::Version;
+pub(super) use speed::Speed;
 use std::{
     fs::{self, File},
+    ops::Range,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use tempfile::NamedTempFile;
+
+type Open<'a> = dyn Fn(&Installer, Range<u64>) -> Result<Transfer> + Sync + 'a;
 
 #[derive(Default)]
 pub(super) struct Progress {
@@ -67,7 +73,7 @@ fn stage(
     root: &Path,
     installer: Installer,
     progress: &Progress,
-    get: impl FnMut(&Installer, u64) -> Result<Transfer>,
+    get: impl Fn(&Installer, Range<u64>) -> Result<Transfer> + Sync,
 ) -> Result<Ready> {
     progress.active()?;
     fs::create_dir_all(root).context("无法创建 Rabbit 更新目录。")?;
@@ -87,7 +93,7 @@ fn stage(
         progress.received.store(0, Ordering::Release);
     }
     let mut temp = NamedTempFile::new_in(root).context("无法创建临时更新文件。")?;
-    transfer::download(temp.as_file_mut(), &ready.installer, progress, get)?;
+    transfer::download(temp.as_file_mut(), &ready.installer, progress, &get)?;
     temp.as_file().sync_all()?;
     mark_origin(temp.path(), ready.installer.source)?;
     progress.active()?;
@@ -102,7 +108,7 @@ pub(super) fn fetch(expected: &Version, progress: &Progress) -> Result<Ready> {
         &cache_dir(),
         progress,
         |source| release::installer(source, expected),
-        Installer::open,
+        transport::downloads(),
     )
 }
 
@@ -110,12 +116,12 @@ fn fetch_from(
     dir: &Path,
     progress: &Progress,
     resolve: impl Fn(Source) -> Result<Installer>,
-    mut get: impl FnMut(&Installer, u64) -> Result<Transfer>,
+    get: impl Fn(&Installer, Range<u64>) -> Result<Transfer> + Sync,
 ) -> Result<Ready> {
     progress.active()?;
     let mut mirror = None;
     if let Ok(installer) = resolve(Source::Gitee) {
-        match stage(dir, installer.clone(), progress, &mut get) {
+        match stage(dir, installer.clone(), progress, &get) {
             Ok(ready) => return Ok(ready),
             // A local file error will not improve by changing servers.
             Err(e) if e.is::<std::io::Error>() => return Err(e),

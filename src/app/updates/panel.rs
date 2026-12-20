@@ -126,6 +126,11 @@ impl Rabbit {
                     let amount = format!("{:.1} / {:.1} MiB", bytes as f32 / mb, total as f32 / mb);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new(amount).font(font(13.)).color(t.text));
+                        if ui.available_width() >= 105.
+                            && let Some(rate) = work.speed.label()
+                        {
+                            ui.label(RichText::new(rate).font(font(13.)).color(t.minor));
+                        }
                     });
                 }
             });

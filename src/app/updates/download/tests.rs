@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::updates::github;
 use sha2::{Digest, Sha256};
-use std::io::Cursor;
+use std::{io::Cursor, sync::Mutex};
 
 fn installer() -> Installer {
     Installer {
@@ -23,9 +23,14 @@ impl crate::app::updates::Updates {
         let progress = std::sync::Arc::new(Progress::default());
         progress.total.store(80 * 1024 * 1024, Ordering::Release);
         progress.received.store(37 * 1024 * 1024, Ordering::Release);
+        let mut speed = super::Speed::default();
+        let now = std::time::Instant::now();
+        speed.observe(36 * 1024 * 1024, now - std::time::Duration::from_secs(1));
+        speed.observe(37 * 1024 * 1024, now);
         self.work = Some(Work {
             task: Task::Download,
             progress,
+            speed,
             result,
         });
         move || {
@@ -40,7 +45,7 @@ impl crate::app::updates::Updates {
 
 fn body(data: &'static [u8]) -> Result<Transfer> {
     Ok(Transfer {
-        start: 0,
+        range: None,
         reader: Box::new(Cursor::new(data)),
     })
 }
@@ -49,13 +54,13 @@ fn body(data: &'static [u8]) -> Result<Transfer> {
 fn an_interrupted_download_resumes_or_restarts_if_the_server_ignores_range() {
     for supports_range in [true, false] {
         let dir = tempfile::tempdir().unwrap();
-        let mut offsets = vec![];
-        let ready = stage(dir.path(), installer(), &Progress::default(), |_, start| {
-            offsets.push(start);
-            match start {
+        let offsets = Mutex::new(vec![]);
+        let ready = stage(dir.path(), installer(), &Progress::default(), |_, range| {
+            offsets.lock().unwrap().push(range.start);
+            match range.start {
                 0 => body(b"fix"),
                 3 if supports_range => Ok(Transfer {
-                    start,
+                    range: Some(range),
                     reader: Box::new(Cursor::new(b"ture")),
                 }),
                 3 => body(b"fixture"),
@@ -63,7 +68,7 @@ fn an_interrupted_download_resumes_or_restarts_if_the_server_ignores_range() {
             }
         })
         .unwrap();
-        assert_eq!(offsets, [0, 3]);
+        assert_eq!(offsets.into_inner().unwrap(), [0, 3]);
         assert_eq!(fs::read(ready.path).unwrap(), b"fixture");
     }
 }
@@ -72,7 +77,7 @@ fn an_interrupted_download_resumes_or_restarts_if_the_server_ignores_range() {
 fn fallback_starts_a_new_file_and_preserves_the_expected_digest() {
     for mismatch in [true, false] {
         let dir = tempfile::tempdir().unwrap();
-        let mut attempts = vec![];
+        let attempts = Mutex::new(vec![]);
         let result = fetch_from(
             dir.path(),
             &Progress::default(),
@@ -84,9 +89,9 @@ fn fallback_starts_a_new_file_and_preserves_the_expected_digest() {
                 }
                 Ok(file)
             },
-            |file, start| {
-                attempts.push((file.source, start));
-                match (file.source, start) {
+            |file, range| {
+                attempts.lock().unwrap().push((file.source, range.start));
+                match (file.source, range.start) {
                     (Source::Gitee, 0) => body(b"bad"),
                     (Source::Gitee, 3) => anyhow::bail!("connection reset"),
                     (Source::GitHub, 0) => body(b"fixture"),
@@ -94,6 +99,7 @@ fn fallback_starts_a_new_file_and_preserves_the_expected_digest() {
                 }
             },
         );
+        let attempts = attempts.into_inner().unwrap();
         if mismatch {
             assert!(result.is_err());
             assert_eq!(attempts.len(), 2);
@@ -191,7 +197,7 @@ fn live_installer_digest_and_size_match_github() {
     let dir = tempfile::tempdir().unwrap();
     let installer = github::latest().unwrap().installer.unwrap();
     let progress = Progress::default();
-    let ready = stage(dir.path(), installer, &progress, Installer::open).unwrap();
+    let ready = stage(dir.path(), installer, &progress, transport::downloads()).unwrap();
     ready.verify(&progress).unwrap();
 }
 
@@ -209,7 +215,7 @@ fn live_gitee_installer_matches_github() {
     assert_eq!(mirror.digest, original.digest);
     assert_eq!(mirror.size, original.size);
     let progress = Progress::default();
-    let ready = stage(dir.path(), mirror, &progress, Installer::open).unwrap();
+    let ready = stage(dir.path(), mirror, &progress, transport::downloads()).unwrap();
     ready.verify(&progress).unwrap();
 }
 

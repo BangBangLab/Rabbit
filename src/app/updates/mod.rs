@@ -35,6 +35,7 @@ enum Outcome {
 struct Work {
     task: Task,
     progress: Arc<Progress>,
+    speed: download::Speed,
     result: mpsc::Receiver<Result<Outcome, String>>,
 }
 impl Drop for Work {
@@ -99,6 +100,7 @@ impl Updates {
             self.work = Some(Work {
                 task,
                 progress,
+                speed: Default::default(),
                 result,
             });
             self.problem = None;
@@ -146,7 +148,13 @@ impl Updates {
 
     /// Return a freshly verified installer only for the explicit install job.
     fn poll(&mut self) -> Option<install::Pending> {
-        let work = self.work.as_ref()?;
+        let work = self.work.as_mut()?;
+        if work.task == Task::Download {
+            work.speed.observe(
+                work.progress.received.load(Ordering::Acquire),
+                std::time::Instant::now(),
+            );
+        }
         let result = match work.result.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return None,

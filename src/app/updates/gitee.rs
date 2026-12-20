@@ -139,7 +139,7 @@ pub(super) fn release(expected: &Version) -> Result<Release> {
     let files: Vec<Asset> = transport::json(response.body_mut().as_reader())?;
     let installer = data.resolve(&files, |length| {
         let url = Source::Gitee.asset_url(&data.version, SUMS);
-        Ok(transport::attachment(Source::Gitee, &url, SUMS, length, 0)?.reader)
+        transport::checksum(&url, SUMS, length)
     })?;
     Ok(Release {
         version: data.version,

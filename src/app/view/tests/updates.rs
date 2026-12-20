@@ -49,7 +49,9 @@ fn installer_requires_a_fresh_click_away_from_cancel_and_download() {
         let finish = h.app.updates.sample_transfer();
         let cancel = h.label_pos("取消下载");
         let count = h.label_pos("37.0 / 80.0 MiB");
-        assert!(count.x > size.x / 2.);
+        let speed = h.label_pos("1.0 MiB/s");
+        assert!(count.x > speed.x && speed.x > size.x / 2.);
+        assert!((speed.y - count.y).abs() < 2.);
         finish();
         let install = h.label_pos("安装并重启");
         assert!(download.y - install.y > 90.);
