@@ -51,8 +51,10 @@ foreach ($kind in $kinds) {
             Where-Object id -eq "windows-$Arch"
         $env:RABBIT_HOSTED_UPGRADE_MSI = $msi
         try {
-            & cargo test --frozen --release --target $target.triple --bin rabbit -- --ignored --exact app::updates::install::system::hosted_windows_msi_upgrade
-            if ($LASTEXITCODE) { throw 'Native Windows update failed.' }
+            $test = 'app::updates::install::system::hosted_windows_msi_upgrade'
+            & cargo test --frozen --release --target $target.triple --bin rabbit -- --ignored --exact $test --color never |
+                Tee-Object -Variable report
+            if ($LASTEXITCODE -or "test $test ... ok" -cnotin $report) { throw 'Native Windows update failed or did not run.' }
         } finally {
             $env:RABBIT_HOSTED_UPGRADE_MSI = $null
         }
