@@ -24,7 +24,7 @@ try {
     $env:RABBIT_PREVIEW=$dest
     $build=@('--release','--locked','--bin','rabbit')
     if ($Offline) {$build+='--offline'}
-    & cargo test @build -- app::render_tests::editor_rendering --exact
+    & cargo test @build -- app::render_tests::
     if ($LASTEXITCODE) {throw 'Screenshot rendering failed.'}
     $rendered=@(Get-ChildItem -LiteralPath $dest -File -Filter '*.png')
     if (!$rendered) {throw 'The desktop test produced no images.'}

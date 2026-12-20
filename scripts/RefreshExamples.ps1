@@ -15,7 +15,8 @@ try {
     if ($Offline) {$build+='--offline'}
     & "$PSScriptRoot/CheckScreens.ps1" -Offline:$Offline -OutputDirectory $screens
     foreach ($name in @('editor','equations','gallery','batch-files','night','source','table','live-preview','workspace','grid',
-                        'split','complete-math','import-pdf','pdf','link','selection','quick','code','language','contents','volumes','review','bundle')) {
+                        'split','complete-math','import-pdf','pdf','link','selection','quick','code','language','contents','volumes','review','bundle',
+                        'default-editor','remote-choice','remote-preview')) {
         Copy-Item -LiteralPath (Join-Path $screens "$name.png") -Destination 'docs/screenshots/'
     }
     & cargo build @build --bin rabbit-cli
