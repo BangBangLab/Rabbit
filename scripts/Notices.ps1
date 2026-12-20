@@ -47,7 +47,7 @@ try {
         $key = $p.name + ' ' + $p.version
         if (!$selected.ContainsKey($key)) { continue }
         $count++
-        if ($p.name -in 'rabbit-markdown', 'rabbit-macos') { continue }
+        if ($p.name -in 'rabbit-markdown', 'rabbit-macos', 'rabbit-windows') { continue }
         $thirdPartyCount++
         $dir = Split-Path -Parent $p.manifest_path
         $files = Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object {

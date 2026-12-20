@@ -46,7 +46,7 @@ if ($LASTEXITCODE) { throw 'Source packaging failed' }
 $zip = [IO.Compression.ZipFile]::OpenRead("$Directory/$sourceName")
 try {
     foreach ($required in 'Cargo.toml', 'Cargo.lock', 'LICENSE', 'src/main.rs', 'src/lib.rs', 'platform/macos/src/lib.rs',
-        'models/small/rec.onnx', 'assets/rabbit.ico', 'docs/使用指南.md', 'scripts/release/Build.ps1',
+        'platform/windows/src/lib.rs', 'models/small/rec.onnx', 'assets/rabbit.ico', 'docs/使用指南.md', 'scripts/release/Build.ps1',
         '.github/workflows/packages.yml', 'tests/fixtures/paper.tif', 'vendor/latex-rust/Cargo.toml') {
         if (!$zip.GetEntry("$prefix$required")) { throw "Missing from source: $required" }
     }

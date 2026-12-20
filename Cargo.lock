@@ -3100,6 +3100,7 @@ dependencies = [
  "pulldown-cmark",
  "qppocr",
  "rabbit-macos",
+ "rabbit-windows",
  "regex",
  "resvg",
  "rfd",
@@ -3117,6 +3118,13 @@ dependencies = [
  "ureq",
  "url",
  "zip 2.6.1",
+]
+
+[[package]]
+name = "rabbit-windows"
+version = "1.0.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

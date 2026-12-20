@@ -16,7 +16,7 @@ required-features = ["desktop"]
 default = ["desktop"]
 desktop = [
     "dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd",
-    "dep:clipboard-win", "dep:rabbit-macos",
+    "dep:clipboard-win", "dep:rabbit-macos", "dep:rabbit-windows",
     "dep:ureq", "dep:rustls", "dep:url", "dep:chrono", "dep:semver", "dep:sha2",
 ]
 
@@ -72,6 +72,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = { version = "5.5", optional = true }
+rabbit-windows = { path = "platform/windows", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 rabbit-macos = { path = "platform/macos", optional = true }
