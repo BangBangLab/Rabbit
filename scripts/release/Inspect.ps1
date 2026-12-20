@@ -74,6 +74,8 @@ foreach ($name in $required) {
     if (!(Test-Path -LiteralPath "$Base/$name" -PathType Leaf)) { throw "Missing $name" }
 }
 foreach ($item in $gui, $cli) { Assert-RabbitBinary "$programs/$item" }
+Assert-RabbitLicense $Base
+if ($resources -ne $Base) { Assert-RabbitLicense $resources }
 $notice = Get-Content -LiteralPath "$Base/licenses/THIRD-PARTY.txt" -TotalCount 1
 if ($notice -ne "Rabbit Markdown / Third-party notices for $Triple") { throw 'Wrong platform notices' }
 Assert-RabbitHashes "$resources/fonts" $fontHashes

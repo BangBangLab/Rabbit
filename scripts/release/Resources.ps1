@@ -21,6 +21,11 @@ function Assert-RabbitHashes([string]$Directory, [hashtable]$Hashes) {
     }
 }
 
+function Assert-RabbitLicense([string]$Directory) {
+    $hash = (Get-FileHash -LiteralPath "$PSScriptRoot/../../LICENSE" -Algorithm SHA256).Hash
+    Assert-RabbitHashes $Directory @{ 'LICENSE' = $hash }
+}
+
 function Initialize-RabbitFonts([string]$Directory, [switch]$Offline) {
     [void][IO.Directory]::CreateDirectory($Directory)
     foreach ($name in $fontHashes.Keys) {

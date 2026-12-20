@@ -21,7 +21,7 @@ foreach ($dir in "$root/DEBIAN", "$root/usr/bin", $lib, $doc, $icons, $apps) {
 foreach ($name in 'fonts', 'models', 'rabbit', 'rabbit-cli') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $lib -Recurse
 }
-foreach ($name in 'README.md', 'docs', 'assets', 'licenses') {
+foreach ($name in 'README.md', 'LICENSE', 'docs', 'assets', 'licenses') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $doc -Recurse
 }
 foreach ($name in 'rabbit', 'rabbit-cli') {

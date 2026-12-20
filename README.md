@@ -1,6 +1,6 @@
 # Rabbit Markdown
 
-**像写普通文档一样编辑 Markdown。** 直接在排好版的正文里输入，点一下公式或图表就能改源码。写完可以发给使用 Word 的同事、导出可打印的 PDF，或把文稿和配图一起打包。
+**像写普通文档一样编辑 Markdown。** Rabbit 是一款开源免费的跨平台 Markdown 编辑器，用纯 Rust 编写。直接在排好版的正文里输入，点一下公式或图表就能改源码。写完可以发给使用 Word 的同事、导出可打印的 PDF，或把文稿和配图一起打包。
 
 [**下载最新正式版**](https://github.com/BangBangLab/Rabbit/releases/latest) · [按系统选择安装包](#下载与启动) · [使用指南](docs/使用指南.md) · [快捷键](docs/快捷键.md) · [示例文稿](docs/examples/研究笔记.md) · [源码编译](#从源码编译) · [![跨平台测试](https://github.com/BangBangLab/Rabbit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit/actions/workflows/ci.yml)
 
@@ -103,4 +103,8 @@ cargo build --release --locked --bins
 cargo run --release --locked --bin rabbit
 ```
 
-只需要转换工具，可执行 `cargo build --release --locked --no-default-features --bin rabbit-cli`。模块分工和测试见[开发指南](docs/开发指南.md)，跨平台打包见[发行说明](docs/发行说明.md)。第三方组件与字体许可见[许可说明](licenses/README.md)，识字模型来源见[模型说明](models/README.md)。
+只需要转换工具，可执行 `cargo build --release --locked --no-default-features --bin rabbit-cli`。模块分工和测试见[开发指南](docs/开发指南.md)，跨平台打包见[发行说明](docs/发行说明.md)。
+
+## 开源许可
+
+Rabbit 自有代码采用 [MIT 许可证](LICENSE)，允许免费使用、修改、分发和商用。分发软件副本或其中的实质部分时，请保留版权与许可声明。第三方组件、字体和识字模型各自遵循原有许可，详见[第三方许可](licenses/README.md)和[模型说明](models/README.md)。

@@ -21,6 +21,8 @@ function Install-RabbitPkg([string]$Path, [string]$Expected) {
 }
 if ($Baseline) { Install-RabbitPkg $Baseline.Package $Baseline.Version }
 Install-RabbitPkg $Package $Version
+. "$PSScriptRoot/../Resources.ps1"
+Assert-RabbitLicense "$app/Contents/Resources"
 & codesign --verify --deep --strict --verbose $app
 if ($LASTEXITCODE) { throw 'Installed app signature failed' }
 & "$app/Contents/MacOS/rabbit-cli" convert "$Base/docs/examples/研究笔记.md" "$Work/pkg-installed.pdf"

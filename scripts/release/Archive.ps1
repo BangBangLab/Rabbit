@@ -33,7 +33,7 @@ if ($system -eq 'macos') {
 foreach ($dir in $resources, $programs, "$base/assets", $OutputDirectory) {
     [void][IO.Directory]::CreateDirectory($dir)
 }
-foreach ($name in 'README.md', 'docs', 'licenses') {
+foreach ($name in 'README.md', 'LICENSE', 'docs', 'licenses') {
     Copy-Item -LiteralPath "$root/$name" -Destination $base -Recurse
 }
 Copy-Item -LiteralPath "$root/assets/guide.md" -Destination "$base/assets"
@@ -57,6 +57,7 @@ if ($system -eq 'windows') {
         # A DMG or PKG installs the application by itself. Carry all notices
         # inside the signed bundle as well as beside it in the portable ZIP.
         Copy-Item -LiteralPath "$base/licenses" -Destination $resources -Recurse
+        Copy-Item -LiteralPath "$base/LICENSE" -Destination $resources
         & "$PSScriptRoot/MacBundle.ps1" -App "$base/Rabbit.app" -Version $version -IconPng $icon
     } else {
         Copy-Item -LiteralPath $icon -Destination $base

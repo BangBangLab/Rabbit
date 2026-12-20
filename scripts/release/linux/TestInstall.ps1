@@ -22,6 +22,8 @@ function Install-RabbitDeb([string]$Path, [string]$Expected) {
 if ($Baseline) { Install-RabbitDeb $Baseline.Package $Baseline.Version }
 Install-RabbitDeb $Package $Version
 try {
+    . "$PSScriptRoot/../Resources.ps1"
+    Assert-RabbitLicense '/usr/share/doc/rabbit-markdown'
     $env:RABBIT_FONT_DIR = $null
     $env:RABBIT_MODEL_DIR = $null
     $env:XDG_CONFIG_HOME = "$Work/desktop-profile"
