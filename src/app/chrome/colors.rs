@@ -1,4 +1,4 @@
-//! A live preview keeps the document visible while picking paper and ink.
+//! A live preview keeps the document visible while choosing an accent.
 use crate::app::{Rabbit, theme::*};
 use eframe::egui::*;
 use egui_phosphor::regular as ph;
@@ -26,7 +26,7 @@ fn swatch(ui: &mut Ui, t: Palette, theme: ColorTheme, width: f32) -> bool {
     );
     let x = card.left() + 12.;
     let y = card.top() + 24.;
-    label(p, pos2(x, y), "Aa", bold(21.), sample.ink);
+    label(p, pos2(x, y), "Aa", bold(21.), sample.accent);
     let line = |dy, length, color| {
         p.rect_filled(
             bounds(x + 36., y + dy, (width - 60.) * length, 3.),
