@@ -30,6 +30,7 @@ mod updates;
 mod view;
 mod viewer;
 mod volumes;
+mod width;
 mod workspace;
 
 use actions::Cmd;
@@ -63,6 +64,7 @@ enum Menu {
     Recent,
     Settings,
     Zoom,
+    BodyWidth,
     Tabs,
     Table,
 }
@@ -423,7 +425,7 @@ impl Rabbit {
                     &[]
                 },
                 accepting,
-                wide: self.prefs.wide,
+                body_width: self.prefs.body_width,
                 line_nums: self.prefs.line_nums,
                 slash: self.prefs.slash,
                 selection_tools: self.prefs.selection_tools,

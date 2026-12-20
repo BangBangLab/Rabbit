@@ -111,6 +111,7 @@ pub enum Face {
     Mono,
     Latin,
     LatinBold,
+    Symbols,
 }
 pub fn font_path(face: Face) -> Option<PathBuf> {
     // Portable archives ship two unmodified OFL fonts, including on machines
@@ -156,6 +157,12 @@ pub fn font_path(face: Face) -> Option<PathBuf> {
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "segoeuib.ttf",
         ],
+        Face::Symbols => &[
+            "seguisym.ttf",
+            "/System/Library/Fonts/Apple Symbols.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf",
+        ],
         Face::Mono => &[
             "CascadiaMono.ttf",
             "consola.ttf",
@@ -194,7 +201,7 @@ pub fn font_data(face: Face) -> Option<Vec<u8>> {
 /// The UI, equation renderer, document previews and export jobs can coexist.
 /// Share immutable font bytes (including large CJK collections) across them.
 pub fn shared_font(face: Face) -> Option<&'static Arc<Vec<u8>>> {
-    static FONTS: [OnceLock<Option<Arc<Vec<u8>>>>; 5] = [const { OnceLock::new() }; 5];
+    static FONTS: [OnceLock<Option<Arc<Vec<u8>>>>; 6] = [const { OnceLock::new() }; 6];
     FONTS[face as usize]
         .get_or_init(|| font_data(face).map(Arc::new))
         .as_ref()

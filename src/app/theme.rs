@@ -52,6 +52,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     let strong = install("Semibold", Face::LatinBold);
     let cjk_bold = install("CJK Bold", Face::Bold);
     let code = install("Code", Face::Mono);
+    let symbols = install("Symbols", Face::Symbols);
     let mut normal = vec![];
     normal.extend(latin);
     normal.extend(body.clone());
@@ -62,6 +63,8 @@ pub fn install_fonts(ctx: &egui::Context) {
             .cloned()
             .unwrap_or_default(),
     );
+    // Include keyboard symbols such as ⌥ without displacing the body font.
+    normal.extend(symbols);
     let mut emphasis = vec![];
     emphasis.extend(strong);
     emphasis.extend(cjk_bold);

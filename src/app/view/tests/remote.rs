@@ -34,7 +34,8 @@ fn state(h: &mut Harness, url: &str) -> Status {
 #[test]
 fn older_preferences_stay_off_and_an_opt_in_round_trips() {
     let prefs: Preferences = serde_json::from_str(r#"{"wide":true}"#).unwrap();
-    assert!(prefs.wide && !prefs.remote_images);
+    assert_eq!(prefs.body_width, crate::app::width::Width::Wide);
+    assert!(!prefs.remote_images);
     let mut h = Harness::new(&format!("![封面]({URL})"));
     let requests = track(&mut h);
     assert!(!h.app.prefs.remote_images);

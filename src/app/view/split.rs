@@ -207,7 +207,11 @@ impl View {
             && !self.dragging
             && self.scroll_drag.is_none()
             && (split.other.scroll_drag.is_some() || inside(secondary) && scroll != 0.);
-        let sync = !alt && cfg.accepting;
+        let reflow = split
+            .other
+            .key
+            .is_some_and(|k| k.body_width != cfg.body_width);
+        let sync = !alt && (cfg.accepting || reflow);
         let primary = Settings {
             area: active,
             ..cfg
@@ -221,7 +225,10 @@ impl View {
         let other = &mut split.other;
         let visible_change = |view: &View, area: Rect| {
             view.key.is_none_or(|k| {
-                k.rect.height() != area.height() || k.art != media.version || k.scale != cfg.zoom
+                k.rect.height() != area.height()
+                    || k.art != media.version
+                    || k.scale != cfg.zoom
+                    || k.body_width != cfg.body_width
             })
         };
         let resized = split.last_area.replace(active) != Some(active);
@@ -234,7 +241,7 @@ impl View {
             }
             self.pane(ui, editor, media, primary, false)
         } else {
-            let moving = edited || self.ensure || self.paging.is_some() || resized;
+            let moving = edited || self.ensure || self.paging.is_some() || resized || reflow;
             let scrolling =
                 self.dragging || self.scroll_drag.is_some() || inside(active) && scroll != 0.;
             let signals = self.pane(ui, editor, media, primary, false);

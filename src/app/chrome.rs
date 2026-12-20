@@ -9,6 +9,7 @@ mod menu;
 mod outline;
 mod sidebar;
 mod status;
+mod width;
 
 fn divider(p: &Painter, x: f32, y: f32, height: f32, color: Color32) {
     p.vline(x, y..=y + height, Stroke::new(1., color));

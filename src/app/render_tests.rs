@@ -440,3 +440,23 @@ fn update_indicators() {
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [960, 640], "updates-ignored");
 }
+
+#[test]
+fn body_width_fullscreen_and_compact_controls() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    let tab = Tab::open(std::path::Path::new("docs/使用指南.md"))
+        .unwrap()
+        .0;
+    app.tabs = vec![tab];
+    app.tabs[0].id = 1;
+    // 3840x2160 at 150% desktop scaling, allowing for window decorations.
+    render(&ctx, &mut app, &mut canvas, [2560, 1390], "width-4k");
+    app.apply(Cmd::BodyWidth);
+    render(&ctx, &mut app, &mut canvas, [1350, 840], "width-panel");
+    app.apply(Cmd::Dark);
+    app.prefs.body_width = width::Width::Percent(85);
+    app.apply(Cmd::BodyWidth);
+    render(&ctx, &mut app, &mut canvas, [640, 420], "width-compact");
+}

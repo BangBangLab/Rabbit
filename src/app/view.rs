@@ -31,6 +31,8 @@ impl Placed {
 #[derive(Clone, Copy, PartialEq)]
 struct LayoutKey {
     rect: Rect,
+    available: f32,
+    body_width: super::width::Width,
     scale: f32,
     source: bool,
     dark: bool,
@@ -116,7 +118,7 @@ pub struct Settings<'a> {
     pub base: rabbit_markdown::assets::Resolver<'a>,
     pub matches: &'a [Range<usize>],
     pub accepting: bool,
-    pub wide: bool,
+    pub body_width: super::width::Width,
     pub line_nums: bool,
     pub slash: bool,
     pub selection_tools: bool,
@@ -146,6 +148,25 @@ impl Pane<'_> {
 impl View {
     pub fn dismiss_quick(&mut self) -> bool {
         self.quick.take().is_some()
+    }
+    pub(super) fn width_changed(&mut self, at: usize) {
+        // An active caret should stay visible during reflow, but a reader
+        // who scrolled away from it should stay at the current paragraph.
+        if self.focused
+            && let Some(key) = self.key
+            && self.caret(at).is_some_and(|r| r.intersects(key.rect))
+        {
+            self.ensure = true;
+        }
+        self.invalidate();
+    }
+    pub(super) fn width_ratio(&self) -> Option<u8> {
+        let key = self.key?;
+        Some(
+            (key.rect.width() * 100. / key.available.max(1.))
+                .round()
+                .clamp(0., 100.) as u8,
+        )
     }
     pub fn invalidate(&mut self) {
         self.key = None;

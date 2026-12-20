@@ -730,10 +730,10 @@ impl Commands {
             );
             add(
                 ph::ARROWS_HORIZONTAL,
-                "切换宽幅正文",
-                "wide 页面宽度",
+                "调整正文宽度",
+                "自适应 阅读 宽幅 铺满 文字宽度 留白 边距 wide page width",
                 "",
-                Cmd::Wide,
+                Cmd::BodyWidth,
             );
             add(
                 ph::LIST_NUMBERS,

@@ -17,6 +17,7 @@ mod remote;
 mod resume;
 mod review;
 mod updates;
+mod width;
 
 const CTRL: Modifiers = Modifiers {
     ctrl: true,
@@ -100,19 +101,22 @@ impl Harness {
             ],
         );
     }
-    fn click_label(&mut self, text: &str) {
+    fn label_pos(&mut self, text: &str) -> Pos2 {
         self.idle();
         let output = self.send(Modifiers::NONE, vec![]);
-        let pos = output
+        output
             .shapes
             .iter()
             .find_map(|s| match &s.shape {
                 epaint::Shape::Text(t) if t.galley.text() == text => {
-                    Some(t.pos + t.galley.size() * 0.5)
+                    Some(t.pos + t.galley.rect.center().to_vec2())
                 }
                 _ => None,
             })
-            .unwrap_or_else(|| panic!("missing label {text}"));
+            .unwrap_or_else(|| panic!("missing label {text}"))
+    }
+    fn click_label(&mut self, text: &str) {
+        let pos = self.label_pos(text);
         self.click(pos);
     }
     fn click(&mut self, pos: Pos2) {

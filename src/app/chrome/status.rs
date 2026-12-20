@@ -133,7 +133,9 @@ impl Rabbit {
                 .right()
                 + 18.;
         }
+        let width_space = if r.width() >= 725. { 94. } else { 36. };
         let limit = r.right()
+            - width_space
             - if r.width() > 595. {
                 316. + (tab.encoding.name().len().saturating_sub(9) as f32 * 6.)
             } else {
@@ -226,7 +228,7 @@ impl Rabbit {
                 cmd = Some(Cmd::Zoom(delta));
             }
         }
-        if r.width() > 595. {
+        let width_right = if r.width() > 595. {
             divider(p, zoom.left() - 32., y - 7., 14., t.border);
             let encoding = p.text(
                 pos2(zoom.left() - 48., y),
@@ -255,7 +257,51 @@ impl Rabbit {
             if resp.clicked() {
                 cmd = Some(menu_at(Menu::Encoding, encoding, true));
             }
+            divider(p, encoding.left() - 14., y - 7., 14., t.border);
+            encoding.left() - 23.
+        } else {
+            zoom.left() - 23.
+        };
+        let width_button = bounds(width_right - width_space, y - 13., width_space - 5., 26.);
+        let response = hover(
+            ui,
+            "status-body-width",
+            width_button,
+            "调整正文宽度，独立于文字缩放",
+        );
+        let open = self.menu.is_some_and(|m| m.kind == Menu::BodyWidth);
+        let color = if open || response.hovered() {
+            t.accent
+        } else {
+            t.minor
+        };
+        if open || response.hovered() {
+            p.rect_filled(width_button, 5, if open { t.selected } else { t.hover });
         }
+        glyph(
+            p,
+            pos2(width_button.left() + 15., y),
+            ph::ARROWS_HORIZONTAL,
+            16.,
+            color,
+        );
+        if width_space > 40. {
+            let name = match self.prefs.body_width {
+                crate::app::width::Width::Percent(n) => format!("宽度 {n}%"),
+                _ => "正文宽度".to_string(),
+            };
+            label(
+                p,
+                pos2(width_button.left() + 28., y),
+                &name,
+                font(12.),
+                color,
+            );
+        }
+        if response.clicked() {
+            cmd = Some(menu_at(Menu::BodyWidth, width_button, true));
+        }
+
         cmd
     }
 }

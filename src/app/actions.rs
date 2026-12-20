@@ -46,7 +46,7 @@ pub(super) enum Cmd {
     Table(TableAction),
     Sidebar,
     Toolbar,
-    Wide,
+    BodyWidth,
     LineNumbers,
     Dark,
     Focus,
@@ -368,9 +368,12 @@ impl Rabbit {
                 self.prefs.toolbar = !self.prefs.toolbar;
                 self.persist();
             }
-            Cmd::Wide => {
-                self.prefs.wide = !self.prefs.wide;
-                self.persist();
+            Cmd::BodyWidth => {
+                self.menu = Some(OpenMenu {
+                    kind: Menu::BodyWidth,
+                    at: ctx.content_rect().right_bottom() - eframe::egui::vec2(136., 5.),
+                    align_right: true,
+                });
             }
             Cmd::LineNumbers => {
                 self.prefs.line_nums = !self.prefs.line_nums;

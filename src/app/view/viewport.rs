@@ -7,6 +7,7 @@ struct FrameLayout<'a> {
     settings: Settings<'a>,
     painter: Painter,
     width: f32,
+    available: f32,
     origin: Pos2,
 }
 
@@ -15,40 +16,31 @@ impl<'a> FrameLayout<'a> {
         let Settings {
             area,
             zoom: z,
-            wide,
+            body_width,
             line_nums,
             ..
         } = cfg;
-        let margin = if view.source {
-            if line_nums {
+        let (left, right) = if view.source {
+            let gutter = if line_nums {
                 let digits = editor.buf.line_count().unwrap_or(1).max(1).ilog10() as f32 + 1.;
                 let base = if area.width() < 465. { 48f32 } else { 78f32 };
                 (32. + 7.2 * z * digits).max(base).min(area.width() * 0.4)
             } else {
                 24.
-            }
+            };
+            (gutter, 29.)
         } else {
-            ((area.width() - 800.) * 0.5).clamp(24., 60.)
+            (24., 24.)
         };
-        let width = if view.source {
-            area.width() - margin - 29.
-        } else {
-            (area.width() - margin * 2.).min(if wide {
-                1250.
-            } else {
-                770. * z.clamp(1., 1.14)
-            })
-        };
-        let x = if view.source {
-            area.left() + margin
-        } else {
-            area.center().x - width * 0.5
-        };
+        let available = (area.width() - left - right).max(1.);
+        let width = body_width.fit(area.width(), available, z, view.source);
+        let x = area.left() + left + (available - width) * 0.5;
         let origin = pos2(x, area.top() + if view.source { 14. } else { 24. });
         Self {
             settings: cfg,
             painter: ui.painter().with_clip_rect(area),
             width,
+            available,
             origin,
         }
     }
@@ -202,6 +194,8 @@ impl View {
         };
         let key = LayoutKey {
             rect: Rect::from_min_size(origin, vec2(width, area.height())),
+            available: frame.available,
+            body_width: cfg.body_width,
             scale: z,
             source: self.source,
             dark: t.dark,

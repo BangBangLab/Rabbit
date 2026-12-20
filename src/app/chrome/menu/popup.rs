@@ -8,6 +8,10 @@ impl Rabbit {
         let screen = ui.max_rect();
         let ctx = ui.ctx();
         if let Some(menu) = self.menu {
+            if menu.kind == Menu::BodyWidth {
+                self.width_popup(ui, t, menu);
+                return;
+            }
             let entries = self.entries(menu.kind);
             let mut chosen = None;
             let w = match menu.kind {

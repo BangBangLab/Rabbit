@@ -12,7 +12,8 @@ pub struct Preferences {
     pub dark: bool,
     pub sidebar: bool,
     pub toolbar: bool,
-    pub wide: bool,
+    #[serde(alias = "wide", deserialize_with = "super::width::Width::read")]
+    pub body_width: super::width::Width,
     pub line_nums: bool,
     pub zoom: u16,
     pub sidebar_width: f32,
@@ -37,7 +38,7 @@ impl Default for Preferences {
             dark: false,
             sidebar: true,
             toolbar: true,
-            wide: false,
+            body_width: Default::default(),
             line_nums: true,
             zoom: 100,
             sidebar_width: 228.,

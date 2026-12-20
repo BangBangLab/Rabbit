@@ -271,7 +271,7 @@ impl Rabbit {
                     Cmd::SelectionTools,
                 )
                 .on(self.prefs.selection_tools),
-                e(ph::ARROWS_HORIZONTAL, "宽幅正文", "", Cmd::Wide).on(self.prefs.wide),
+                e(ph::ARROWS_HORIZONTAL, "正文宽度…", "", Cmd::BodyWidth),
                 e(ph::LIST_NUMBERS, "源码行号", "", Cmd::LineNumbers).on(self.prefs.line_nums),
                 e(
                     ph::BRACKETS_SQUARE,
@@ -532,6 +532,7 @@ impl Rabbit {
                 })
                 .collect()
             }
+            Menu::BodyWidth => Vec::new(), // custom slider panel
             Menu::Zoom => [75, 90, 100, 110, 125, 150, 175, 200]
                 .into_iter()
                 .map(|n| {
