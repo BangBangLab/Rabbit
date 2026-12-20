@@ -94,9 +94,11 @@ fn allowed_redirect(source: Source, name: &str, raw: &str) -> bool {
                 if repo.eq_ignore_ascii_case("Rabbit") && numeric(id) && *file == name)
         }
         (Source::Gitee, Some("foruda.gitee.com")) => {
+            // The storage host normalizes uploaded filenames (including
+            // SHA256SUMS.txt) to lowercase. Keep the catalog and origin exact.
             let segments: Vec<_> = url.path().split('/').collect();
             matches!(segments.as_slice(), ["", "attach_file", id, file]
-                if numeric(id) && *file == name)
+                if numeric(id) && (*file == name || *file == name.to_ascii_lowercase()))
         }
         _ => false,
     }

@@ -39,6 +39,38 @@ fn redirects_are_limited_to_each_services_attachment_paths() {
 }
 
 #[test]
+fn gitee_cdn_lowercases_the_installer_and_manifest_only_on_the_final_hop() {
+    for name in [
+        "Rabbit-1.0.3-windows-amd64.msi",
+        "Rabbit-1.0.3-macos-arm64.pkg",
+        "Rabbit-1.0.3-linux-x86.deb",
+        "SHA256SUMS.txt",
+    ] {
+        let lower = name.to_ascii_lowercase();
+        let attachment = "https://gitee.com/anbang_wang/Rabbit/attach_files/4254280/download";
+        let cdn = "https://foruda.gitee.com/attach_file/1797778248433660572";
+        let allowed = |url: String| allowed_redirect(Source::Gitee, name, &url);
+        assert!(allowed(format!("{attachment}/{name}")));
+        assert!(!allowed(format!("{attachment}/{lower}")));
+        assert!(allowed(format!("{cdn}/{name}")));
+        assert!(allowed(format!("{cdn}/{lower}?download=1")));
+        assert!(!allowed(format!("{cdn}/{}", name.to_ascii_uppercase())));
+        assert!(!allowed(format!("{cdn}/{lower}.zip")));
+        assert!(!allowed(format!("{cdn}/other/{lower}")));
+        assert!(!allowed(format!("{cdn}/{lower}#extra")));
+    }
+    let name = "Rabbit-1.0.3-windows-amd64.msi";
+    for wrong in [
+        "rabbit-1.0.4-windows-amd64.msi",
+        "rabbit-1.0.3-windows-arm64.msi",
+        "rabbit-1.0.3-windows-amd64.mSI",
+    ] {
+        let url = format!("https://foruda.gitee.com/attach_file/123/{wrong}");
+        assert!(!allowed_redirect(Source::Gitee, name, &url));
+    }
+}
+
+#[test]
 fn ranges_have_to_match_the_requested_offset_and_total() {
     let mut h = HeaderMap::new();
     h.insert("Content-Length", "1000".parse().unwrap());

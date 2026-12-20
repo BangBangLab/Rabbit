@@ -94,7 +94,13 @@ try {
             try {
                 if ([int]$response.StatusCode -in 301,302,303,307,308) {
                     $location = $response.Headers.Location
-                    $pattern = '^https://(?:gitee\.com/anbang_wang/[Rr]abbit/attach_files/\d+/download/|foruda\.gitee\.com/attach_file/\d+/)' + [regex]::Escape($name) + '$'
+                    # The release API keeps the original name. Only the storage
+                    # host may normalize the filename to lowercase.
+                    $exact = [regex]::Escape($name)
+                    $lower = [regex]::Escape($name.ToLowerInvariant())
+                    $origin = "gitee\.com/anbang_wang/[Rr]abbit/attach_files/[0-9]+/download/$exact"
+                    $cdn = "foruda\.gitee\.com/attach_file/[0-9]+/(?:$exact|$lower)"
+                    $pattern = '^https://(?:' + $origin + '|' + $cdn + ')$'
                     if ($hop -eq 3 -or !$location.IsAbsoluteUri -or $location.GetLeftPart('Path') -cnotmatch $pattern -or
                         $location.UserInfo -or $location.Fragment) { throw "Unexpected Gitee redirect: $name" }
                     $url = $location.AbsoluteUri
