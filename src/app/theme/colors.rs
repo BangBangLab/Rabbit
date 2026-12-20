@@ -1,5 +1,5 @@
 //! Reading palettes affect the editor only. Document styles and exports are independent.
-use super::{Color32, Palette, rgb};
+use super::{Palette, rgb};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -69,6 +69,7 @@ impl ColorTheme {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::Color32;
 
     fn contrast(a: Color32, b: Color32) -> f32 {
         let luminance = |c: Color32| {

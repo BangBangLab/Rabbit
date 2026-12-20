@@ -2,8 +2,11 @@
 //! The sole automatic notification is a dot on the settings icon.
 mod daily;
 mod download;
+mod gitee;
 mod github;
 mod panel;
+mod release;
+mod transport;
 
 use super::{Dialog, Rabbit};
 use daily::Report;

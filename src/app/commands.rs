@@ -802,7 +802,7 @@ impl Commands {
             add(
                 ph::ARROW_CIRCLE_UP,
                 "检查更新",
-                "版本 升级 软件更新 GitHub release install update upgrade",
+                "版本 升级 软件更新 Gitee GitHub release install update upgrade",
                 "",
                 Cmd::Updates,
             );

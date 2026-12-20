@@ -1,12 +1,14 @@
 //! Stage only an explicitly requested update. Use a private app cache,
 //! verify every byte before publication and recheck at installer handoff.
-use super::github::{self, Installer};
+mod transfer;
+use super::{
+    release::{self, Installer, Source},
+    transport::Transfer,
+};
 use anyhow::{Context, Result, ensure};
 use semver::Version;
-use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
-    io::{Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
@@ -46,38 +48,6 @@ pub(super) struct Ready {
     installer: Installer,
 }
 
-fn verify_stream(
-    mut source: impl Read,
-    mut destination: impl Write,
-    installer: &Installer,
-    progress: &Progress,
-) -> Result<()> {
-    progress.total.store(installer.size, Ordering::Release);
-    let mut hash = Sha256::new();
-    let mut data = [0; 64 * 1024];
-    let mut count = 0u64;
-    loop {
-        progress.active()?;
-        let n = source.read(&mut data).context("安装包读取中断，请重试。")?;
-        if n == 0 {
-            break;
-        }
-        count += n as u64;
-        ensure!(count <= installer.size, "安装包过大，已停止下载。");
-        destination
-            .write_all(&data[..n])
-            .context("无法写入更新文件，请检查可用空间。")?;
-        hash.update(&data[..n]);
-        progress.received.store(count, Ordering::Release);
-    }
-    ensure!(count == installer.size, "安装包不完整，请重新下载。");
-    ensure!(
-        <[u8; 32]>::from(hash.finalize()) == installer.digest,
-        "安装包未通过 SHA-256 校验，已停止安装。"
-    );
-    progress.active()
-}
-
 impl Ready {
     pub fn verify(&self, progress: &Progress) -> Result<()> {
         let meta = self
@@ -89,7 +59,7 @@ impl Ready {
             "本地安装包已变化，请重新下载。"
         );
         let file = File::open(&self.path).context("无法读取本地安装包。")?;
-        verify_stream(file, std::io::sink(), &self.installer, progress)
+        transfer::verify(file, &self.installer, progress)
     }
 }
 
@@ -97,7 +67,7 @@ fn stage(
     root: &Path,
     installer: Installer,
     progress: &Progress,
-    get: impl FnOnce(&Installer) -> Result<Box<dyn Read>>,
+    get: impl FnMut(&Installer, u64) -> Result<Transfer>,
 ) -> Result<Ready> {
     progress.active()?;
     fs::create_dir_all(root).context("无法创建 Rabbit 更新目录。")?;
@@ -117,10 +87,9 @@ fn stage(
         progress.received.store(0, Ordering::Release);
     }
     let mut temp = NamedTempFile::new_in(root).context("无法创建临时更新文件。")?;
-    let source = get(&ready.installer)?;
-    verify_stream(source, &mut temp, &ready.installer, progress)?;
+    transfer::download(temp.as_file_mut(), &ready.installer, progress, get)?;
     temp.as_file().sync_all()?;
-    mark_origin(temp.path())?;
+    mark_origin(temp.path(), ready.installer.source)?;
     progress.active()?;
     temp.persist(&ready.path)
         .context("无法保存更新，请检查下载目录后重试。")?;
@@ -128,36 +97,67 @@ fn stage(
 }
 
 pub(super) fn fetch(expected: &Version, progress: &Progress) -> Result<Ready> {
-    // Never let the local daily-check record supply a URL, a filename or a digest.
-    let release = github::latest()?;
-    ensure!(
-        release.version == *expected && *expected > super::current(),
-        "发布版本已变化，请重新检查更新。"
-    );
-    let installer = release
-        .installer
-        .context("此版本没有可校验的对应安装包，请查看 GitHub 发布页。")?;
-    stage(&cache_dir(), installer, progress, |installer| {
-        let response = installer.open()?;
-        Ok(Box::new(response.into_body().into_reader()))
-    })
+    ensure!(*expected > super::current(), "请重新检查更新。");
+    fetch_from(
+        &cache_dir(),
+        progress,
+        |source| release::installer(source, expected),
+        Installer::open,
+    )
+}
+
+fn fetch_from(
+    dir: &Path,
+    progress: &Progress,
+    resolve: impl Fn(Source) -> Result<Installer>,
+    mut get: impl FnMut(&Installer, u64) -> Result<Transfer>,
+) -> Result<Ready> {
+    progress.active()?;
+    let mut mirror = None;
+    if let Ok(installer) = resolve(Source::Gitee) {
+        match stage(dir, installer.clone(), progress, &mut get) {
+            Ok(ready) => return Ok(ready),
+            // A local file error will not improve by changing servers.
+            Err(e) if e.is::<std::io::Error>() => return Err(e),
+            Err(_) => mirror = Some(installer),
+        }
+    }
+
+    // Start with a fresh file on fallback. Never mix parts or accept a
+    // different installer for the version already shown to the user.
+    progress.active()?;
+    progress.received.store(0, Ordering::Release);
+    progress.total.store(0, Ordering::Release);
+    let primary = resolve(Source::GitHub)?;
+    if let Some(other) = mirror {
+        ensure!(
+            other.name == primary.name
+                && other.size == primary.size
+                && other.digest == primary.digest,
+            "两个来源的安装包不一致，请稍后重试。"
+        );
+    }
+    stage(dir, primary, progress, get)
 }
 
 // Preserve OS download-origin protections. Updates use the normal interactive
 // system installer, never a silent replacement or an elevation script.
 #[cfg(windows)]
-fn mark_origin(path: &Path) -> Result<()> {
+fn mark_origin(path: &Path, source: Source) -> Result<()> {
     let mut stream = path.as_os_str().to_owned();
     stream.push(":Zone.Identifier");
     fs::write(
         stream,
-        b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://github.com/BangBangLab/Rabbit/releases\r\n",
+        format!(
+            "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={}\r\n",
+            source.releases()
+        ),
     )
     .context("无法记录安装包的互联网来源。")
 }
 
 #[cfg(target_os = "macos")]
-fn mark_origin(path: &Path) -> Result<()> {
+fn mark_origin(path: &Path, _: Source) -> Result<()> {
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
@@ -173,7 +173,7 @@ fn mark_origin(path: &Path) -> Result<()> {
     Ok(())
 }
 #[cfg(not(any(windows, target_os = "macos")))]
-fn mark_origin(_: &Path) -> Result<()> {
+fn mark_origin(_: &Path, _: Source) -> Result<()> {
     Ok(())
 }
 

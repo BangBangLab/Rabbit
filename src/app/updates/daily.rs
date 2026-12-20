@@ -1,6 +1,6 @@
 //! A background check is claimed once per local calendar day, across app
 //! instances. Only version hints are cached, never trusted installer metadata.
-use super::github::{self, Release};
+use super::release;
 use anyhow::Result;
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,8 @@ struct Record {
     day: String,
     version: Option<String>,
     success: bool,
+    #[serde(default)]
+    mirror_days: u8,
 }
 
 impl Record {
@@ -30,7 +32,7 @@ impl Record {
     }
     fn report(&self, error: Option<String>) -> Report {
         Report {
-            version: self.version.as_deref().and_then(github::stable),
+            version: self.version.as_deref().and_then(release::stable),
             error: error.or_else(|| (!self.success).then(|| "请检查网络后重试。".into())),
         }
     }
@@ -60,26 +62,40 @@ pub(super) fn check(forced: bool) -> Report {
         &rabbit_markdown::storage::config_dir(),
         today,
         forced,
-        github::latest,
+        release::latest,
     )
 }
 
-fn run(dir: &Path, today: String, forced: bool, check: impl FnOnce() -> Result<Release>) -> Report {
+fn run(
+    dir: &Path,
+    today: String,
+    forced: bool,
+    check: impl FnOnce(bool, Option<&Version>) -> Result<Version>,
+) -> Report {
     // Do not silently check on every startup on read-only installations.
     let mut file = journal(dir).ok();
     let mut record = file.as_mut().map(Record::read).unwrap_or_default();
     if !forced && record.day == today {
         return record.report(None);
     }
+    // A stalled mirror must not hide a newer GitHub release indefinitely.
+    // Count distinct active days so occasional users do not miss a fixed weekday.
+    let check_primary = forced || record.mirror_days >= 6;
+    record.mirror_days = if check_primary {
+        0
+    } else {
+        record.mirror_days + 1
+    };
     record.day = today;
     record.success = false;
     let stored = file.as_mut().is_some_and(|f| record.save(f).is_ok());
     if !stored && !forced {
         return record.report(Some("无法记录检查日期，请手动检查更新。".into()));
     }
-    match check() {
-        Ok(release) => {
-            record.version = Some(release.version.to_string());
+    let known = record.version.as_deref().and_then(release::stable);
+    match check(check_primary, known.as_ref()) {
+        Ok(version) => {
+            record.version = Some(version.to_string());
             record.success = true;
             if let Some(file) = file.as_mut() {
                 let _ = record.save(file);
@@ -93,18 +109,35 @@ fn run(dir: &Path, today: String, forced: bool, check: impl FnOnce() -> Result<R
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn available() -> Result<Release> {
-        Ok(Release {
-            version: Version::new(1, 2, 3),
-            installer: None,
-        })
+    fn available() -> Result<Version> {
+        Ok(Version::new(1, 2, 3))
+    }
+
+    #[test]
+    fn cross_check_only_on_manual_request_or_every_seventh_active_day() {
+        let dir = tempfile::tempdir().unwrap();
+        for day in 1..=15 {
+            let date = format!("2026-12-{day:02}");
+            run(dir.path(), date.clone(), false, |primary, known| {
+                assert_eq!(primary, day % 7 == 0);
+                assert_eq!(known.is_some(), day > 1);
+                available()
+            });
+            run(dir.path(), date, false, |_, _| {
+                panic!("duplicate daily check")
+            });
+        }
+        run(dir.path(), "2026-12-15".into(), true, |primary, _| {
+            assert!(primary);
+            available()
+        });
     }
 
     #[test]
     fn check_once_per_day_including_on_failures_and_allow_manual_retry() {
         let dir = tempfile::tempdir().unwrap();
-        let run_at = |day: &str, forced: bool, f: fn() -> Result<Release>| {
-            run(dir.path(), day.into(), forced, f)
+        let run_at = |day: &str, forced: bool, f: fn() -> Result<Version>| {
+            run(dir.path(), day.into(), forced, |_, _| f())
         };
         assert!(run_at("2026-12-19", false, available).error.is_none());
         let cached = run_at("2026-12-19", false, || panic!("unexpected second check"));
@@ -135,7 +168,7 @@ mod tests {
         std::thread::scope(|scope| {
             for _ in 0..3 {
                 scope.spawn(|| {
-                    let result = run(dir.path(), "2026-12-20".into(), false, || {
+                    let result = run(dir.path(), "2026-12-20".into(), false, |_, _| {
                         count.fetch_add(1, Ordering::Relaxed);
                         available()
                     });

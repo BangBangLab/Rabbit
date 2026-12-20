@@ -1,4 +1,6 @@
 use super::*;
+use crate::app::updates::release::MAX_DOWNLOAD;
+use semver::Version;
 use serde_json::json;
 
 fn fixture() -> serde_json::Value {
@@ -77,26 +79,6 @@ fn stable_metadata_only_and_exactly_one_matching_file() {
         .push(fixture()["assets"][0].clone());
     assert!(decode(&duplicate).unwrap().installer.is_none());
     assert!(parse(std::io::repeat(b' '), "windows", "x86_64").is_err());
-}
-
-#[test]
-fn redirects_stay_on_github_release_storage() {
-    for raw in [
-        "https://release-assets.githubusercontent.com/path?sig=...",
-        "https://objects.githubusercontent.com/path",
-    ] {
-        assert!(allowed_redirect(raw));
-    }
-    for raw in [
-        "http://objects.githubusercontent.com/path",
-        "https://objects.githubusercontent.com.evil.example/path",
-        "https://objects.githubusercontent.com:1234/path",
-        "https://user@objects.githubusercontent.com/path",
-        "file:///installer",
-        "https://unknown.example/path",
-    ] {
-        assert!(!allowed_redirect(raw));
-    }
 }
 
 #[test]
