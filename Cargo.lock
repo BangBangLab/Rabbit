@@ -3065,7 +3065,7 @@ dependencies = [
 
 [[package]]
 name = "rabbit-markdown"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "anyhow",
  "arboard",

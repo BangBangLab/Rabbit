@@ -57,7 +57,7 @@ $files.Add($sourceName)
 $files.Sort([StringComparer]::Ordinal)
 # A release should not strand a platform behind a misspelled download link.
 $notes = Get-Content -LiteralPath "$project/.github/releases/v$version.md" -Raw
-$download = "https://github.com/BangBangLab/Rabbit/releases/download/v$version/"
+$download = "https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v$version/"
 $links = [regex]::Matches($notes, [regex]::Escape($download) + '([\w.\-]+)\)') |
     ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 if (!$links -or (Compare-Object -CaseSensitive -ReferenceObject ($files.ToArray() + 'SHA256SUMS.txt') -DifferenceObject $links)) {

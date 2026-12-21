@@ -71,8 +71,6 @@ fn readme_downloads_match_the_published_release_notes() -> Result<()> {
         .and_then(|link| link.split_once('/'))
         .context("No release download links in README")?;
     let notes = fs::read_to_string(root.join(format!(".github/releases/{tag}.md")))?;
-    // Older notes predate the move to Rabbit-Markdown.
-    let notes = notes.replace("BangBangLab/Rabbit/", "BangBangLab/Rabbit-Markdown/");
     assert_eq!(files, downloads(&notes));
     Ok(())
 }

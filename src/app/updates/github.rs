@@ -8,8 +8,8 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use std::io::Read;
 
-const API: &str = "https://api.github.com/repos/BangBangLab/Rabbit/releases/latest";
-pub(super) const RELEASES: &str = "https://github.com/BangBangLab/Rabbit/releases";
+const API: &str = "https://api.github.com/repos/BangBangLab/Rabbit-Markdown/releases/latest";
+pub(super) const RELEASES: &str = "https://github.com/BangBangLab/Rabbit-Markdown/releases";
 #[derive(Deserialize)]
 struct Payload {
     tag_name: String,

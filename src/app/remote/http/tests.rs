@@ -220,7 +220,7 @@ fn live_https_redirect_to_png() {
 #[ignore = "explicit HTTPS smoke check against the project's public example"]
 fn public_example_matches_the_bundled_png_over_https() {
     let bytes = fetch(&client(),
-        "https://raw.githubusercontent.com/BangBangLab/Rabbit/4ee107db6da09012f3f93f5784efb7d5df3a7f32/docs/examples/rabbit-assets/figure-001.png",
+        "https://raw.githubusercontent.com/BangBangLab/Rabbit-Markdown/4ee107db6da09012f3f93f5784efb7d5df3a7f32/docs/examples/rabbit-assets/figure-001.png",
         &AtomicBool::new(false)).unwrap();
     assert!(bytes == include_bytes!("../../../../docs/examples/rabbit-assets/figure-001.png"));
 }

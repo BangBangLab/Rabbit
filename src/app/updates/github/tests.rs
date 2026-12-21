@@ -39,6 +39,27 @@ fn all_installer_names_match_the_release_convention() {
 }
 
 #[test]
+fn require_the_current_repository_for_both_metadata_and_downloads() {
+    assert_eq!(
+        API,
+        "https://api.github.com/repos/BangBangLab/Rabbit-Markdown/releases/latest"
+    );
+    assert_eq!(
+        RELEASES,
+        "https://github.com/BangBangLab/Rabbit-Markdown/releases"
+    );
+    let mut info = fixture();
+    let other = "https://github.com/BangBangLab/Other/releases";
+    info["html_url"] = json!(format!("{other}/tag/v1.12.0"));
+    assert!(decode(&info).is_err());
+
+    let mut info = fixture();
+    let name = info["assets"][0]["name"].as_str().unwrap();
+    info["assets"][0]["browser_download_url"] = json!(format!("{other}/download/v1.12.0/{name}"));
+    assert!(decode(&info).unwrap().installer.is_none());
+}
+
+#[test]
 fn stable_metadata_only_and_exactly_one_matching_file() {
     let release = decode(&fixture()).unwrap();
     assert!(release.version > Version::new(1, 9, 9));

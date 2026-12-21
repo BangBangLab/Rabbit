@@ -8,7 +8,7 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="Rabbit.ico" SourceFile="$(Icon)" />
     <Property Id="ARPPRODUCTICON" Value="Rabbit.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BangBangLab/Rabbit" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BangBangLab/Rabbit-Markdown" />
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="Rabbit Markdown" />
     </StandardDirectory>

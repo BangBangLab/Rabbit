@@ -63,7 +63,7 @@ if ($data.tag_name -cne $tag -or $data.author.id -ne 14728392 -or $data.prerelea
     "$($data.id)" -cnotmatch '^[1-9]\d*$') { throw "Unexpected Gitee release for $tag" }
 $attachments = Invoke-RestMethod "$api/$($data.id)/attach_files?per_page=100" -MaximumRedirection 0 -TimeoutSec 30
 if ($CompareGitHub) {
-    $github = Invoke-RestMethod "https://api.github.com/repos/BangBangLab/Rabbit/releases/tags/$tag" -TimeoutSec 30
+    $github = Invoke-RestMethod "https://api.github.com/repos/BangBangLab/Rabbit-Markdown/releases/tags/$tag" -TimeoutSec 30
     if ($github.tag_name -cne $tag -or $github.draft -or $github.prerelease) { throw 'GitHub release is not public.' }
 }
 # Do not forward credentials, follow arbitrary links, or run downloaded files.
