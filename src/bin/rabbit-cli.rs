@@ -159,11 +159,7 @@ fn source_document(
         for note in &imported.notes {
             eprintln!("提示 · {note}");
         }
-        let mut images = Images::new(storage::parent(src));
-        if let Some(dir) = imported.resources {
-            images = Images::default();
-            images.attach(dir)?;
-        }
+        let images = imported.images(src)?;
         Ok((Buffer::new(imported.text), images))
     } else {
         ensure!(

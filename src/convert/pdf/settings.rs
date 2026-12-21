@@ -142,12 +142,8 @@ pub fn compose<'a>(
     );
     ensure!(buf.writable(), "原文件读取异常，无法安全导出。");
     settings.validate()?;
-    let normalized = super::super::normalize(&buf.full_text()?);
-    let mut doc = md2star_rs::reader::checked_read(&normalized).map_err(anyhow::Error::msg)?;
-    doc.meta.bibliography.clear();
-    doc.meta.csl = None;
     let mut notes = vec![];
-    super::super::prepare_contents(&mut doc, &mut notes);
+    let doc = crate::convert::prepare::document(buf.full_text()?, &mut notes)?;
     let bytes = write(&doc, base, &mut notes, settings)?;
     Ok(Composed {
         bytes: Arc::new(bytes),

@@ -97,6 +97,22 @@ fn contents_roundtrip_and_target_semantics() -> Result<()> {
 }
 
 #[test]
+fn pdf_preview_and_default_export_prepare_the_same_document() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let markdown = "# 标题\n\n[TOC]\n\n## 公式\n\n\\( x^2 \\)\n\n![缺图](absent.png)\n";
+    let path = dir.path().join("默认.pdf");
+    let notes = convert::export(markdown, dir.path(), &path, Format::Pdf)?;
+    let preview = pdf::compose(&Buffer::new(markdown), dir.path(), PdfSettings::default())?;
+    assert!(!notes.is_empty());
+    assert_eq!(preview.notes, notes);
+    let other = dir.path().join("预览.pdf");
+    preview.save(&other, None)?;
+    assert_eq!(fs::read(&other)?, *preview.bytes);
+    assert_eq!(convert::import(&path)?.text, convert::import(&other)?.text);
+    Ok(())
+}
+
+#[test]
 fn contents_on_multiple_pages_restore_a_single_marker() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let mut md = String::from("[TOC]\n\n");

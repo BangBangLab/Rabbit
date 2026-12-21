@@ -1,7 +1,8 @@
 //! Recover formatting that is not exposed by docxleaf. Keep text from the
 //! current Word document. A suggested TeX spelling is accepted only if it
 //! reproduces the entire Office Math fragment byte for byte.
-pub(super) mod template;
+mod template;
+mod writer;
 use super::{
     archive::{Archive, xml},
     table_delimiter, word_cleanup,
@@ -15,6 +16,7 @@ use std::{
     collections::{HashMap, HashSet},
     ops::Range,
 };
+pub(super) use writer::write;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const M: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";

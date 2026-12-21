@@ -142,21 +142,22 @@ impl Job {
             "页码和识别选项仅适用于 PDF 输入。"
         );
         let mut notes = vec![];
-        let mut imported;
-        let (buf, base) = if needs_import(src) {
-            imported = if let Some(options) = pdf_input {
+        let (buf, images) = if needs_import(src) {
+            let mut imported = if let Some(options) = pdf_input {
                 super::pdf::PdfSource::open(src)?.import(src, options)?
             } else {
                 import(src)?
             };
+            let images = imported.images(src)?;
             notes.append(&mut imported.notes);
-            (
-                Buffer::new(std::mem::take(&mut imported.text)),
-                imported.base(src),
-            )
+            (Buffer::new(imported.text), images)
         } else {
-            (storage::open(src)?.buffer, storage::parent(src))
+            (
+                storage::open(src)?.buffer,
+                crate::assets::Images::new(storage::parent(src)),
+            )
         };
+        let base = images.resolver();
         let snippet = scope.select(buf)?;
         if let Some(settings) = settings {
             let mut result = super::pdf::compose(&snippet, base, settings)?;

@@ -19,6 +19,36 @@ fn name(root: &Path, url: &str) -> String {
 }
 
 #[test]
+fn imported_assets_remain_private_and_pinned_after_binding() -> Result<()> {
+    let directory = tempdir()?;
+    let source = directory.path().join("原稿.docx");
+    let mut imported = convert::Imported {
+        text: String::new(),
+        notes: vec![],
+        resources: None,
+    };
+    assert_eq!(imported.images(&source)?.root(), directory.path());
+    let private = assets::scratch()?;
+    let url = assets::store_png(private.path(), b"image bytes")?;
+    let stored = private.path().join(&url);
+    imported.resources = Some(private);
+    let images = imported.images(&source)?;
+    drop(imported);
+    assert_eq!(images.resolver().directory(&url).join(&url), stored);
+    assert!(
+        images
+            .resolver()
+            .directory("other.png")
+            .as_os_str()
+            .is_empty()
+    );
+    assert!(stored.is_file());
+    drop(images);
+    assert!(!stored.exists());
+    Ok(())
+}
+
+#[test]
 fn private_images_are_pinned_by_cloned_exports() -> Result<()> {
     let root = tempdir()?;
     let mut images = Images::new(root.path());

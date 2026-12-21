@@ -136,6 +136,7 @@ impl Tab {
         tab
     }
     pub fn imported(path: &Path, data: convert::Imported) -> Result<(Self, Vec<String>)> {
+        let images = data.images(path)?;
         let mut tab = Self::new(
             format!(
                 "{}.md",
@@ -144,11 +145,7 @@ impl Tab {
             Editor::new(Buffer::new(data.text), "\n", false),
         );
         tab.original = Some(path.to_owned());
-        if let Some(dir) = data.resources {
-            tab.images.attach(dir)?;
-        } else {
-            tab.images = assets::Images::new(storage::parent(path));
-        }
+        tab.images = images;
         tab.view.focused = false;
         Ok((tab, data.notes))
     }

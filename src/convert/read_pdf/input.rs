@@ -229,7 +229,7 @@ impl PdfSource {
         progress.report(PdfStage::Opening)?;
         let text = super::read(self, options, &mut notes, progress)?;
         progress.report(PdfStage::Finishing)?;
-        let data = convert::finish_import(path, text, notes)?;
+        let data = convert::import::finish_import(path, text, notes)?;
         progress.report(PdfStage::Finishing)?;
         Ok(data)
     }
