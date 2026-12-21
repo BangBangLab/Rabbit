@@ -377,7 +377,7 @@ pub const FOLD_ALL: Definition = command(
 pub const EXPAND_ALL: Definition = command(
     Cmd::AllSections(false),
     ph::CARET_DOWN,
-    "展开所有章节",
+    "展开所有章节与代码块",
     "expand all unfold",
 );
 

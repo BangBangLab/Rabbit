@@ -1,6 +1,7 @@
-//! Section folding and a per-document list of jump destinations. Neither
+//! Section and code folding and a per-document list of jump destinations. Neither
 //! operation changes the buffer or adds an undo step.
-use super::{Editor, Section, Selection};
+use super::{Buffer, Editor, Section, Selection};
+use crate::syntax::{Block, BlockKind};
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +14,7 @@ pub struct Destination {
 #[derive(Default)]
 pub struct Navigation {
     folded: Vec<Section>,
+    code: Vec<Section>,
     back: Vec<Visit>,
     forward: Vec<Visit>,
 }
@@ -98,23 +100,39 @@ impl Navigation {
 
     pub fn unfold_all(&mut self) {
         self.folded.clear();
+        self.code.clear();
     }
     pub fn fold_count(&self) -> usize {
-        self.folded.len()
+        self.folded.len() + self.code.len()
     }
 
-    pub(super) fn reveal(&mut self, sel: Selection, len: usize) {
+    /// Only honor the fold while the parser still recognizes the same fence.
+    pub fn code_folded(&self, block: &Block) -> bool {
+        block.closed
+            && matches!(block.kind, BlockKind::Code(_))
+            && self
+                .code
+                .binary_search_by_key(&block.start, |s| s.start)
+                .is_ok_and(|i| self.code[i].end == block.next)
+    }
+
+    pub(super) fn reveal(&mut self, sel: Selection, buf: &Buffer) {
         let r = sel.range();
-        let from = self
-            .folded
-            .partition_point(|s| s.end <= r.start && s.end != len);
-        let to = self.folded.partition_point(|s| s.body <= r.end);
-        if from < to {
-            self.folded.drain(from..to);
+        // A newline after a closing fence leaves an editable empty line.
+        let eof = r.start == buf.len();
+        let fence_end =
+            eof && !self.code.is_empty() && buf.byte(r.start.saturating_sub(1)) != Some(b'\n');
+        for (folds, include_end) in [(&mut self.folded, eof), (&mut self.code, fence_end)] {
+            let from =
+                folds.partition_point(|s| s.end < r.start || !include_end && s.end == r.start);
+            let to = folds.partition_point(|s| s.body <= r.end);
+            if from < to {
+                folds.drain(from..to);
+            }
         }
     }
 
-    pub(super) fn edit(&mut self, r: &Range<usize>, n: usize) {
+    pub(super) fn edit(&mut self, before: &Buffer, r: &Range<usize>, n: usize) {
         let delta = n as isize - r.len() as isize;
         let shift = |p: &mut usize| {
             if *p >= r.end {
@@ -126,15 +144,19 @@ impl Navigation {
         self.positions(shift);
         // Only folds entirely outside this change can be reused. Editing
         // a heading must never accidentally hide newly typed paragraphs.
-        let from = self.folded.partition_point(|s| s.end < r.start);
-        let to = self.folded.partition_point(|s| s.start <= r.end);
-        if from < to {
-            self.folded.drain(from..to);
-        }
-        for s in &mut self.folded[from..] {
-            shift(&mut s.start);
-            shift(&mut s.body);
-            shift(&mut s.end);
+        let next_line =
+            r.start < before.len() || before.byte(r.start.saturating_sub(1)) == Some(b'\n');
+        for (folds, after) in [(&mut self.folded, false), (&mut self.code, next_line)] {
+            let from = folds.partition_point(|s| s.end < r.start || after && s.end == r.start);
+            let to = folds.partition_point(|s| s.start <= r.end);
+            if from < to {
+                folds.drain(from..to);
+            }
+            for s in &mut folds[from..] {
+                shift(&mut s.start);
+                shift(&mut s.body);
+                shift(&mut s.end);
+            }
         }
     }
 }
@@ -157,6 +179,43 @@ impl Editor {
             self.sel = Selection::at(self.buf.line_from(s.start).end);
             self.last = None;
         }
+    }
+
+    /// Code folds are independent of heading folds. A chapter can be
+    /// collapsed and reopened without losing the reader's code preferences.
+    pub fn toggle_code_fold(&mut self, start: usize) -> bool {
+        let Some(block) = self
+            .syntax
+            .block(start)
+            .filter(|b| b.start == start && b.closed && matches!(b.kind, BlockKind::Code(_)))
+        else {
+            return false;
+        };
+        let collapsed = self.navigation.code_folded(block);
+        let folds = &mut self.navigation.code;
+        let from = folds.partition_point(|s| s.end <= start);
+        let to = folds.partition_point(|s| s.start < block.next);
+        folds.drain(from..to);
+        if !collapsed {
+            // Selecting a hidden fence, including its first line, reveals it.
+            folds.insert(
+                from,
+                Section {
+                    start,
+                    body: start,
+                    end: block.next,
+                },
+            );
+            let r = self.sel.range();
+            let at_end = r.start == self.buf.len()
+                && self.buf.byte(r.start.saturating_sub(1)) != Some(b'\n');
+            if r.end >= start && (r.start < block.next || at_end && block.next == r.start) {
+                self.sel = Selection::at(start);
+                self.visual = None;
+                self.last = None;
+            }
+        }
+        true
     }
 
     pub fn toggle_section(&mut self, pos: usize) -> bool {

@@ -30,7 +30,7 @@ impl Editor {
             anchor: self.buf.floor(anchor),
             head: self.buf.floor(head),
         };
-        self.navigation.reveal(self.sel, self.buf.len());
+        self.navigation.reveal(self.sel, &self.buf);
         self.last = None;
     }
     pub fn mov(&mut self, pos: usize, extend: bool) {

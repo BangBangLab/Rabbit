@@ -36,7 +36,7 @@ impl Editor {
             .retain_mut(|pair| pair.adjust(&range, text.len()));
         self.fields
             .retain_mut(|group| group.adjust(&range, text.len()));
-        self.navigation.edit(&range, text.len());
+        self.navigation.edit(&old, &range, text.len());
         let pos = range.start + text.len();
         self.update_index(old, range, text.len());
         self.sel = Selection::at(pos);

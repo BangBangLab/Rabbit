@@ -159,6 +159,7 @@ impl View {
                     }
                     signals.push(Signal::Context(at));
                 }
+                let folding = matches!(&target, Some((Action::FoldCode(_) | Action::Fold(_), _)));
                 if receives_input && pressed && self.scroll_drag.is_none() {
                     response.request_focus();
                     self.focused = true;
@@ -187,6 +188,13 @@ impl View {
                                     editor.mov(pos, false);
                                 }
                                 signals.push(Signal::Language);
+                                click = false;
+                            }
+                            Action::FoldCode(start) => {
+                                editor.toggle_code_fold(start);
+                                self.reveal = false;
+                                self.ensure = false;
+                                self.invalidate();
                                 click = false;
                             }
                             Action::Fold(p) => {
@@ -259,7 +267,8 @@ impl View {
                     }
                     pointer_changed = true;
                 }
-                if response.triple_clicked()
+                if !folding
+                    && response.triple_clicked()
                     && let Some(byte) = self.hit(at)
                 {
                     let l = editor.buf.line_at(byte);
@@ -269,7 +278,8 @@ impl View {
                     }
                     self.caret_changed();
                     pointer_changed = true;
-                } else if response.double_clicked()
+                } else if !folding
+                    && response.double_clicked()
                     && let Some(byte) = self.hit(at)
                 {
                     editor.select_word(byte);

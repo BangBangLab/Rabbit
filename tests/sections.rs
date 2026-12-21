@@ -267,3 +267,47 @@ fn repeated_moves_match_a_text_reference_and_a_fresh_index() {
         assert_structure(&editor);
     }
 }
+
+#[test]
+fn code_folds_survive_chapter_folding_and_shift_with_edits() {
+    let text = "# Heading\n\n~~~js\nlet x = 42;\n~~~\n\n# End\n";
+    let mut editor = Editor::text(text);
+    let at = text.find("~~~").unwrap();
+    assert!(editor.toggle_code_fold(at));
+    assert!(editor.toggle_section(0));
+    assert!(editor.toggle_section(0));
+    assert!(
+        editor
+            .navigation
+            .code_folded(editor.syntax.block(at).unwrap())
+    );
+    editor.replace(0..0, "intro\n");
+    assert!(
+        editor
+            .navigation
+            .code_folded(editor.syntax.block(at + 6).unwrap())
+    );
+    editor.replace(at + 6..at + 9, "");
+    assert_eq!(editor.navigation.fold_count(), 0);
+    for source in [
+        "~~~js\nno closing fence",
+        "~~~mermaid\nflowchart TD\n~~~",
+        "$$\nx=1\n$$",
+    ] {
+        assert!(!Editor::text(source).toggle_code_fold(0));
+    }
+}
+
+#[test]
+fn editing_after_a_closed_fence_keeps_the_fold_only_on_a_separate_line() {
+    for (suffix, count) in [("", 0), ("\n", 1), ("\r\nnext", 1)] {
+        let mut e = Editor::text(format!("~~~js\nlet x;\n~~~{suffix}"));
+        let after = e.syntax.block(0).unwrap().next;
+        assert!(e.toggle_code_fold(0));
+        e.replace(after..after, "text");
+        assert_eq!(e.navigation.fold_count(), count);
+        if count > 0 {
+            assert!(e.navigation.code_folded(e.syntax.block(0).unwrap()));
+        }
+    }
+}

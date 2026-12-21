@@ -30,6 +30,7 @@ use plain::CodeContext;
 pub enum Action {
     Toggle(usize),
     Fold(usize),
+    FoldCode(usize),
     Edit(usize),
     Media(usize, Arc<ArtKey>),
     Enlarge(Arc<ArtKey>, Option<usize>),
@@ -324,7 +325,7 @@ impl Engine<'_> {
             return fold.start;
         }
         if let Some(b) = self.edit.syntax.block(pos)
-            && self.collapsed(b)
+            && (self.collapsed(b) || !self.source && self.edit.navigation.code_folded(b))
         {
             b.start
         } else {

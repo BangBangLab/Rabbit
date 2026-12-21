@@ -82,11 +82,17 @@ impl Engine<'_> {
     pub(super) fn code(&mut self, l: &Line, row: &mut Row, b: &syntax::Block) {
         let z = self.zoom;
         let t = self.theme;
-        let opened = self.active(b.start, b.next.saturating_sub(1))
+        let folded = self.edit.navigation.code_folded(b);
+        let opened = !folded && self.active(b.start, b.next.saturating_sub(1))
             || !b.closed
             || matches!(b.kind, BlockKind::Math | BlockKind::Mermaid);
         let first = l.start == b.start;
         let last = l.next == b.next && b.closed;
+        if folded {
+            row.next = b.next;
+            row.last = b.next == self.edit.buf.len()
+                && self.edit.buf.byte(b.next.saturating_sub(1)) != Some(b'\n');
+        }
         if first && !opened {
             let lang = if let BlockKind::Code(language) = &b.kind {
                 language.as_ref()
@@ -119,15 +125,29 @@ impl Engine<'_> {
             row.label(15. * z, 17. * z, name, bold(12.5 * z), t.muted);
             row.paint.push(Paint::Icon(
                 pos2(26. * z + width, 17. * z),
-                ph::CARET_DOWN,
-                12. * z,
-                t.muted,
+                if folded {
+                    ph::CARET_RIGHT
+                } else {
+                    ph::CARET_DOWN
+                },
+                13. * z,
+                if folded { t.accent } else { t.muted },
             ));
-            let end = 40. * z + width;
+            let split = 16. * z + width;
+            let end = 39. * z + width;
             row.target(
-                bounds(6. * z, 0., end - 6. * z, row.height),
+                bounds(6. * z, 0., split - 6. * z, row.height),
                 Action::Language(b.start),
                 crate::app::Cmd::Language.tip("选择代码语言"),
+            );
+            row.target(
+                bounds(split, 0., end - split, row.height),
+                Action::FoldCode(b.start),
+                if folded {
+                    "展开代码块"
+                } else {
+                    "折叠代码块"
+                },
             );
             row.target(
                 bounds(end, 0., self.width - 42. * z - end, row.height),
@@ -154,10 +174,10 @@ impl Engine<'_> {
         let h = row.height;
         row.background(
             bounds(0., 0., self.width, h),
-            if first || last { 7 } else { 0 },
+            if !folded && (first || last) { 7 } else { 0 },
             t.code_bg,
         );
-        if first || last {
+        if !folded && (first || last) {
             row.background(
                 bounds(0., if first { h * 0.5 } else { 0. }, self.width, h * 0.5),
                 0,
@@ -187,7 +207,7 @@ impl Engine<'_> {
                 .push(Paint::Icon(copy.center(), ph::COPY, 16. * z, t.muted));
             row.target(copy, Action::Copy(b.body.clone()), "复制代码");
         }
-        if last {
+        if last || folded {
             row.height += 5. * z;
             if b.body.len() <= 96 * 1024 && matches!(b.kind, BlockKind::Math | BlockKind::Mermaid) {
                 self.picture(row, self.art_key(b), None, "");
