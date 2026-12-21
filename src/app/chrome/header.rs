@@ -1,7 +1,7 @@
 //! Document header, view switches and formatting toolbar.
 use super::{divider, line, menu_at};
-use crate::app::gallery;
 use crate::app::{Cmd, Menu, Rabbit, theme::*};
+use crate::app::{commands::catalog::*, gallery};
 use eframe::egui::*;
 use egui_phosphor::regular as ph;
 use rabbit_markdown::{
@@ -75,64 +75,7 @@ impl Rabbit {
             cmd = Some(menu_at(Menu::File, filename, false));
         }
 
-        p.rect_filled(mode, 9, t.code_bg);
-        for (i, (icon, name, tip)) in [
-            (ph::PENCIL_SIMPLE_LINE, "编辑", "所见即所得  Ctrl + /"),
-            (ph::CODE_SIMPLE, "源码", "Markdown 源码  Ctrl + /"),
-            (
-                ph::SIDEBAR_SIMPLE,
-                "分栏",
-                "左侧源码，右侧排版  Ctrl + Shift + /",
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let active = if tab.split.is_some() {
-                i == 2
-            } else {
-                i == usize::from(tab.view.source)
-            };
-            let part = (mode_width - 6.) / 3.;
-            let rect = bounds(
-                mode.left() + 3. + i as f32 * part,
-                mode.top() + 3.,
-                part,
-                28.,
-            );
-            let resp = hover(ui, ("mode", i), rect, tip);
-            if active {
-                p.rect_filled(
-                    rect.translate(vec2(0., 1.)),
-                    7,
-                    Color32::from_black_alpha(18),
-                );
-                p.rect_filled(rect, 7, t.panel);
-                stroke(p, rect, 7, t.border);
-            }
-            let c = if active {
-                t.accent
-            } else if resp.hovered() {
-                t.ink
-            } else {
-                t.minor
-            };
-            glyph(p, pos2(rect.center().x - 16., mid), icon, 16.5, c);
-            label(
-                p,
-                pos2(rect.center().x - 3., mid),
-                name,
-                if active { bold(13.) } else { font(13.) },
-                c,
-            );
-            if resp.clicked() {
-                if i == 2 {
-                    cmd = Some(Cmd::Split);
-                } else if !active {
-                    cmd = Some(Cmd::Single(i == 1));
-                }
-            }
-        }
+        cmd = self.mode_buttons(ui, t, mode).or(cmd);
 
         let more = bounds(right - 30., mid - 15., 30., 30.);
         if icon_button(ui, t, "main-menu", more, ph::DOTS_THREE, "更多", false) {
@@ -194,7 +137,7 @@ impl Rabbit {
             "save",
             save,
             ph::FLOPPY_DISK,
-            "保存  Ctrl + S",
+            &SAVE.cmd.tip("保存"),
             false,
         ) {
             cmd = Some(Cmd::Save);
@@ -208,13 +151,80 @@ impl Rabbit {
             "search",
             save.translate(vec2(-36., 0.)),
             ph::MAGNIFYING_GLASS,
-            "查找  Ctrl + F",
+            &FIND.cmd.tip("查找"),
             self.find.visible,
         ) {
             cmd = Some(Cmd::Find(false));
         }
         cmd
     }
+    fn mode_buttons(&self, ui: &Ui, t: Palette, mode: Rect) -> Option<Cmd> {
+        let mut cmd = None;
+        let tab = self.tab();
+        let mid = mode.center().y;
+        let p = ui.painter();
+        p.rect_filled(mode, 9, t.code_bg);
+        for (i, (icon, name, tip)) in [
+            (ph::PENCIL_SIMPLE_LINE, "编辑", SOURCE.cmd.tip("所见即所得")),
+            (ph::CODE_SIMPLE, "源码", SOURCE.cmd.tip("Markdown 源码")),
+            (
+                ph::SIDEBAR_SIMPLE,
+                "分栏",
+                SPLIT.cmd.tip("左侧源码，右侧排版"),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let active = if tab.split.is_some() {
+                i == 2
+            } else {
+                i == usize::from(tab.view.source)
+            };
+            let part = (mode.width() - 6.) / 3.;
+            let rect = bounds(
+                mode.left() + 3. + i as f32 * part,
+                mode.top() + 3.,
+                part,
+                28.,
+            );
+            let resp = hover(ui, ("mode", i), rect, &tip);
+            if active {
+                p.rect_filled(
+                    rect.translate(vec2(0., 1.)),
+                    7,
+                    Color32::from_black_alpha(18),
+                );
+                p.rect_filled(rect, 7, t.panel);
+                stroke(p, rect, 7, t.border);
+            }
+            let c = if active {
+                t.accent
+            } else if resp.hovered() {
+                t.ink
+            } else {
+                t.minor
+            };
+            glyph(p, pos2(rect.center().x - 16., mid), icon, 16.5, c);
+            label(
+                p,
+                pos2(rect.center().x - 3., mid),
+                name,
+                if active { bold(13.) } else { font(13.) },
+                c,
+            );
+            if resp.clicked() {
+                if i == 2 {
+                    cmd = Some(Cmd::Split);
+                } else if !active {
+                    cmd = Some(Cmd::Single(i == 1));
+                }
+            }
+        }
+
+        cmd
+    }
+
     pub(super) fn format_bar(&self, ui: &Ui, t: Palette, r: Rect) -> Option<Cmd> {
         let mut cmd = None;
         let p = ui.painter();
@@ -237,20 +247,20 @@ impl Rabbit {
         for (icon, tip, enabled, action) in [
             (
                 ph::ARROW_U_UP_LEFT,
-                "撤销  Ctrl + Z",
+                Cmd::Undo.tip("撤销"),
                 tab.edit.can_undo(),
                 Cmd::Undo,
             ),
             (
                 ph::ARROW_U_UP_RIGHT,
-                "重做  Ctrl + Y",
+                Cmd::Redo.tip("重做"),
                 tab.edit.can_redo(),
                 Cmd::Redo,
             ),
         ] {
             let rect = bounds(x, y - 15., step - 3., 30.);
             if enabled {
-                if icon_button(ui, t, tip, rect, icon, tip, false) {
+                if icon_button(ui, t, &tip, rect, icon, &tip, false) {
                     cmd = Some(action);
                 }
             } else {
@@ -277,52 +287,25 @@ impl Rabbit {
         }
         x += 82.;
         let tools = [
-            (ph::TEXT_B, "粗体  Ctrl + B", Cmd::Format(Format::Bold)),
-            (
-                ph::TEXT_ITALIC,
-                "斜体  Ctrl + I",
-                Cmd::Format(Format::Italic),
-            ),
-            (
-                ph::TEXT_UNDERLINE,
-                "下划线  Ctrl + U",
-                Cmd::Format(Format::Underline),
-            ),
-            (
-                ph::TEXT_STRIKETHROUGH,
-                "删除线  Ctrl + Shift + D",
-                Cmd::Format(Format::Strike),
-            ),
-            (ph::HIGHLIGHTER, "高亮", Cmd::Format(Format::Highlight)),
-            (
-                ph::CODE,
-                "行内代码  Ctrl + E",
-                Cmd::Format(Format::InlineCode),
-            ),
-            (ph::LIST_BULLETS, "无序列表", Cmd::Format(Format::Bullet)),
-            (ph::LIST_NUMBERS, "有序列表", Cmd::Format(Format::Number)),
-            (ph::LIST_CHECKS, "任务清单", Cmd::Format(Format::Task)),
-            (ph::QUOTES, "引用", Cmd::Format(Format::Quote)),
-            (ph::LINK, "链接  Ctrl + K", Cmd::Format(Format::Link)),
-            (ph::IMAGE, "本地图片", Cmd::InsertImage),
-            (ph::TABLE, "表格", Cmd::Format(Format::Table)),
-            (
-                ph::FUNCTION,
-                "公式模板与预览  Ctrl + Shift + I",
-                Cmd::Gallery(gallery::Kind::Equation),
-            ),
-            (
-                ph::FLOW_ARROW,
-                "图表模板与预览  Ctrl + Shift + G",
-                Cmd::Gallery(gallery::Kind::Diagram),
-            ),
-            (
-                ph::CODE_BLOCK,
-                "插入或取消代码块",
-                Cmd::Format(Format::Code),
-            ),
+            (BOLD, "粗体"),
+            (ITALIC, "斜体"),
+            (UNDERLINE, UNDERLINE.title),
+            (STRIKE, "删除线"),
+            (HIGHLIGHT, "高亮"),
+            (INLINE_CODE, INLINE_CODE.title),
+            (BULLET, BULLET.title),
+            (NUMBER, NUMBER.title),
+            (TASK, TASK.title),
+            (QUOTE, "引用"),
+            (LINK, "链接"),
+            (INSERT_IMAGE, "本地图片"),
+            (TABLE, "表格"),
+            (EQUATION, EQUATION.title),
+            (DIAGRAM, DIAGRAM.title),
+            (CODE, CODE.title),
         ];
-        for (i, (icon, tip, action)) in tools.into_iter().enumerate() {
+        for (i, (item, title)) in tools.into_iter().enumerate() {
+            let action = item.cmd;
             if matches!(i, 0 | 6 | 10) {
                 divider(p, x + 5., y - 8., 16., t.border);
                 x += 15.;
@@ -358,11 +341,11 @@ impl Rabbit {
             let rect = bounds(x, y - 15., step - 3., 30.);
             let table = matches!(action, Cmd::Format(Format::Table)) && tab.edit.in_table();
             let tip = if table {
-                "编辑表格、行列和对齐方式"
+                "编辑表格、行列和对齐方式".to_owned()
             } else {
-                tip
+                action.tip(title)
             };
-            if icon_button(ui, t, tip, rect, icon, tip, active || table) {
+            if icon_button(ui, t, &tip, rect, item.icon, &tip, active || table) {
                 cmd = Some(if table {
                     menu_at(Menu::Table, rect, true)
                 } else {

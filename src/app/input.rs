@@ -1,11 +1,7 @@
 //! Input priority is shared by the frame and keyboard adapters. Modal
 //! controls consume input before shortcuts, pointer events or file drops.
-use super::{Cmd, Menu, OpenMenu, Rabbit, gallery, view, viewer};
+use super::{Cmd, Menu, OpenMenu, Rabbit, commands::shortcuts, view, viewer};
 use eframe::egui::{Context, Event, Key, Ui};
-use rabbit_markdown::{
-    convert::Format as Export,
-    edit::{Format, LineCommand},
-};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Target {
@@ -93,82 +89,17 @@ impl Rabbit {
             } = ev
             {
                 let cmd = match *key {
-                    Key::ArrowLeft | Key::ArrowRight
-                        if m.alt && m.shift && !m.command && !self.find.visible =>
-                    {
-                        Some(Cmd::ChapterDepth(*key == Key::ArrowRight))
-                    }
-                    Key::ArrowLeft | Key::ArrowRight if m.alt && !m.command => {
-                        Some(Cmd::History(*key == Key::ArrowRight))
-                    }
-                    Key::OpenBracket | Key::OpenCurlyBracket if m.command && m.shift => {
-                        Some(Cmd::Fold)
-                    }
-                    Key::CloseBracket | Key::CloseCurlyBracket if m.command && m.shift => {
-                        Some(Cmd::AllSections(false))
-                    }
-                    Key::N if m.command => Some(Cmd::New),
-                    Key::V if m.command && m.shift && !self.find.visible => Some(Cmd::PastePlain),
-                    Key::C if m.command && m.shift && !self.find.visible => {
-                        Some(Cmd::CopyFormatted)
-                    }
-                    Key::D if m.command && m.alt => Some(Cmd::Compare),
-                    Key::D if m.command && !m.shift && !self.find.visible => {
-                        Some(Cmd::Lines(LineCommand::Duplicate))
-                    }
-                    Key::L if m.command && m.shift && !self.find.visible => Some(Cmd::Language),
-                    Key::L if m.command && !m.shift && !self.find.visible => {
-                        Some(Cmd::Lines(LineCommand::Select))
-                    }
-                    Key::ArrowUp | Key::ArrowDown
-                        if m.alt && m.shift && !m.command && !self.find.visible =>
-                    {
-                        Some(Cmd::MoveChapter(*key == Key::ArrowDown))
-                    }
-                    Key::ArrowUp | Key::ArrowDown if m.alt && !m.command && !self.find.visible => {
-                        Some(Cmd::Lines(if *key == Key::ArrowUp {
-                            LineCommand::Up
-                        } else {
-                            LineCommand::Down
-                        }))
-                    }
-                    Key::P if m.command && m.alt => Some(Cmd::PdfImport),
-                    Key::P if m.command && m.shift => Some(Cmd::Commands(false)),
-                    Key::F if m.command && m.shift => Some(Cmd::Workspace(true)),
-                    Key::E if m.command && m.shift => Some(Cmd::Workspace(false)),
-                    Key::O if m.command && m.shift => Some(Cmd::Commands(true)),
-                    Key::O if m.command => Some(Cmd::Open),
-                    Key::S if m.command => Some(if m.shift { Cmd::SaveAs } else { Cmd::Save }),
                     Key::W if m.command => Some(Cmd::Close(self.active)),
-                    Key::T if m.command && m.shift => Some(Cmd::ReopenClosed),
-                    Key::Q if m.command => Some(Cmd::Quit),
-                    Key::F if m.command => Some(Cmd::Find(false)),
-                    Key::H if m.command => Some(Cmd::Find(true)),
-                    Key::K if m.command && !m.shift && !self.find.visible => {
-                        Some(Cmd::Format(Format::Link))
-                    }
-                    Key::I if m.command && m.shift => Some(Cmd::Gallery(gallery::Kind::Equation)),
-                    Key::G if m.command && m.shift => Some(Cmd::Gallery(gallery::Kind::Diagram)),
-                    Key::G if m.command => Some(Cmd::Goto),
-                    Key::P if m.command => Some(Cmd::Export(Export::Pdf)),
-                    // Windows may report Shift + / as the logical '?' key.
-                    Key::Slash | Key::Questionmark if m.command && m.shift => Some(Cmd::Split),
-                    Key::F6 if self.tab().split.is_some() => Some(Cmd::Source),
-                    Key::Slash if m.command => Some(Cmd::Source),
-                    Key::Backslash if m.command => Some(Cmd::Sidebar),
                     Key::Tab if m.command => Some(Cmd::Switch(
                         (self.active + if m.shift { self.tabs.len() - 1 } else { 1 })
                             % self.tabs.len(),
                     )),
-                    Key::F1 => Some(Cmd::Help),
+                    Key::F6 if self.tab().split.is_some() => Some(Cmd::Source),
                     Key::F3 if !self.find.visible => {
                         self.find.repeat(&self.tabs[self.active].edit, m.shift);
                         return;
                     }
-                    Key::F8 => Some(Cmd::Focus),
-                    Key::F11 => Some(Cmd::Full),
-                    Key::F5 => Some(Cmd::Refresh),
-                    _ => None,
+                    _ => shortcuts::global(*key, *m, self.find.visible),
                 };
                 if let Some(cmd) = cmd {
                     self.apply(cmd);

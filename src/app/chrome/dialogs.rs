@@ -10,44 +10,92 @@ enum Answer {
     Discard,
 }
 
+fn group(commands: &[crate::app::Cmd]) -> String {
+    let mut last = "";
+    let mut result = String::new();
+    for cmd in commands {
+        let label = cmd.shortcut();
+        let (prefix, key) = label.rsplit_once(" + ").unwrap_or(("", label));
+        if !result.is_empty() {
+            result.push_str(" / ");
+        }
+        result.push_str(if prefix == last { key } else { label });
+        last = prefix;
+    }
+    result
+}
+
 fn keyboard_help(ui: &mut Ui, t: Palette, height: f32) {
-    const SHORTCUTS: &[(&str, &str)] = &[
-        ("新建 / 打开或导入", "Ctrl + N / O"),
-        ("保存 / 另存为", "Ctrl + S / Ctrl + Shift + S"),
-        ("重开已关闭文稿", "Ctrl + Shift + T"),
-        ("比较磁盘版本", "Ctrl + Alt + D"),
-        ("按页导入 PDF", "Ctrl + Alt + P"),
-        ("源码与排版分栏", "Ctrl + Shift + /"),
-        ("分栏时切换输入焦点", "F6"),
-        ("搜索命令 / 文档标题", "Ctrl + Shift + P / O"),
-        ("快速插入标题、表格、公式等", "在空行输入 /"),
-        ("快速打开 / 跨文件搜索", "Ctrl + Shift + E / F"),
-        ("返回 / 前进", "Alt + ← / →"),
-        ("选择行 / 复制到下一行", "Ctrl + L / D"),
-        ("带格式复制 / 粘贴纯文本", "Ctrl + Shift + C / V"),
-        ("上下移动行", "Alt + ↑ / ↓"),
-        ("上下移动章节", "Alt + Shift + ↑ / ↓"),
-        ("提升 / 降低章节级别", "Alt + Shift + ← / →"),
-        ("折叠或展开章节 / 展开全部", "Ctrl + Shift + [ / ]"),
-        ("预览与导出 PDF", "Ctrl + P"),
-        ("编辑与源码切换", "Ctrl + /"),
-        ("上一个 / 下一个文档", "Ctrl + Shift + Tab / Ctrl + Tab"),
-        ("查找 / 替换 / 跳转到行", "Ctrl + F / H / G"),
-        ("撤销 / 重做", "Ctrl + Z / Y"),
-        ("粗体 / 斜体 / 下划线", "Ctrl + B / I / U"),
-        ("标题级别", "Ctrl + 1 … 6"),
-        ("行内代码 / 手动分页", "Ctrl + E / Ctrl + Shift + Enter"),
-        ("链接 / 行内公式", "Ctrl + K / M"),
-        ("独立公式", "Ctrl + Shift + M"),
-        ("在表格单元格间移动", "Tab / Shift + Tab"),
-        ("在表格下方 / 上方插行", "Enter / Shift + Enter"),
-        ("公式模板 / 图表模板", "Ctrl + Shift + I / G"),
-        ("上一个 / 下一个匹配项", "Shift + F3 / F3"),
-        ("结束公式或代码块编辑", "Ctrl + Enter / Esc"),
-        ("放大公式、图表或图片", "Ctrl + 点击"),
-        ("打开链接", "Ctrl + 点击"),
-        ("侧栏 / 专注 / 全屏", "Ctrl + \\ / F8 / F11"),
-        ("放大 / 缩小 / 还原", "Ctrl + 加号 / 减号 / 0"),
+    use crate::app::Cmd;
+    use crate::app::commands::catalog::*;
+
+    let shortcuts = [
+        ("新建 / 打开或导入", group(&[NEW.cmd, OPEN.cmd])),
+        ("保存 / 另存为", group(&[SAVE.cmd, SAVE_AS.cmd])),
+        ("重开已关闭文稿", REOPEN_CLOSED.cmd.shortcut().into()),
+        ("比较磁盘版本", COMPARE.cmd.shortcut().into()),
+        ("按页导入 PDF", PDF_IMPORT.cmd.shortcut().into()),
+        ("源码与排版分栏", SPLIT.cmd.shortcut().into()),
+        ("分栏时切换输入焦点", "F6".into()),
+        (
+            "搜索命令 / 文档标题",
+            group(&[Cmd::Commands(false), HEADINGS.cmd]),
+        ),
+        ("快速插入标题、表格、公式等", "在空行输入 /".into()),
+        (
+            "快速打开 / 跨文件搜索",
+            group(&[QUICK_OPEN.cmd, WORKSPACE_SEARCH.cmd]),
+        ),
+        ("返回 / 前进", group(&[BACK.cmd, FORWARD.cmd])),
+        (
+            "选择行 / 复制到下一行",
+            group(&[SELECT_LINE.cmd, DUPLICATE_LINE.cmd]),
+        ),
+        (
+            "带格式复制 / 粘贴纯文本",
+            group(&[COPY_FORMATTED.cmd, PASTE_PLAIN.cmd]),
+        ),
+        ("上下移动行", group(&[LINE_UP.cmd, LINE_DOWN.cmd])),
+        ("上下移动章节", group(&[CHAPTER_UP.cmd, CHAPTER_DOWN.cmd])),
+        ("提升 / 降低章节级别", group(&[PROMOTE.cmd, DEMOTE.cmd])),
+        (
+            "折叠或展开章节 / 展开全部",
+            group(&[FOLD.cmd, EXPAND_ALL.cmd]),
+        ),
+        ("预览与导出 PDF", PDF.cmd.shortcut().into()),
+        ("编辑与源码切换", SOURCE.cmd.shortcut().into()),
+        (
+            "上一个 / 下一个文档",
+            "Ctrl + Shift + Tab / Ctrl + Tab".into(),
+        ),
+        (
+            "查找 / 替换 / 跳转到行",
+            group(&[FIND.cmd, REPLACE.cmd, GOTO.cmd]),
+        ),
+        ("撤销 / 重做", group(&[Cmd::Undo, Cmd::Redo])),
+        (
+            "粗体 / 斜体 / 下划线",
+            group(&[BOLD.cmd, ITALIC.cmd, UNDERLINE.cmd]),
+        ),
+        ("标题级别", "Ctrl + 1 … 6".into()),
+        (
+            "行内代码 / 手动分页",
+            group(&[INLINE_CODE.cmd, PAGE_BREAK.cmd]),
+        ),
+        ("链接 / 行内公式", group(&[LINK.cmd, INLINE_MATH.cmd])),
+        ("独立公式", MATH.cmd.shortcut().into()),
+        ("在表格单元格间移动", "Tab / Shift + Tab".into()),
+        ("在表格下方 / 上方插行", "Enter / Shift + Enter".into()),
+        ("公式模板 / 图表模板", group(&[EQUATION.cmd, DIAGRAM.cmd])),
+        ("上一个 / 下一个匹配项", "Shift + F3 / F3".into()),
+        ("结束公式或代码块编辑", "Ctrl + Enter / Esc".into()),
+        ("放大公式、图表或图片", "Ctrl + 点击".into()),
+        ("打开链接", "Ctrl + 点击".into()),
+        (
+            "侧栏 / 专注 / 全屏",
+            group(&[SIDEBAR.cmd, FOCUS.cmd, FULL.cmd]),
+        ),
+        ("放大 / 缩小 / 还原", "Ctrl + 加号 / 减号 / 0".into()),
     ];
     ScrollArea::vertical()
         .max_height(height.max(135.))
@@ -56,7 +104,7 @@ fn keyboard_help(ui: &mut Ui, t: Palette, height: f32) {
                 .num_columns(2)
                 .spacing(vec2(32., 10.))
                 .show(ui, |ui| {
-                    for &(title, key) in SHORTCUTS {
+                    for (title, key) in shortcuts {
                         ui.label(title);
                         ui.label(RichText::new(key).font(mono(13.)).color(t.accent));
                         ui.end_row();

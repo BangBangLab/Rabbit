@@ -1,38 +1,7 @@
 //! Text input, clipboard events, shortcuts and IME composition on the
 //! active side of a document. Both pane modes use the same Editor.
 use super::*;
-
-fn format_shortcut(key: Key, shift: bool) -> Option<Format> {
-    Some(match key {
-        Key::B => Format::Bold,
-        Key::I => Format::Italic,
-        Key::U => Format::Underline,
-        Key::K => {
-            if shift {
-                Format::Image
-            } else {
-                Format::Link
-            }
-        }
-        Key::D if shift => Format::Strike,
-        Key::E => Format::InlineCode,
-        Key::M => {
-            if shift {
-                Format::Math
-            } else {
-                Format::InlineMath
-            }
-        }
-        Key::Enter if shift => Format::PageBreak,
-        Key::Num1 => Format::Heading(1),
-        Key::Num2 => Format::Heading(2),
-        Key::Num3 => Format::Heading(3),
-        Key::Num4 => Format::Heading(4),
-        Key::Num5 => Format::Heading(5),
-        Key::Num6 => Format::Heading(6),
-        _ => return None,
-    })
-}
+use crate::app::commands::shortcuts;
 
 impl View {
     pub fn copy(editor: &mut Editor, ctx: &Context, cut: bool) -> Option<Signal> {
@@ -63,6 +32,154 @@ impl View {
         }
         None
     }
+    fn quick_key(&mut self, ctx: &Context, editor: &mut Editor, event: &Event) -> bool {
+        if let Some(picker) = &mut self.quick
+            && self.ime.is_empty()
+            && let Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = event
+        {
+            match key {
+                Key::Tab if picker.is_math() && !modifiers.command && !modifiers.alt => {
+                    self.quick.take().unwrap().insert(editor);
+                    self.caret_changed();
+                    return true;
+                }
+                Key::ArrowUp | Key::ArrowDown | Key::Tab
+                    if !modifiers.command && !modifiers.alt =>
+                {
+                    picker.step(*key == Key::ArrowUp || *key == Key::Tab && modifiers.shift);
+                    ctx.request_repaint();
+                    return true;
+                }
+                Key::Enter if !modifiers.command && !modifiers.shift && !modifiers.alt => {
+                    self.quick.take().unwrap().insert(editor);
+                    self.caret_changed();
+                    return true;
+                }
+                Key::Escape => {
+                    self.quick = None;
+                    return true;
+                }
+                Key::Backspace => {}
+                _ if modifiers.command
+                    || matches!(
+                        key,
+                        Key::ArrowLeft
+                            | Key::ArrowRight
+                            | Key::Home
+                            | Key::End
+                            | Key::Enter
+                            | Key::PageUp
+                            | Key::PageDown
+                            | Key::Delete
+                    ) =>
+                {
+                    self.quick = None;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Return true for keys that already handled caret movement or focus.
+    fn input_key(
+        &mut self,
+        editor: &mut Editor,
+        key: Key,
+        m: Modifiers,
+        signals: &mut Vec<Signal>,
+    ) -> bool {
+        let cmd = m.command;
+        let shift = m.shift;
+        // Apply inline so adjacent text and IME events see the new selection.
+        if cmd && let Some(format) = shortcuts::formatting(key, shift) {
+            if let Err(message) = self.apply_format(editor, format) {
+                signals.push(Signal::Notice(message.into()));
+            }
+            return true;
+        }
+        match key {
+            Key::Z if cmd && !shift => editor.undo(),
+            Key::Y if cmd => editor.redo(),
+            Key::Z if cmd && shift => editor.redo(),
+            Key::A if cmd => {
+                editor.select_all();
+                self.blink = -1.;
+                return true;
+            }
+            Key::ArrowLeft | Key::ArrowRight if !m.alt => {
+                editor.horizontal(key == Key::ArrowRight, cmd, shift)
+            }
+            Key::ArrowUp | Key::ArrowDown => {
+                self.vertical(editor, key == Key::ArrowDown, shift);
+                return true;
+            }
+            Key::Home | Key::End => {
+                self.home_end(editor, key == Key::End, cmd, shift);
+                return true;
+            }
+            Key::PageUp | Key::PageDown => {
+                self.page(key == Key::PageDown, shift);
+                return true;
+            }
+            Key::Backspace | Key::Delete => editor.delete(key == Key::Delete, cmd),
+            Key::Enter if cmd && !self.source => {
+                if let Some(b) = editor.syntax.block(editor.sel.head) {
+                    let end = b.next;
+                    if end == editor.buf.len()
+                        && editor.buf.byte(end.saturating_sub(1)) != Some(b'\n')
+                    {
+                        editor.replace(end..end, editor.newline);
+                    } else {
+                        editor.mov(end, false);
+                    }
+                    self.reveal = false;
+                    self.ensure = true;
+                    return true;
+                } else {
+                    editor.enter(false);
+                }
+            }
+            Key::Enter if !self.source && editor.in_table() => {
+                if let Err(e) = editor.table_action(if shift {
+                    TableAction::Above
+                } else {
+                    TableAction::Below
+                }) {
+                    signals.push(Signal::Notice(e.into()));
+                }
+            }
+            Key::Enter if self.source && !shift && editor.enter_code() => {}
+            Key::Enter => editor.enter(shift || self.source),
+            Key::Tab if editor.math_step(shift) => {}
+            Key::Tab => {
+                if self.source || !editor.table_next(shift) && (shift || !editor.indent_list()) {
+                    editor.indent(shift);
+                }
+            }
+            Key::Escape => {
+                editor.dismiss_math_fields();
+                if !editor.sel.empty() {
+                    editor.mov(editor.sel.head, false);
+                }
+                self.reveal = false;
+                self.focused = false;
+                self.invalidate();
+                return true;
+            }
+            Key::Equals | Key::Plus if cmd => signals.push(Signal::Zoom(1)),
+            Key::Minus if cmd => signals.push(Signal::Zoom(-1)),
+            Key::Num0 if cmd => signals.push(Signal::Zoom(0)),
+            _ => {}
+        }
+        false
+    }
+
     pub fn input(
         &mut self,
         ctx: &Context,
@@ -79,55 +196,8 @@ impl View {
         for event in events {
             let sel = editor.sel;
             let rev = editor.revision;
-            if let Some(picker) = &mut self.quick
-                && self.ime.is_empty()
-                && let Event::Key {
-                    key,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } = event
-            {
-                match key {
-                    Key::Tab if picker.is_math() && !modifiers.command && !modifiers.alt => {
-                        self.quick.take().unwrap().insert(editor);
-                        self.caret_changed();
-                        continue;
-                    }
-                    Key::ArrowUp | Key::ArrowDown | Key::Tab
-                        if !modifiers.command && !modifiers.alt =>
-                    {
-                        picker.step(*key == Key::ArrowUp || *key == Key::Tab && modifiers.shift);
-                        ctx.request_repaint();
-                        continue;
-                    }
-                    Key::Enter if !modifiers.command && !modifiers.shift && !modifiers.alt => {
-                        self.quick.take().unwrap().insert(editor);
-                        self.caret_changed();
-                        continue;
-                    }
-                    Key::Escape => {
-                        self.quick = None;
-                        continue;
-                    }
-                    Key::Backspace => {}
-                    _ if modifiers.command
-                        || matches!(
-                            key,
-                            Key::ArrowLeft
-                                | Key::ArrowRight
-                                | Key::Home
-                                | Key::End
-                                | Key::Enter
-                                | Key::PageUp
-                                | Key::PageDown
-                                | Key::Delete
-                        ) =>
-                    {
-                        self.quick = None;
-                    }
-                    _ => {}
-                }
+            if self.quick_key(ctx, editor, event) {
+                continue;
             }
             match event {
                 Event::Copy => {
@@ -215,92 +285,8 @@ impl View {
                     pressed: true,
                     modifiers: m,
                     ..
-                } if self.ime.is_empty() => {
-                    let cmd = m.command;
-                    let shift = m.shift;
-                    // Apply inline so adjacent text and IME events see the new selection.
-                    if cmd && let Some(format) = format_shortcut(*key, shift) {
-                        if let Err(message) = self.apply_format(editor, format) {
-                            signals.push(Signal::Notice(message.into()));
-                        }
-                        continue;
-                    }
-                    match *key {
-                        Key::Z if cmd && !shift => editor.undo(),
-                        Key::Y if cmd => editor.redo(),
-                        Key::Z if cmd && shift => editor.redo(),
-                        Key::A if cmd => {
-                            editor.select_all();
-                            self.blink = -1.;
-                            continue;
-                        }
-                        Key::ArrowLeft | Key::ArrowRight if !m.alt => {
-                            editor.horizontal(*key == Key::ArrowRight, cmd, shift)
-                        }
-                        Key::ArrowUp | Key::ArrowDown => {
-                            self.vertical(editor, *key == Key::ArrowDown, shift);
-                            continue;
-                        }
-                        Key::Home | Key::End => {
-                            self.home_end(editor, *key == Key::End, cmd, shift);
-                            continue;
-                        }
-                        Key::PageUp | Key::PageDown => {
-                            self.page(*key == Key::PageDown, shift);
-                            continue;
-                        }
-                        Key::Backspace | Key::Delete => editor.delete(*key == Key::Delete, cmd),
-                        Key::Enter if cmd && !self.source => {
-                            if let Some(b) = editor.syntax.block(editor.sel.head) {
-                                let end = b.next;
-                                if end == editor.buf.len()
-                                    && editor.buf.byte(end.saturating_sub(1)) != Some(b'\n')
-                                {
-                                    editor.replace(end..end, editor.newline);
-                                } else {
-                                    editor.mov(end, false);
-                                }
-                                self.reveal = false;
-                                self.ensure = true;
-                                continue;
-                            } else {
-                                editor.enter(false);
-                            }
-                        }
-                        Key::Enter if !self.source && editor.in_table() => {
-                            if let Err(e) = editor.table_action(if shift {
-                                TableAction::Above
-                            } else {
-                                TableAction::Below
-                            }) {
-                                signals.push(Signal::Notice(e.into()));
-                            }
-                        }
-                        Key::Enter if self.source && !shift && editor.enter_code() => {}
-                        Key::Enter => editor.enter(shift || self.source),
-                        Key::Tab if editor.math_step(shift) => {}
-                        Key::Tab => {
-                            if self.source
-                                || !editor.table_next(shift) && (shift || !editor.indent_list())
-                            {
-                                editor.indent(shift);
-                            }
-                        }
-                        Key::Escape => {
-                            editor.dismiss_math_fields();
-                            if !editor.sel.empty() {
-                                editor.mov(editor.sel.head, false);
-                            }
-                            self.reveal = false;
-                            self.focused = false;
-                            self.invalidate();
-                            continue;
-                        }
-                        Key::Equals | Key::Plus if cmd => signals.push(Signal::Zoom(1)),
-                        Key::Minus if cmd => signals.push(Signal::Zoom(-1)),
-                        Key::Num0 if cmd => signals.push(Signal::Zoom(0)),
-                        _ => {}
-                    }
+                } if self.ime.is_empty() && self.input_key(editor, *key, *m, &mut signals) => {
+                    continue;
                 }
                 _ => {}
             }

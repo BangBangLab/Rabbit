@@ -53,7 +53,7 @@ impl Rabbit {
                 self.colors_popup(ui, t);
                 return;
             }
-            let entries = self.entries(menu.kind);
+            let entries = self.entries(menu);
             let mut chosen = None;
             let rect = menu_rect(screen, menu, entries.len());
             let id = Id::unique(("popup", menu.kind));

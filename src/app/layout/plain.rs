@@ -127,7 +127,7 @@ impl Engine<'_> {
             row.target(
                 bounds(6. * z, 0., end - 6. * z, row.height),
                 Action::Language(b.start),
-                "选择代码语言  Ctrl + Shift + L",
+                crate::app::Cmd::Language.tip("选择代码语言"),
             );
             row.target(
                 bounds(end, 0., self.width - 42. * z - end, row.height),
@@ -179,7 +179,7 @@ impl Engine<'_> {
                 row.target(
                     area,
                     Action::Language(b.start),
-                    "选择代码语言  Ctrl + Shift + L",
+                    crate::app::Cmd::Language.tip("选择代码语言"),
                 );
             }
             let copy = bounds(self.width - 37. * z, (h - 28. * z) * 0.5, 32. * z, 28. * z);

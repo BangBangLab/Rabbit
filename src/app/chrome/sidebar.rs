@@ -59,7 +59,7 @@ impl Rabbit {
             "side-toggle",
             bounds(right - 27., y + 16., 30., 30.),
             ph::SIDEBAR_SIMPLE,
-            "收起侧栏  Ctrl + \\",
+            &Cmd::Sidebar.tip("收起侧栏"),
             false,
         ) {
             cmd = Some(Cmd::Sidebar);
@@ -71,7 +71,7 @@ impl Rabbit {
             bounds(left, y + 67., half, 35.),
             "新建",
             ph::PLUS,
-            "新建文档  Ctrl + N",
+            &Cmd::New.tip("新建文档"),
             true,
         ) {
             cmd = Some(Cmd::New);
@@ -82,7 +82,7 @@ impl Rabbit {
             bounds(left + half + 9., y + 67., half, 35.),
             "打开",
             ph::FOLDER_OPEN,
-            "打开文档或导入文件  Ctrl + O",
+            &Cmd::Open.tip("打开文档或导入文件"),
             false,
         ) {
             cmd = Some(Cmd::Open);
@@ -93,7 +93,11 @@ impl Rabbit {
                 ui,
                 "workspace-root",
                 r,
-                &format!("{}\n快速打开文稿  Ctrl + Shift + E", root.display()),
+                &format!(
+                    "{}\n{}",
+                    root.display(),
+                    Cmd::Workspace(false).tip("快速打开文稿")
+                ),
             );
             if resp.hovered() {
                 p.rect_filled(r, 7, t.hover);
@@ -161,7 +165,7 @@ impl Rabbit {
             "workspace-switch",
             bounds(right - 78., dy - 12., 26., 25.),
             ph::FILES,
-            "按文件名查找  Ctrl + Shift + E",
+            &Cmd::Workspace(false).tip("按文件名查找"),
             false,
         ) {
             cmd = Some(Cmd::Workspace(false));
@@ -172,7 +176,7 @@ impl Rabbit {
             "workspace-find",
             bounds(right - 51., dy - 12., 26., 25.),
             ph::MAGNIFYING_GLASS,
-            "跨文件搜索正文  Ctrl + Shift + F",
+            &Cmd::Workspace(true).tip("跨文件搜索正文"),
             false,
         ) {
             cmd = Some(Cmd::Workspace(true));
@@ -299,7 +303,7 @@ impl Rabbit {
             "outline-jump",
             bounds(right - 24., line_y + 13., 26., 26.),
             ph::LIST_DASHES,
-            "搜索标题  Ctrl + Shift + O",
+            &Cmd::Commands(true).tip("搜索标题"),
             false,
         ) {
             cmd = Some(Cmd::Commands(true));
@@ -423,7 +427,7 @@ impl Rabbit {
             "help",
             bounds(left + 34., fy - 15., 30., 30.),
             ph::QUESTION,
-            "帮助与快捷键  F1",
+            &Cmd::Help.tip("帮助与快捷键"),
             false,
         ) {
             cmd = Some(Cmd::Help);

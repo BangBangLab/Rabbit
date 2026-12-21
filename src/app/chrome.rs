@@ -225,7 +225,7 @@ impl Rabbit {
                 "exit-focus",
                 r,
                 ph::CORNERS_IN,
-                "退出专注模式  F8",
+                &Cmd::Focus.tip("退出专注模式"),
                 false,
             ) {
                 cmd = Some(Cmd::Focus);
@@ -252,7 +252,12 @@ impl Rabbit {
         if self.dialog.is_none()
             && let Some(mut picker) = self.commands.take()
         {
-            let (close, selected) = picker.show(self, t, ui);
+            let context = super::commands::Context {
+                tab: self.tab(),
+                prefs: &self.prefs,
+                loads_images: self.loads_images(),
+            };
+            let (close, selected) = picker.show(context, t, ui);
             if !close {
                 self.commands = Some(picker);
             } else if let Some(cmd) = selected {

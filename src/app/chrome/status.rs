@@ -189,7 +189,7 @@ impl Rabbit {
             "focus",
             focus,
             ph::CORNERS_OUT,
-            "专注模式  F8",
+            &Cmd::Focus.tip("专注模式"),
             false,
         ) {
             cmd = Some(Cmd::Focus);

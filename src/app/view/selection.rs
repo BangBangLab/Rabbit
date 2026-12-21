@@ -3,17 +3,13 @@ use rabbit_markdown::syntax::BlockKind;
 
 const FORMAT_LIMIT: usize = 16 * 1024 * 1024;
 const ACTIONS: [(Format, &str, &str); 7] = [
-    (Format::Bold, ph::TEXT_B, "粗体  Ctrl + B"),
-    (Format::Italic, ph::TEXT_ITALIC, "斜体  Ctrl + I"),
-    (Format::Underline, ph::TEXT_UNDERLINE, "下划线  Ctrl + U"),
-    (
-        Format::Strike,
-        ph::TEXT_STRIKETHROUGH,
-        "删除线  Ctrl + Shift + D",
-    ),
+    (Format::Bold, ph::TEXT_B, "粗体"),
+    (Format::Italic, ph::TEXT_ITALIC, "斜体"),
+    (Format::Underline, ph::TEXT_UNDERLINE, "下划线"),
+    (Format::Strike, ph::TEXT_STRIKETHROUGH, "删除线"),
     (Format::Highlight, ph::HIGHLIGHTER, "高亮"),
-    (Format::InlineCode, ph::CODE, "行内代码  Ctrl + E"),
-    (Format::Link, ph::LINK, "链接  Ctrl + K"),
+    (Format::InlineCode, ph::CODE, "行内代码"),
+    (Format::Link, ph::LINK, "链接"),
 ];
 
 impl View {
@@ -173,7 +169,7 @@ impl View {
                 ("selection-tool", i),
                 b,
                 icon,
-                tip,
+                &crate::app::Cmd::Format(style).tip(tip),
                 styles.contains(&style),
             ) {
                 clicked = Some(style);

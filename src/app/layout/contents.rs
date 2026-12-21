@@ -50,7 +50,11 @@ impl Engine<'_> {
                 16. * z,
                 t.minor,
             ));
-            row.target(search, Action::Contents, "搜索全部标题  Ctrl + Shift + O");
+            row.target(
+                search,
+                Action::Contents,
+                crate::app::Cmd::Commands(true).tip("搜索全部标题"),
+            );
         }
         row.paint.push(Paint::Fill(
             bounds(15. * z, 42. * z, w - 30. * z, 1.),
@@ -117,7 +121,7 @@ impl Engine<'_> {
             row.target(
                 bounds(10. * z, y - step / 2., w - 20. * z, step),
                 Action::Contents,
-                "搜索全部标题  Ctrl + Shift + O",
+                crate::app::Cmd::Commands(true).tip("搜索全部标题"),
             );
         }
     }
