@@ -1,11 +1,12 @@
 //! Rasterize the actual embedded PDF page on demand. Never allocate an
 //! all-pages atlas, even when the document has thousands of pages.
 use super::*;
-use anyhow::ensure;
+use anyhow::{anyhow, ensure};
 use hayro::{
     PixmapSettings, RenderCache, RenderSettings, hayro_interpret::InterpreterSettings,
     hayro_syntax::Pdf,
 };
+use std::sync::Arc;
 
 pub struct Preview {
     pub at: usize,

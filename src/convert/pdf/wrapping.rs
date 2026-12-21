@@ -2,6 +2,7 @@
 //! break, including a byte offset if neighbouring words share a text run.
 //! Moving a suffix preserves text formatting, link targets and inline art.
 use super::*;
+use unicode_segmentation::UnicodeSegmentation;
 
 const OPEN: &str = "「『（〔［｛【〖〘〚《〈“‘﹁﹃([{￥$£¥€";
 const CLOSE: &str = "、。，．？！：；…）〕］｝】〗〙〛》〉”’」』﹂﹄ー〜～％‰℃℉°.,;:!?)]}%";

@@ -1,6 +1,9 @@
 //! Emit a paginated display list, annotations, tags and vector graphics.
 //! Layout has already assigned all page numbers and internal destinations.
-use super::{Draw, Graphic, Ink, LIGHT, LINE, Layout, MARK, contents, outline, structure, tasks};
+use super::{
+    Bookmark, Draw, Graphic, Ink, LIGHT, LINE, Layout, MARK, Page, Style, Typeface, contents,
+    outline, structure, tasks,
+};
 use anyhow::{Context, Result, anyhow};
 use krilla::{
     Document,
@@ -11,10 +14,211 @@ use krilla::{
     geom::{PathBuilder, Point, Rect, Size, Transform},
     page::PageSettings,
     paint::Fill,
+    surface::Surface,
     tagging::{Artifact, ContentTag, NaiveRgbColor, SpanTag, Tag, TagGroup, TextDecorationType},
     text::TextDirection,
 };
 use krilla_svg::{SurfaceExt, SvgSettings};
+
+fn fill([r, g, b]: Ink) -> Option<Fill> {
+    Some(Fill {
+        paint: rgb::Color::new(r, g, b).into(),
+        ..Default::default()
+    })
+}
+
+fn task_marker(surface: &mut Surface<'_>, task: &tasks::Task, interactive: bool) -> TagGroup {
+    let marker = if task.checked { "[x]" } else { "[ ]" };
+    let mut group = TagGroup::new(Tag::Span);
+    group.push(surface.start_tagged(ContentTag::Span(
+        SpanTag::empty().with_actual_text(Some(marker)),
+    )));
+    let scale = task.side / 16.;
+    // A form editor may regenerate a transparent Off
+    // appearance. A static tick underneath would still
+    // be visible after the reader unchecked the box.
+    let paint_tick = !interactive && task.checked;
+    tasks::shape(paint_tick, |color, outline| {
+        let mut path = PathBuilder::new();
+        for (i, &(x, y)) in outline.iter().enumerate() {
+            let (x, y) = (task.x + x * scale, task.top + y * scale);
+            if i == 0 {
+                path.move_to(x, y);
+            } else {
+                path.line_to(x, y);
+            }
+        }
+        path.close();
+        surface.set_fill(fill(color));
+        if let Some(shape) = path.finish() {
+            surface.draw_path(&shape);
+        }
+    });
+    surface.end_tagged();
+    group
+}
+
+fn text(
+    surface: &mut Surface<'_>,
+    font: &Typeface<'_>,
+    x: f32,
+    y: f32,
+    s: &str,
+    style: Style,
+) -> TagGroup {
+    let mut group = if style.link.is_some() {
+        TagGroup::new(Tag::Link)
+    } else if style.reference {
+        TagGroup::new(Tag::Reference)
+    } else if style.heading > 0 {
+        TagGroup::new(Tag::Span)
+    } else if style.code {
+        TagGroup::new(Tag::Code)
+    } else if style.highlight || style.rise != 0. || style.strike || style.underline {
+        TagGroup::new(
+            Tag::Span
+                .with_background_color(
+                    style
+                        .highlight
+                        .then(|| NaiveRgbColor::new(MARK[0], MARK[1], MARK[2])),
+                )
+                .with_baseline_shift((style.rise != 0.).then_some(style.rise))
+                .with_text_decoration_type(if style.underline {
+                    Some(TextDecorationType::Underline)
+                } else {
+                    style.strike.then_some(TextDecorationType::LineThrough)
+                }),
+        )
+    } else if style.italic {
+        TagGroup::new(Tag::Em)
+    } else if style.face == 1 && !style.header_cell {
+        TagGroup::new(Tag::Strong)
+    } else {
+        TagGroup::new(Tag::Span)
+    };
+    group.push(surface.start_tagged(ContentTag::Span(SpanTag::empty())));
+    surface.set_fill(fill(style.color));
+    let at = if style.italic {
+        surface.push_transform(&Transform::from_row(1., 0., -0.19, 1., x, y));
+        Point::from_xy(0., 0.)
+    } else {
+        Point::from_xy(x, y)
+    };
+    surface.draw_text(
+        at,
+        font.font.clone(),
+        style.size,
+        s,
+        false,
+        TextDirection::Auto,
+    );
+    if style.italic {
+        surface.pop();
+    }
+    surface.end_tagged();
+    group
+}
+
+fn graphic(
+    surface: &mut Surface<'_>,
+    tags: &mut structure::Tags,
+    origin: (f32, f32),
+    size: Size,
+    img: Graphic,
+) -> Result<()> {
+    let (x, y) = origin;
+    surface.push_transform(&Transform::from_translate(x, y));
+    match img {
+        Graphic::Raster(img, alt) => {
+            let mut group = TagGroup::new(Tag::Figure(Some(alt.clone())));
+            group.push(
+                surface.start_tagged(ContentTag::Span(SpanTag::empty().with_alt_text(Some(&alt)))),
+            );
+            surface.draw_image(img, size);
+            surface.end_tagged();
+            tags.push(group);
+        }
+        Graphic::Vector(tree, text, math) => {
+            let mut group = if math {
+                TagGroup::new(Tag::Formula(Some(text.clone())))
+            } else {
+                TagGroup::new(Tag::Figure(Some("Mermaid 图表".into())))
+            };
+            group.push(surface.start_tagged(ContentTag::Span(
+                SpanTag::empty().with_actual_text(Some(&text)),
+            )));
+            let drawn = surface.draw_svg(
+                &tree,
+                size,
+                SvgSettings {
+                    embed_text: false,
+                    ..SvgSettings::default()
+                },
+            );
+            surface.end_tagged();
+            tags.push(group);
+            drawn.context("无法绘制 PDF 矢量图形")?;
+        }
+    }
+    surface.pop();
+    Ok(())
+}
+
+fn margins(
+    surface: &mut Surface<'_>,
+    page: Page,
+    font: &Typeface<'_>,
+    bookmarks: &[Bookmark],
+    idx: usize,
+    total: usize,
+) {
+    if page.options.header
+        && let Some(first) = bookmarks.first()
+    {
+        let mut width = 0.;
+        let mut title = String::new();
+        for c in first.title.chars() {
+            width += font.advance(c).unwrap_or(1.) * 8.5;
+            if width > page.right - page.left - 12. {
+                title.push('…');
+                break;
+            }
+            title.push(c);
+        }
+        surface.start_tagged(ContentTag::Artifact(Artifact::default()));
+        surface.set_fill(fill(LIGHT));
+        surface.draw_text(
+            Point::from_xy(page.left, page.top * 0.55),
+            font.font.clone(),
+            8.5,
+            &title,
+            false,
+            TextDirection::Auto,
+        );
+        surface.end_tagged();
+    }
+    if page.options.numbers && total > 1 {
+        let number = format!("{} / {total}", idx + 1);
+        let advance = number
+            .chars()
+            .map(|c| font.advance(c).unwrap_or(1.) * 8.5)
+            .sum::<f32>();
+        surface.start_tagged(ContentTag::Artifact(Artifact::default()));
+        surface.set_fill(fill(LIGHT));
+        surface.draw_text(
+            Point::from_xy(
+                (page.width - advance) / 2.,
+                page.height - (page.height - page.bottom) * 0.45,
+            ),
+            font.font.clone(),
+            8.5,
+            &number,
+            false,
+            TextDirection::Auto,
+        );
+        surface.end_tagged();
+    }
+}
 
 impl Layout<'_> {
     pub(super) fn finish(self) -> Result<Vec<u8>> {
@@ -26,12 +230,6 @@ impl Layout<'_> {
             doc.set_outline(outline(&self.bookmarks));
         }
         doc.set_metadata(meta);
-        let fill = |[r, g, b]: Ink| {
-            Some(Fill {
-                paint: rgb::Color::new(r, g, b).into(),
-                ..Default::default()
-            })
-        };
         let total = self.pages.len();
         let mut checks = Vec::new();
         let destinations = contents::targets(&self.links, &self.bookmarks);
@@ -61,35 +259,9 @@ impl Layout<'_> {
                 match draw {
                     Draw::Structure(op) => tags.step(op),
                     Draw::Task(task) => {
-                        let marker = if task.checked { "[x]" } else { "[ ]" };
-                        let mut group = TagGroup::new(Tag::Span);
-                        group.push(surface.start_tagged(ContentTag::Span(
-                            SpanTag::empty().with_actual_text(Some(marker)),
-                        )));
-                        let scale = task.side / 16.;
-                        // A form editor may regenerate a transparent Off
-                        // appearance. A static tick underneath would still
-                        // be visible after the reader unchecked the box.
-                        let paint_tick = !self.page.options.interactive_tasks && task.checked;
-                        tasks::shape(paint_tick, |color, outline| {
-                            let mut path = PathBuilder::new();
-                            for (i, &(x, y)) in outline.iter().enumerate() {
-                                let (x, y) = (task.x + x * scale, task.top + y * scale);
-                                if i == 0 {
-                                    path.move_to(x, y);
-                                } else {
-                                    path.line_to(x, y);
-                                }
-                            }
-                            path.close();
-                            surface.set_fill(fill(color));
-                            if let Some(shape) = path.finish() {
-                                surface.draw_path(&shape);
-                            }
-                        });
-                        surface.end_tagged();
-                        tags.push(group);
-                        if self.page.options.interactive_tasks {
+                        let interactive = self.page.options.interactive_tasks;
+                        tags.push(task_marker(&mut surface, &task, interactive));
+                        if interactive {
                             checks.push((idx, task));
                         }
                     }
@@ -117,60 +289,8 @@ impl Layout<'_> {
                         tags.push(group);
                     }
                     Draw::Text(x, y, s, style) => {
-                        let mut group = if style.link.is_some() {
-                            TagGroup::new(Tag::Link)
-                        } else if style.reference {
-                            TagGroup::new(Tag::Reference)
-                        } else if style.heading > 0 {
-                            TagGroup::new(Tag::Span)
-                        } else if style.code {
-                            TagGroup::new(Tag::Code)
-                        } else if style.highlight
-                            || style.rise != 0.
-                            || style.strike
-                            || style.underline
-                        {
-                            TagGroup::new(
-                                Tag::Span
-                                    .with_background_color(
-                                        style
-                                            .highlight
-                                            .then(|| NaiveRgbColor::new(MARK[0], MARK[1], MARK[2])),
-                                    )
-                                    .with_baseline_shift((style.rise != 0.).then_some(style.rise))
-                                    .with_text_decoration_type(if style.underline {
-                                        Some(TextDecorationType::Underline)
-                                    } else {
-                                        style.strike.then_some(TextDecorationType::LineThrough)
-                                    }),
-                            )
-                        } else if style.italic {
-                            TagGroup::new(Tag::Em)
-                        } else if style.face == 1 && !style.header_cell {
-                            TagGroup::new(Tag::Strong)
-                        } else {
-                            TagGroup::new(Tag::Span)
-                        };
-                        group.push(surface.start_tagged(ContentTag::Span(SpanTag::empty())));
-                        surface.set_fill(fill(style.color));
-                        let at = if style.italic {
-                            surface.push_transform(&Transform::from_row(1., 0., -0.19, 1., x, y));
-                            Point::from_xy(0., 0.)
-                        } else {
-                            Point::from_xy(x, y)
-                        };
-                        surface.draw_text(
-                            at,
-                            self.fonts[style.face].font.clone(),
-                            style.size,
-                            &s,
-                            false,
-                            TextDirection::Auto,
-                        );
-                        if style.italic {
-                            surface.pop();
-                        }
-                        surface.end_tagged();
+                        let mut group =
+                            text(&mut surface, &self.fonts[style.face], x, y, &s, style);
                         if style.link.is_some()
                             && let Some(Some(id)) = annotations.pop_front()
                         {
@@ -214,90 +334,19 @@ impl Layout<'_> {
                     }
                     Draw::Image(x, y, w, h, img) => {
                         if let Some(size) = Size::from_wh(w, h) {
-                            surface.push_transform(&Transform::from_translate(x, y));
-                            match img {
-                                Graphic::Raster(img, alt) => {
-                                    let mut group = TagGroup::new(Tag::Figure(Some(alt.clone())));
-                                    group.push(surface.start_tagged(ContentTag::Span(
-                                        SpanTag::empty().with_alt_text(Some(&alt)),
-                                    )));
-                                    surface.draw_image(img, size);
-                                    surface.end_tagged();
-                                    tags.push(group);
-                                }
-                                Graphic::Vector(tree, text, math) => {
-                                    let mut group = if math {
-                                        TagGroup::new(Tag::Formula(Some(text.clone())))
-                                    } else {
-                                        TagGroup::new(Tag::Figure(Some("Mermaid 图表".into())))
-                                    };
-                                    group.push(surface.start_tagged(ContentTag::Span(
-                                        SpanTag::empty().with_actual_text(Some(&text)),
-                                    )));
-                                    let drawn = surface.draw_svg(
-                                        &tree,
-                                        size,
-                                        SvgSettings {
-                                            embed_text: false,
-                                            ..SvgSettings::default()
-                                        },
-                                    );
-                                    surface.end_tagged();
-                                    tags.push(group);
-                                    drawn.context("无法绘制 PDF 矢量图形")?;
-                                }
-                            }
-                            surface.pop();
+                            graphic(&mut surface, &mut tags, (x, y), size, img)?;
                         }
                     }
                 }
             }
-            if self.page.options.header
-                && let Some(first) = self.bookmarks.first()
-            {
-                let mut width = 0.;
-                let mut title = String::new();
-                for c in first.title.chars() {
-                    width += self.fonts[0].advance(c).unwrap_or(1.) * 8.5;
-                    if width > self.page.right - self.page.left - 12. {
-                        title.push('…');
-                        break;
-                    }
-                    title.push(c);
-                }
-                surface.start_tagged(ContentTag::Artifact(Artifact::default()));
-                surface.set_fill(fill(LIGHT));
-                surface.draw_text(
-                    Point::from_xy(self.page.left, self.page.top * 0.55),
-                    self.fonts[0].font.clone(),
-                    8.5,
-                    &title,
-                    false,
-                    TextDirection::Auto,
-                );
-                surface.end_tagged();
-            }
-            if self.page.options.numbers && total > 1 {
-                let number = format!("{} / {total}", idx + 1);
-                let advance = number
-                    .chars()
-                    .map(|c| self.fonts[0].advance(c).unwrap_or(1.) * 8.5)
-                    .sum::<f32>();
-                surface.start_tagged(ContentTag::Artifact(Artifact::default()));
-                surface.set_fill(fill(LIGHT));
-                surface.draw_text(
-                    Point::from_xy(
-                        (self.page.width - advance) / 2.,
-                        self.page.height - (self.page.height - self.page.bottom) * 0.45,
-                    ),
-                    self.fonts[0].font.clone(),
-                    8.5,
-                    &number,
-                    false,
-                    TextDirection::Auto,
-                );
-                surface.end_tagged();
-            }
+            margins(
+                &mut surface,
+                self.page,
+                &self.fonts[0],
+                &self.bookmarks,
+                idx,
+                total,
+            );
             surface.finish();
             page.finish();
         }

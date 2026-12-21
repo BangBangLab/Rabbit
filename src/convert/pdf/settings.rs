@@ -2,6 +2,7 @@ use super::*;
 use crate::buffer::Buffer;
 use anyhow::ensure;
 use serde::{Deserialize, Serialize};
+use std::{path::Path, sync::Arc};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Paper {
