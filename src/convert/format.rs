@@ -68,8 +68,8 @@ pub fn all_inputs() -> Vec<&'static str> {
         .collect()
 }
 pub fn needs_import(path: &Path) -> bool {
-    let extension = ext(path);
-    IMPORT_GROUPS
-        .iter()
-        .any(|group| group.contains(&extension.as_str()))
+    is_import_extension(&ext(path))
+}
+pub(super) fn is_import_extension(extension: &str) -> bool {
+    IMPORT_GROUPS.iter().any(|group| group.contains(&extension))
 }

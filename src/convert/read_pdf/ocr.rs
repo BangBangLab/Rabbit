@@ -186,8 +186,56 @@ pub(in crate::convert) fn image(data: &[u8], notes: &mut Vec<String>) -> Result<
     Ok(text)
 }
 
+pub(in crate::convert) fn proof_link(page: u32, path: &str) -> String {
+    format!("[核对扫描原图（第 {page} 页）]({path})")
+}
+
+/// A page can end in the middle of a code sample or a raw HTML block.
+/// Keep that suffix literal so only the generated link can publish the scan.
+pub(in crate::convert) fn with_proof(text: &str, link: &str) -> String {
+    use pulldown_cmark::{Event, Parser, Tag};
+    let text = text.trim_end();
+    let mut out = format!("{text}\n\n{link}");
+    if text.contains("```") || text.contains("~~~") || text.contains('<') {
+        let start = Parser::new(&out)
+            .into_offset_iter()
+            .find_map(|(event, span)| {
+                (matches!(event, Event::Start(Tag::CodeBlock(_) | Tag::HtmlBlock))
+                    && span.contains(&(text.len() + 2)))
+                .then_some(span.start)
+            });
+        if let Some(at) = start {
+            let line = text[..at].rfind('\n').map_or(0, |i| i + 1);
+            out.replace_range(
+                line..text.len(),
+                &crate::convert::code_block(&text[line..], ""),
+            );
+        }
+    }
+    out
+}
+
+/// Keep the scan as a managed link only after a successful transcription.
+/// An image that could not be staged remains an inline illustration.
+pub(super) fn transcription(
+    text: &str,
+    page: u32,
+    uri: &str,
+    images: &mut crate::assets::ImportImages,
+    notes: &mut Vec<String>,
+) -> Result<String> {
+    let Some(path) = images.proof(uri, notes)? else {
+        return Ok(format!("{}\n\n![PDF 第 {page} 页]({uri})", text.trim_end()));
+    };
+    let link = proof_link(page, path);
+    let page_text = with_proof(text, &link);
+    images.record_proof(page, link);
+    Ok(page_text)
+}
+
 pub(super) fn scanned_pages(
     rows: &mut [Row],
+    images: &mut crate::assets::ImportImages,
     notes: &mut Vec<String>,
     progress: &PdfProgress,
 ) -> Result<usize> {
@@ -215,10 +263,10 @@ pub(super) fn scanned_pages(
         if !src.starts_with("![") {
             continue;
         }
-        let Some((_, uri)) = src.split_once("](data:image/png;base64,") else {
+        let Some((_, uri)) = src.strip_suffix(')').and_then(|s| s.split_once("](")) else {
             continue;
         };
-        let Some(encoded) = uri.strip_suffix(')') else {
+        let Some(encoded) = uri.strip_prefix("data:image/png;base64,") else {
             continue;
         };
         let Ok(bytes) = STANDARD.decode(encoded) else {
@@ -239,12 +287,7 @@ pub(super) fn scanned_pages(
         let result = std::panic::catch_unwind(|| recognize(&art));
         match result {
             Ok(Ok(text)) if text.chars().filter(|c| c.is_alphanumeric()).count() >= 4 => {
-                let mut page = text.trim_end().to_owned();
-                page.push_str(&format!(
-                    "\n\n![核对扫描原图（第 {} 页）](data:image/png;base64,{encoded})",
-                    row.page
-                ));
-                *src = page;
+                *src = transcription(&text, row.page, uri, images, notes)?;
                 count += 1;
             }
             Ok(Err(err)) => last_error = Some(format!("第 {} 页：{err}", row.page)),
@@ -261,4 +304,166 @@ pub(super) fn scanned_pages(
         notes.push(format!("部分页面保留为图片。{e}"));
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{assets, buffer::Buffer, convert::import::finish_import};
+
+    #[test]
+    fn only_transcribed_pages_become_links_even_when_picture_labels_match() -> Result<()> {
+        let file = std::path::Path::new("扫描.pdf");
+        let mut images = assets::ImportImages::default();
+        let mut notes = vec![];
+        let art = media::from_image(image::DynamicImage::new_rgba8(8, 8));
+        let uri = art.data_uri()?;
+        let page = transcription("扫描正文", 2, &uri, &mut images, &mut notes)?;
+        let label = "核对扫描原图（第 2 页）";
+        let sample = format!("![{label}](example.png)");
+        let text = format!("{page}\n\n![{label}]({uri})\n\n```\n{sample}\n```\n");
+        let imported = finish_import(file, "pdf", text, notes, images)?;
+        assert!(imported.notes.is_empty());
+        let links = assets::references(&Buffer::new(&imported.text))?;
+        assert_eq!(links.len(), 1);
+        let path = format!("rabbit-assets/{}", links.iter().next().unwrap());
+        assert!(
+            imported
+                .text
+                .starts_with(&format!("扫描正文\n\n[{label}]({path})"))
+        );
+        assert!(imported.text.contains(&format!("\n\n![{label}]({path})")));
+        assert!(imported.text.contains(&sample));
+        assert!(imported.base(file).join(&path).is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn unfinished_ocr_blocks_preserve_the_proof_but_never_publish_examples() -> Result<()> {
+        let input = std::path::Path::new("扫描.pdf");
+        let art = media::from_image(image::DynamicImage::new_rgba8(8, 8));
+        let uri = art.data_uri()?;
+        let sample = "rabbit-assets/image-example.png";
+        for block in ["````rust\n```", "~~~", "<pre>", "<!--", "<SCRIPT>"] {
+            let text = format!("# 正文\n\n{block}\n[核对扫描原图（第 2 页）]({sample})");
+            let mut images = assets::ImportImages::default();
+            let mut notes = vec![];
+            let page = transcription(&text, 2, &uri, &mut images, &mut notes)?;
+            let imported = finish_import(input, "pdf", page, notes, images)?;
+            assert!(imported.text.starts_with("# 正文\n\n"));
+            assert!(imported.text.contains(sample));
+            let buf = Buffer::new(&imported.text);
+            let links = assets::references(&buf)?;
+            assert_eq!(links.len(), 1, "{}", imported.text);
+            let name = links.iter().next().unwrap();
+            assert_ne!(name, "image-example.png");
+            let scratch = imported.resources.as_ref().unwrap();
+            std::fs::write(scratch.path().join(sample), art.png()?)?;
+            let output = tempfile::tempdir()?;
+            imported
+                .images(input)?
+                .resolver()
+                .copy_to(output.path(), &buf)?;
+            assert!(output.path().join("rabbit-assets").join(name).is_file());
+            assert!(!output.path().join(sample).exists());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_mixed_pdf_keeps_proofs_visible_after_an_unclosed_text_layer_block() -> Result<()> {
+        let input = std::path::Path::new("混排.pdf");
+        let art = media::from_image(image::DynamicImage::new_rgba8(8, 8));
+        let uri = art.data_uri()?;
+        let sample = "rabbit-assets/image-example.png";
+        for opener in ["<!--", "<pre>", "```", "~~~rust"] {
+            let mut images = assets::ImportImages::default();
+            let mut notes = vec![];
+            let page = transcription("识别正文", 2, &uri, &mut images, &mut notes)?;
+            let proof = page.lines().next_back().unwrap().to_owned();
+            let text = markdown(vec![
+                Row {
+                    page: 1,
+                    size: 11.,
+                    spans: vec![(Role::Plain, format!("{opener}\n[示例]({sample})"))],
+                    ..Default::default()
+                },
+                scan_row(2, page),
+            ]);
+            let imported = finish_import(input, "pdf", text.clone(), notes, images)?;
+            assert_eq!(imported.text, format!("{proof}\n\n{text}"));
+            let buf = Buffer::new(&imported.text);
+            let links = assets::references(&buf)?;
+            assert_eq!(links.len(), 1);
+            let name = links.iter().next().unwrap();
+            assert_ne!(name, "image-example.png");
+            let output = tempfile::tempdir()?;
+            imported
+                .images(input)?
+                .resolver()
+                .copy_to(output.path(), &buf)?;
+            assert!(output.path().join("rabbit-assets").join(name).is_file());
+        }
+        Ok(())
+    }
+
+    fn scan_row(page: u32, text: String) -> Row {
+        Row {
+            page,
+            block: true,
+            scanned: true,
+            spans: vec![(Role::Plain, text)],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_page_break_closing_yaml_cannot_hide_a_proof_even_for_a_reused_image() -> Result<()> {
+        let input = std::path::Path::new("扫描.pdf");
+        let art = media::from_image(image::DynamicImage::new_rgba8(8, 8));
+        let uri = art.data_uri()?;
+        let mut images = assets::ImportImages::default();
+        let mut notes = vec![];
+        let first = transcription(
+            "---\n正文\n[示例](rabbit-assets/image-example.png)",
+            1,
+            &uri,
+            &mut images,
+            &mut notes,
+        )?;
+        let second = transcription("第二页", 2, &uri, &mut images, &mut notes)?;
+        let proof = first.lines().next_back().unwrap().to_owned();
+        let text = markdown(vec![scan_row(1, first), scan_row(2, second)]);
+        let imported = finish_import(input, "pdf", text.clone(), notes, images)?;
+        assert_eq!(imported.text, format!("{proof}\n\n{text}"));
+        let links = assets::references(&Buffer::new(imported.text))?;
+        assert_eq!(links.len(), 1);
+        assert!(!links.contains("image-example.png"));
+        Ok(())
+    }
+
+    #[test]
+    fn proof_only_documents_retain_original_images() -> Result<()> {
+        let mut images = assets::ImportImages::default();
+        let mut notes = vec![];
+        let art = media::from_image(image::DynamicImage::new_rgba8(8, 8));
+        let uri = art.data_uri()?;
+        let page = transcription("正文", 1, &uri, &mut images, &mut notes)?;
+        let input = std::path::Path::new("扫描.pdf");
+        let imported = finish_import(input, "pdf", page, notes, images)?;
+        let output = tempfile::tempdir()?;
+        let buf = Buffer::new(&imported.text);
+        imported
+            .images(input)?
+            .resolver()
+            .copy_to(output.path(), &buf)?;
+        let links = assets::references(&buf)?;
+        assert_eq!(links.len(), 1);
+        let path = output
+            .path()
+            .join("rabbit-assets")
+            .join(links.iter().next().unwrap());
+        assert!(path.is_file());
+        Ok(())
+    }
 }

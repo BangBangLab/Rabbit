@@ -124,6 +124,37 @@ fn a_blank_page_is_reported_by_its_original_number_and_cancel_is_sticky() -> Res
 }
 
 #[test]
+fn an_opened_pdf_keeps_its_images_with_an_extensionless_import_path() -> Result<()> {
+    use rabbit_markdown::{assets, buffer::Buffer};
+    let mut doc = Document::with_version("1.5");
+    let pages = doc.new_object_id();
+    let page = add_scan(&mut doc, pages, RgbImage::new(96, 96), true)?;
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("scan.pdf");
+    std::fs::write(&source, save(doc, pages, vec![page])?)?;
+    let alias = root.path().join("无扩展名");
+    let imported = PdfSource::open(&source)?.import(
+        &alias,
+        &PdfImport {
+            mode: PdfMode::Text,
+            ..Default::default()
+        },
+    )?;
+    assert!(!imported.text.contains("data:image/"));
+    let links = assets::references(&Buffer::new(&imported.text))?;
+    assert_eq!(links.len(), 1);
+    let name = links.iter().next().unwrap();
+    assert!(
+        imported
+            .base(&alias)
+            .join("rabbit-assets")
+            .join(name)
+            .is_file()
+    );
+    Ok(())
+}
+
+#[test]
 fn tiled_and_rotated_pages_are_recovered_in_order_once() -> Result<()> {
     if !cfg!(windows) && media::font_path(media::Face::Body).is_none() {
         return Ok(());

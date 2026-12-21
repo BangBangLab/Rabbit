@@ -87,7 +87,7 @@ fn parts(buf: &Buffer, poll: &impl Fn(usize) -> Result<()>) -> Result<Vec<Range<
     Ok(ranges)
 }
 
-fn options() -> Options {
+pub(super) fn options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_MATH

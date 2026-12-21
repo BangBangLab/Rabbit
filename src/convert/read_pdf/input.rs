@@ -227,9 +227,11 @@ impl PdfSource {
     ) -> Result<convert::Imported> {
         let mut notes = vec![];
         progress.report(PdfStage::Opening)?;
-        let text = super::read(self, options, &mut notes, progress)?;
+        let mut images = crate::assets::ImportImages::default();
+        let text = super::read(self, options, &mut images, &mut notes, progress)?;
         progress.report(PdfStage::Finishing)?;
-        let data = convert::import::finish_import(path, text, notes)?;
+        // The snapshot determines the format. The caller's path only provides a base.
+        let data = convert::import::finish_import(path, "pdf", text, notes, images)?;
         progress.report(PdfStage::Finishing)?;
         Ok(data)
     }

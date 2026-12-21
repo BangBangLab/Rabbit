@@ -1,7 +1,7 @@
 //! Dispatch source formats and bind extracted assets to the imported text.
 use super::{
-    SHEET_INPUTS, data, ext, html, latex, needs_import, normalize::normalize_headings, package,
-    pdf, read_pdf, scans, word,
+    SHEET_INPUTS, data, ext, format::is_import_extension, html, latex,
+    normalize::normalize_headings, package, pdf, read_pdf, scans, word,
 };
 use crate::{assets, storage};
 use anyhow::{Result, ensure};
@@ -59,29 +59,33 @@ pub fn import(path: &Path) -> Result<Imported> {
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => data::workbook(&data, &mut notes)?,
         _ => storage::decode(&data)?.0,
     };
-    finish_import(path, text, notes)
+    finish_import(
+        path,
+        &extension,
+        text,
+        notes,
+        assets::ImportImages::default(),
+    )
 }
 pub(super) fn finish_import(
     path: &Path,
+    extension: &str,
     mut text: String,
     mut notes: Vec<String>,
+    images: assets::ImportImages,
 ) -> Result<Imported> {
-    let extension = ext(path);
     ensure!(!text.trim().is_empty(), "没有提取到可编辑的文本。");
     if matches!(
-        extension.as_str(),
+        extension,
         "html" | "htm" | "docx" | "docm" | "tex" | "latex" | "pdf"
     ) {
         normalize_headings(&mut text);
     }
-    let resources = if needs_import(path) && !SHEET_INPUTS.contains(&extension.as_str()) {
-        assets::extract(&mut text, storage::parent(path), &mut notes)?
+    let resources = if is_import_extension(extension) && !SHEET_INPUTS.contains(&extension) {
+        images.extract(&mut text, storage::parent(path), &mut notes)?
     } else {
         None
     };
-    if extension == "pdf" && resources.is_some() && text.contains("![核对扫描原图（第 ") {
-        text = text.replace("![核对扫描原图（第 ", "[核对扫描原图（第 ");
-    }
     Ok(Imported {
         text,
         notes,

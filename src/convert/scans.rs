@@ -168,11 +168,8 @@ pub(super) fn read(data: &[u8]) -> Result<Imported> {
                 match ocr::recognize(&art) {
                     Ok(md) => {
                         recognized += 1;
-                        writeln!(
-                            text,
-                            "{}\n\n[核对扫描原图（第 {pages} 页）]({path})\n",
-                            md.trim()
-                        )?;
+                        let link = ocr::proof_link(pages as u32, &path);
+                        writeln!(text, "{}\n", ocr::with_proof(md.trim(), &link))?;
                     }
                     Err(err) => {
                         writeln!(text, "![扫描件（第 {pages} 页）]({path})\n")?;

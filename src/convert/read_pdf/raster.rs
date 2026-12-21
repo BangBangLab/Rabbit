@@ -141,6 +141,7 @@ pub(super) fn recover(
     bytes: Arc<Vec<u8>>,
     plans: &[(u32, Plan)],
     rows: &mut Vec<Row>,
+    images: &mut crate::assets::ImportImages,
     notes: &mut Vec<String>,
     force: bool,
     progress: &PdfProgress,
@@ -223,10 +224,7 @@ pub(super) fn recover(
         budget -= uri.len();
         let content = if let Some(md) = text {
             recognized += 1;
-            format!(
-                "{}\n\n![核对扫描原图（第 {number} 页）]({uri})",
-                md.trim_end()
-            )
+            ocr::transcription(&md, number, &uri, images, notes)?
         } else {
             graphics += 1;
             format!("![PDF 第 {number} 页]({uri})")
