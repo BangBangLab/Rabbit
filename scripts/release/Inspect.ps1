@@ -50,14 +50,16 @@ $resources = $Base
 $programs = $Base
 $gui = 'rabbit'
 $cli = 'rabbit-cli'
-$required = @('README.md', 'docs/使用指南.md', 'docs/examples/研究笔记.md', 'docs/examples/城市里的自然观察.md',
+$required = @('README.md', 'README.en.md', 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE',
+    'docs/使用指南.md', 'docs/examples/研究笔记.md', 'docs/examples/城市里的自然观察.md',
     'docs/screenshots/editor.png', 'assets/guide.md', 'licenses/THIRD-PARTY.txt', 'licenses/README.md')
 switch ($system) {
     'macos' {
         $programs = Join-Path $Base 'Rabbit.app/Contents/MacOS'
         $resources = Join-Path $Base 'Rabbit.app/Contents/Resources'
         $required += 'Rabbit.app/Contents/Resources/Rabbit.icns', 'Rabbit.app/Contents/_CodeSignature/CodeResources',
-            'Rabbit.app/Contents/Resources/README.md', 'Rabbit.app/Contents/Resources/assets/guide.md',
+            'Rabbit.app/Contents/Resources/README.md', 'Rabbit.app/Contents/Resources/README.en.md',
+            'Rabbit.app/Contents/Resources/assets/guide.md', 'Rabbit.app/Contents/Resources/assets/screenshots/editor-en.png',
             'Rabbit.app/Contents/Resources/docs/使用指南.md', 'Rabbit.app/Contents/Resources/docs/examples/研究笔记.md',
             'Rabbit.app/Contents/Resources/licenses/THIRD-PARTY.txt'
         $plist = Get-Content -LiteralPath "$Base/Rabbit.app/Contents/Info.plist" -Raw

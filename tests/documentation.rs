@@ -15,7 +15,12 @@ fn links(text: &str) -> impl Iterator<Item = CowStr<'_>> {
 #[test]
 fn guide_links_images_and_examples_exist() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut sources = vec![root.join("README.md"), root.join("licenses/README.md")];
+    let mut sources = vec![
+        root.join("README.md"),
+        root.join("README.en.md"),
+        root.join("licenses/README.md"),
+        root.join("models/README.md"),
+    ];
     for entry in fs::read_dir(root.join("docs"))? {
         let path = entry?.path();
         if path.extension().is_some_and(|ext| ext == "md") {
@@ -44,7 +49,7 @@ fn guide_links_images_and_examples_exist() -> Result<()> {
 fn downloads(text: &str) -> BTreeSet<String> {
     links(text)
         .filter_map(|url| {
-            url.strip_prefix("https://github.com/BangBangLab/Rabbit/releases/download/")
+            url.strip_prefix("https://github.com/BangBangLab/Rabbit-Markdown/releases/download/")
                 .map(str::to_owned)
         })
         .collect()
@@ -54,12 +59,20 @@ fn downloads(text: &str) -> BTreeSet<String> {
 fn readme_downloads_match_the_published_release_notes() -> Result<()> {
     // The advertised release may differ from the current development version.
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let files = downloads(&fs::read_to_string(root.join("README.md"))?);
+    let zh = fs::read_to_string(root.join("README.md"))?;
+    let en = fs::read_to_string(root.join("README.en.md"))?;
+    assert!(links(&zh).any(|link| &*link == "README.en.md"));
+    assert!(links(&en).any(|link| &*link == "README.md"));
+    let files = downloads(&zh);
+    assert_eq!(files.len(), 23);
+    assert_eq!(files, downloads(&en));
     let (tag, _) = files
         .first()
         .and_then(|link| link.split_once('/'))
         .context("No release download links in README")?;
     let notes = fs::read_to_string(root.join(format!(".github/releases/{tag}.md")))?;
+    // Older notes predate the move to Rabbit-Markdown.
+    let notes = notes.replace("BangBangLab/Rabbit/", "BangBangLab/Rabbit-Markdown/");
     assert_eq!(files, downloads(&notes));
     Ok(())
 }

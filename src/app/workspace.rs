@@ -304,7 +304,13 @@ mod tests {
             batch.add([docs.join("examples/研究笔记.md")]);
             assert!(batch.folder.is_none());
             let base = docs.parent().unwrap();
-            for name in ["README.md", "assets/guide.md"] {
+            for name in [
+                "README.md",
+                "README.en.md",
+                "assets/guide.md",
+                "models/README.md",
+                "licenses/README.md",
+            ] {
                 tab.file = Some(base.join(name));
                 assert_eq!(tab.output_directory(), None);
             }

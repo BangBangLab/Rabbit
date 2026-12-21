@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory)][string]$Destination
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/../Resources.ps1"
 $debArch = @{x86 = 'i386'; amd64 = 'amd64'; arm64 = 'arm64'}[$Arch]
 if (!$IsLinux -or !$debArch) { throw "Invalid Debian build host or architecture: $Arch" }
 $root = Join-Path $Work 'deb'
@@ -21,9 +22,10 @@ foreach ($dir in "$root/DEBIAN", "$root/usr/bin", $lib, $doc, $icons, $apps) {
 foreach ($name in 'fonts', 'models', 'rabbit', 'rabbit-cli') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $lib -Recurse
 }
-foreach ($name in 'README.md', 'LICENSE', 'docs', 'assets', 'licenses') {
+foreach ($name in 'README.md', 'README.en.md', 'LICENSE', 'docs', 'assets', 'licenses') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $doc -Recurse
 }
+Copy-RabbitModelNotes "$Base/models" "$doc/models"
 foreach ($name in 'rabbit', 'rabbit-cli') {
     & chmod 755 "$lib/$name"
     if ($LASTEXITCODE) { throw "chmod failed: $name" }
@@ -61,6 +63,11 @@ foreach ($name in 'rabbit', 'rabbit-cli') {
     $path = "$Work/deb-readback/usr/bin/$name"
     if ((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath "$Base/$name").Hash) {
         throw "Debian package failed binary readback: $name"
+    }
+}
+foreach ($name in 'README.en.md', 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE') {
+    if (!(Test-Path -LiteralPath "$Work/deb-readback/usr/share/doc/rabbit-markdown/$name" -PathType Leaf)) {
+        throw "Missing installed documentation: $name"
     }
 }
 $reported = & "$Work/deb-readback/usr/bin/rabbit-cli" --version

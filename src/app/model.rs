@@ -85,9 +85,15 @@ pub(super) fn in_guides(path: &Path, docs: &Path) -> bool {
     path.ancestors()
         .any(|dir| super::links::same_path(dir, docs))
         || docs.parent().is_some_and(|base| {
-            ["README.md", "assets/guide.md"]
-                .iter()
-                .any(|name| super::links::same_path(path, &base.join(name)))
+            [
+                "README.md",
+                "README.en.md",
+                "assets/guide.md",
+                "models/README.md",
+                "licenses/README.md",
+            ]
+            .iter()
+            .any(|name| super::links::same_path(path, &base.join(name)))
         })
 }
 

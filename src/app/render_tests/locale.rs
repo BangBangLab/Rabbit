@@ -99,3 +99,56 @@ fn localized_dialogs() {
         preview(&mut app, "review");
     }
 }
+
+#[test]
+fn english_editor_and_preferences() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    app.apply(Cmd::UiLanguage(Language::En));
+    let mut canvas = Canvas::default();
+    let sample = r#"# Watching the spring migration
+
+A field notebook for the **north shore** survey. We counted birds at three stops along the lake.
+
+- [x] Check the route and mark the observation sites
+- [x] Record the morning counts
+- [ ] Compare the results with last April
+
+## Birds per stop
+
+The first three counts were 12, 18 and 21. Their mean is
+
+$$
+\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i = \frac{12+18+21}{3} = 17
+$$
+
+## Check the calculation
+
+~~~python
+from statistics import mean
+
+counts = [12, 18, 21]
+print(f"{mean(counts):.1f} birds per stop")
+~~~
+
+~~~rust
+let counts = [12, 18, 21];
+let mean = counts.iter().sum::<i32>() as f64 / counts.len() as f64;
+~~~
+"#;
+    let mut note = Tab::blank(1);
+    note.title = "Lake survey.md".into();
+    note.edit = rabbit_markdown::edit::Editor::text(sample);
+    note.view.focused = false;
+    note.view.reveal = false;
+    app.session = Session::new(note);
+    let fence = app.tab().edit.syntax.blocks.last().unwrap().start;
+    assert!(app.tab_mut().edit.toggle_code_fold(fence));
+    render(&ctx, &mut app, &mut canvas, [1180, 882], "editor-en");
+    app.apply(Cmd::Settings);
+    render(&ctx, &mut app, &mut canvas, [1080, 720], "settings-en");
+    app.overlays.dialog = None;
+    app.apply(Cmd::Split);
+    render(&ctx, &mut app, &mut canvas, [1420, 890], "split-en");
+    assert_eq!(app.tab().edit.buf.full_text().unwrap(), sample);
+}

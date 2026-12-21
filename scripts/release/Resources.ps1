@@ -54,3 +54,12 @@ function Copy-RabbitFonts([string]$From, [string]$To) {
     }
     Assert-RabbitHashes $To $fontHashes
 }
+
+# Portable macOS and Debian have a second guide tree outside the runtime
+# resources. Keep README links local without duplicating the model weights.
+function Copy-RabbitModelNotes([string]$From, [string]$To) {
+    [void][IO.Directory]::CreateDirectory($To)
+    foreach ($name in 'README.md', 'LICENSE-APACHE') {
+        Copy-Item -LiteralPath (Join-Path $From $name) -Destination $To
+    }
+}
