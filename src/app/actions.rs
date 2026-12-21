@@ -294,29 +294,10 @@ impl Rabbit {
                     Err(error) => self.notice(error),
                 }
             }
-            Cmd::Format(f) => {
-                if self.tab().edit.sel.range().len() > 16 * 1024 * 1024 {
-                    self.notice("请将选择范围缩小到 16 MiB 以内。");
-                } else {
-                    let tab = self.tab_mut();
-                    let visible = tab.edit.visual_selection();
-                    tab.edit.format(f);
-                    if !tab.view.source
-                        && visible.is_some()
-                        && !tab.edit.sel.empty()
-                        && matches!(
-                            f,
-                            Format::Bold
-                                | Format::Italic
-                                | Format::Underline
-                                | Format::Strike
-                                | Format::Highlight
-                                | Format::InlineCode
-                        )
-                    {
-                        tab.edit.finish_visual_selection(None);
-                    }
-                    tab.view.caret_changed();
+            Cmd::Format(format) => {
+                let tab = self.tab_mut();
+                if let Err(message) = tab.view.apply_format(&mut tab.edit, format) {
+                    self.notice(message);
                 }
             }
             Cmd::Undo => self.tab_mut().edit.undo(),

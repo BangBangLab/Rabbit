@@ -1,6 +1,39 @@
 //! Text input, clipboard events, shortcuts and IME composition on the
 //! active side of a document. Both pane modes use the same Editor.
 use super::*;
+
+fn format_shortcut(key: Key, shift: bool) -> Option<Format> {
+    Some(match key {
+        Key::B => Format::Bold,
+        Key::I => Format::Italic,
+        Key::U => Format::Underline,
+        Key::K => {
+            if shift {
+                Format::Image
+            } else {
+                Format::Link
+            }
+        }
+        Key::D if shift => Format::Strike,
+        Key::E => Format::InlineCode,
+        Key::M => {
+            if shift {
+                Format::Math
+            } else {
+                Format::InlineMath
+            }
+        }
+        Key::Enter if shift => Format::PageBreak,
+        Key::Num1 => Format::Heading(1),
+        Key::Num2 => Format::Heading(2),
+        Key::Num3 => Format::Heading(3),
+        Key::Num4 => Format::Heading(4),
+        Key::Num5 => Format::Heading(5),
+        Key::Num6 => Format::Heading(6),
+        _ => return None,
+    })
+}
+
 impl View {
     pub fn copy(editor: &mut Editor, ctx: &Context, cut: bool) -> Option<Signal> {
         let mut r = editor.sel.range();
@@ -185,6 +218,13 @@ impl View {
                 } if self.ime.is_empty() => {
                     let cmd = m.command;
                     let shift = m.shift;
+                    // Apply inline so adjacent text and IME events see the new selection.
+                    if cmd && let Some(format) = format_shortcut(*key, shift) {
+                        if let Err(message) = self.apply_format(editor, format) {
+                            signals.push(Signal::Notice(message.into()));
+                        }
+                        continue;
+                    }
                     match *key {
                         Key::Z if cmd && !shift => editor.undo(),
                         Key::Y if cmd => editor.redo(),
@@ -193,32 +233,6 @@ impl View {
                             editor.select_all();
                             self.blink = -1.;
                             continue;
-                        }
-                        Key::B if cmd => editor.format(Format::Bold),
-                        Key::I if cmd => editor.format(Format::Italic),
-                        Key::U if cmd => editor.format(Format::Underline),
-                        Key::K if cmd => {
-                            editor.format(if shift { Format::Image } else { Format::Link })
-                        }
-                        Key::D if cmd && shift => editor.format(Format::Strike),
-                        Key::E if cmd => editor.format(Format::InlineCode),
-                        Key::M if cmd => editor.format(if shift {
-                            Format::Math
-                        } else {
-                            Format::InlineMath
-                        }),
-                        Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 | Key::Num6
-                            if cmd =>
-                        {
-                            let n = match key {
-                                Key::Num1 => 1,
-                                Key::Num2 => 2,
-                                Key::Num3 => 3,
-                                Key::Num4 => 4,
-                                Key::Num5 => 5,
-                                _ => 6,
-                            };
-                            editor.format(Format::Heading(n));
                         }
                         Key::ArrowLeft | Key::ArrowRight if !m.alt => {
                             editor.horizontal(*key == Key::ArrowRight, cmd, shift)
@@ -236,7 +250,6 @@ impl View {
                             continue;
                         }
                         Key::Backspace | Key::Delete => editor.delete(*key == Key::Delete, cmd),
-                        Key::Enter if cmd && shift => editor.format(Format::PageBreak),
                         Key::Enter if cmd && !self.source => {
                             if let Some(b) = editor.syntax.block(editor.sel.head) {
                                 let end = b.next;

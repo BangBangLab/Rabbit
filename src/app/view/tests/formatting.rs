@@ -272,3 +272,65 @@ fn checkbox_and_inline_formatting_under_two_quote_markers() {
     h.key(Key::Z, CTRL);
     assert_eq!(h.text(), s);
 }
+
+#[test]
+fn menu_and_shortcut_reject_oversized_page_break_selections() {
+    use crate::app::{Cmd, Menu};
+
+    let mut h = Harness::new("");
+    let limit = 16 * 1024 * 1024;
+    let line = "a".repeat(127) + "\n";
+    h.app.tab_mut().edit = Editor::text(line.repeat(limit / line.len()) + "b");
+    h.app.tab_mut().edit.select_all();
+    let selection = h.editor().sel;
+    h.app
+        .apply(Cmd::Menu(Menu::Insert, pos2(450., 100.), false));
+    h.click_label("分页符");
+    assert!(h.app.menu.is_none());
+    assert_eq!(h.editor().sel, selection);
+    assert!(!h.editor().dirty());
+    let notice = h.app.toast.take().unwrap().text;
+    assert!(notice.contains("16 MiB"));
+
+    h.key(Key::Enter, CTRL_SHIFT);
+    assert_eq!(h.editor().sel, selection);
+    assert!(!h.editor().can_undo());
+    assert_eq!(h.app.toast.take().unwrap().text, notice);
+
+    h.app.tab_mut().edit.select(0, limit);
+    h.key(Key::Enter, CTRL_SHIFT);
+    assert!(h.editor().can_undo());
+    assert!(
+        h.editor()
+            .buf
+            .text(limit..h.editor().buf.len())
+            .starts_with(rabbit_markdown::syntax::PAGE_BREAK)
+    );
+}
+
+#[test]
+fn format_shortcuts_follow_text_and_ime_events_in_the_same_frame() {
+    let mut h = Harness::new("");
+    let page_break = Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: CTRL_SHIFT,
+    };
+    h.send(
+        Modifiers::NONE,
+        vec![
+            Event::Text("甲".into()),
+            Event::Ime(ImeEvent::Preedit {
+                text: "yi".into(),
+                active_range_chars: None,
+            }),
+            page_break.clone(),
+            Event::Ime(ImeEvent::Commit("乙".into())),
+            page_break,
+            Event::Text("丙".into()),
+        ],
+    );
+    assert_eq!(h.text(), "甲乙\n<!-- pagebreak -->\n丙");
+}

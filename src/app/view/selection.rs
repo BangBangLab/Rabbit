@@ -1,6 +1,7 @@
 use super::*;
 use rabbit_markdown::syntax::BlockKind;
 
+const FORMAT_LIMIT: usize = 16 * 1024 * 1024;
 const ACTIONS: [(Format, &str, &str); 7] = [
     (Format::Bold, ph::TEXT_B, "粗体  Ctrl + B"),
     (Format::Italic, ph::TEXT_ITALIC, "斜体  Ctrl + I"),
@@ -16,6 +17,34 @@ const ACTIONS: [(Format, &str, &str); 7] = [
 ];
 
 impl View {
+    /// Apply a style at the current selection, including any hidden Markdown delimiters.
+    pub(in crate::app) fn apply_format(
+        &mut self,
+        editor: &mut Editor,
+        format: Format,
+    ) -> Result<(), &'static str> {
+        if editor.sel.range().len() > FORMAT_LIMIT {
+            return Err("请将选择范围缩小到 16 MiB 以内。");
+        }
+        let rendered = !self.source && editor.visual_selection().is_some();
+        editor.format(format);
+        if rendered
+            && matches!(
+                format,
+                Format::Bold
+                    | Format::Italic
+                    | Format::Underline
+                    | Format::Strike
+                    | Format::Highlight
+                    | Format::InlineCode
+            )
+        {
+            editor.finish_visual_selection(None);
+        }
+        self.caret_changed();
+        Ok(())
+    }
+
     pub(super) fn selection_tools(
         &mut self,
         ui: &Ui,
@@ -24,7 +53,7 @@ impl View {
         t: Palette,
     ) -> Option<Format> {
         let range = editor.sel.range();
-        if range.len() > 16 * 1024 * 1024
+        if range.len() > FORMAT_LIMIT
             || !editor.buf.writable()
             || editor.syntax.block(editor.sel.head).is_some_and(|b| {
                 matches!(
