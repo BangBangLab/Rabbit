@@ -119,16 +119,20 @@ impl Page {
             }
             Self::Application => {
                 rows.product(app.logo.id());
-                rows.link(
-                    tr!("检查更新…"),
-                    if app.update_dot() {
-                        tr!("有新版本")
-                    } else {
-                        ""
-                    },
-                    Cmd::Updates,
-                );
-                rows.toggle(tr!("每天自动检查更新"), p.check_updates, Cmd::AutoUpdates);
+                if app.updates.store_managed() {
+                    rows.link(tr!("在 Microsoft Store 中检查更新"), "", Cmd::Updates);
+                } else {
+                    rows.link(
+                        tr!("检查更新…"),
+                        if app.update_dot() {
+                            tr!("有新版本")
+                        } else {
+                            ""
+                        },
+                        Cmd::Updates,
+                    );
+                    rows.toggle(tr!("每天自动检查更新"), p.check_updates, Cmd::AutoUpdates);
+                }
                 rows.section(tr!("系统"));
                 rows.link(tr!("设置默认 Markdown 编辑器…"), "", Cmd::DefaultEditor);
                 rows.link(tr!("键盘快捷键"), Cmd::Help.shortcut(), Cmd::Help);

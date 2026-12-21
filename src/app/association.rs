@@ -78,22 +78,30 @@ impl Rabbit {
 type Outcome = Result<&'static str, String>;
 
 #[cfg(windows)]
+pub(super) fn open_windows_page(uri: &'static str) -> std::io::Result<()> {
+    let windows = std::env::var_os("SystemRoot").ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, tr!("找不到 Windows 目录"))
+    })?;
+    let mut settings = std::process::Command::new(Path::new(&windows).join("explorer.exe"))
+        .arg(uri)
+        .spawn()?;
+    std::thread::spawn(move || {
+        let _ = settings.wait();
+    });
+    Ok(())
+}
+
+#[cfg(windows)]
 fn request(done: impl Fn(Outcome)) {
-    let launch = || -> std::io::Result<()> {
-        let windows = std::env::var_os("SystemRoot").ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotFound, tr!("找不到 Windows 目录"))
-        })?;
-        // This opens a system confirmation page. Never write UserChoice.
-        let mut settings = std::process::Command::new(Path::new(&windows).join("explorer.exe"))
-            .arg("ms-settings:defaultapps?registeredAppMachine=Rabbit%20Markdown")
-            .spawn()?;
-        std::thread::spawn(move || {
-            let _ = settings.wait();
-        });
-        Ok(())
+    // MSIX advertises associations through its manifest. The machine-wide
+    // registration belongs exclusively to MSI installations.
+    let uri = if rabbit_windows::has_package_identity() {
+        "ms-settings:defaultapps"
+    } else {
+        "ms-settings:defaultapps?registeredAppMachine=Rabbit%20Markdown"
     };
     done(
-        launch()
+        open_windows_page(uri)
             .map(|_| tr!("请在 Windows 默认应用中确认 Markdown 的打开方式。"))
             .map_err(|error| msg!("请在“设置 → 应用 → 默认应用”中选择 Rabbit。{0}", error)),
     );

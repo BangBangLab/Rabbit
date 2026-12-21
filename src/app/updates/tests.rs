@@ -171,3 +171,34 @@ fn waiting_for_drafts_only_offers_cancellation() {
     assert!(visible("取消更新"));
     assert!(!visible("忽略这个版本") && !visible("安装并重启"));
 }
+
+#[test]
+fn store_installations_never_start_the_standalone_updater() {
+    use crate::app::settings::Page;
+    use eframe::egui::Shape;
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    app.updates.channel = Channel::Store;
+    app.updates.sample("9.9.9");
+    assert!(!app.update_dot());
+    app.updates.start(&ctx, Task::Check { manual: true }, |_| {
+        panic!("Store updates cannot spawn a direct download")
+    });
+    assert!(app.updates.work.is_none());
+    app.apply(Cmd::AutoUpdates);
+    assert!(app.prefs.check_updates);
+    app.apply(Cmd::Updates);
+    assert!(app.overlays.dialog.is_none());
+    app.overlays.dialog = Some(Dialog::Settings(Page::Application));
+    for _ in 0..2 {
+        let _ = ctx.run_ui(Default::default(), |ui| app.frame(ui));
+    }
+    let out = ctx.run_ui(Default::default(), |ui| app.frame(ui));
+    let visible = |text: &str| {
+        out.shapes
+            .iter()
+            .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == text))
+    };
+    assert!(visible("在 Microsoft Store 中检查更新"));
+    assert!(!visible("每天自动检查更新") && !visible("检查更新…"));
+}

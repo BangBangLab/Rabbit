@@ -1,5 +1,6 @@
 //! Desktop-only update controller. Only an explicit update action can restart.
 //! The sole automatic notification is a dot on the settings icon.
+mod channel;
 mod daily;
 mod download;
 mod gitee;
@@ -11,6 +12,7 @@ mod release;
 mod transport;
 
 use super::{Dialog, Rabbit};
+use channel::Channel;
 use daily::Report;
 use download::{Progress, Ready};
 use eframe::egui::Context;
@@ -46,6 +48,7 @@ impl Drop for Work {
 
 #[derive(Default)]
 pub(super) struct Updates {
+    channel: Channel,
     report: Report,
     work: Option<Work>,
     ready: Option<Ready>,
@@ -79,7 +82,7 @@ impl Updates {
         task: Task,
         run: impl FnOnce(&Progress) -> anyhow::Result<Outcome> + Send + 'static,
     ) {
-        if self.work.is_some() {
+        if self.store_managed() || self.work.is_some() {
             return;
         }
         let (sender, result) = mpsc::channel();
@@ -189,7 +192,8 @@ impl Updates {
 
 impl Rabbit {
     pub(super) fn update_dot(&self) -> bool {
-        self.prefs.check_updates
+        !self.updates.store_managed()
+            && self.prefs.check_updates
             && self.updates.newer().is_some_and(|version| {
                 self.prefs.ignored_update.as_deref() != Some(version.to_string().as_str())
             })

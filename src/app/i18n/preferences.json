@@ -57,5 +57,7 @@
   ["自适应","Auto","自動","자동","Auto","Auto","Automatica","Авто"],
   ["阅读","Reading","読書","읽기","Lecture","Lesen","Lettura","Читання"],
   ["宽幅","Wide","ワイド","넓게","Large","Breit","Ampia","Широко"],
-  ["铺满","Full","全幅","전체","Pleine","Voll","Intera","На всю ширину"]
+  ["铺满","Full","全幅","전체","Pleine","Voll","Intera","На всю ширину"],
+  ["在 Microsoft Store 中检查更新","Check for updates in Microsoft Store","Microsoft Store で更新を確認","Microsoft Store에서 업데이트 확인","Rechercher les mises à jour dans le Microsoft Store","Im Microsoft Store nach Updates suchen","Cerca aggiornamenti in Microsoft Store","Перевірити оновлення в Microsoft Store"],
+  ["请打开 Microsoft Store，在库中检查更新。","Open Microsoft Store and check for updates in Library.","Microsoft Store のライブラリで更新を確認してください。","Microsoft Store의 라이브러리에서 업데이트를 확인하세요.","Ouvrez le Microsoft Store et recherchez les mises à jour dans la bibliothèque.","Microsoft Store öffnen und in der Bibliothek nach Updates suchen.","Apri Microsoft Store e cerca gli aggiornamenti nella raccolta.","Відкрийте бібліотеку Microsoft Store і перевірте наявність оновлень."]
 ]

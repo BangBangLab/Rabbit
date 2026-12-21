@@ -10,7 +10,8 @@ use std::{
     path::{Path, PathBuf},
 };
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, ERROR_CANCELLED, WAIT_OBJECT_0},
+    Foundation::{APPMODEL_ERROR_NO_PACKAGE, CloseHandle, ERROR_CANCELLED, WAIT_OBJECT_0},
+    Storage::Packaging::Appx::GetCurrentPackageFullName,
     System::{
         Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
         SystemInformation::GetSystemDirectoryW,
@@ -21,6 +22,17 @@ use windows_sys::Win32::{
         WindowsAndMessaging::SW_SHOWNORMAL,
     },
 };
+
+/// Only an explicitly unpackaged process may run the standalone updater.
+/// A packaged app receives its updates through Windows, including when
+/// the identity probe cannot return the name.
+pub fn has_package_identity() -> bool {
+    let mut length = 0;
+    // SAFETY: this documented size query passes a writable length and no
+    // output buffer. A packaged caller should get ERROR_INSUFFICIENT_BUFFER.
+    let status = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+    status != APPMODEL_ERROR_NO_PACKAGE
+}
 
 fn wide(value: &OsStr) -> Vec<u16> {
     value.encode_wide().chain(Some(0)).collect()
@@ -52,6 +64,9 @@ fn arguments(package: &Path) -> io::Result<Vec<u16>> {
 /// Wait for MSI completion. The caller checks the returned Windows status,
 /// including cancellation and success with a pending OS restart.
 pub fn install_msi(package: &Path) -> io::Result<u32> {
+    if has_package_identity() {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     let directory = system_directory()?;
     let installer = wide(directory.join("msiexec.exe").as_os_str());
     let cwd = wide(directory.as_os_str());

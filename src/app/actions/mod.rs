@@ -203,7 +203,7 @@ impl Rabbit {
             Cmd::UiLanguage(language) => self.set_ui_language(language),
             Cmd::AutoUpdates => self.set_auto_updates(!self.prefs.check_updates),
             Cmd::DefaultEditor => self.overlays.dialog = Some(Dialog::DefaultEditor(true)),
-            Cmd::Updates => self.overlays.dialog = Some(Dialog::Updates),
+            Cmd::Updates => self.open_updates(),
             Cmd::Help => self.overlays.dialog = Some(Dialog::Help),
             Cmd::Find(replace) => self.find.open(&self.session.current().edit, replace, false),
             Cmd::Goto => self.find.open(&self.session.current().edit, false, true),

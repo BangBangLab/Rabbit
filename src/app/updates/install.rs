@@ -76,7 +76,11 @@ impl Startup {
 }
 
 pub(crate) fn startup() -> Option<Startup> {
-    match pipe::phase().as_deref() {
+    let phase = pipe::phase();
+    if phase.is_some() && super::Channel::default() == super::Channel::Store {
+        return None;
+    }
+    match phase.as_deref() {
         Some(pipe::WORKER) => {
             if let Err(error) = run_worker() {
                 eprintln!("Rabbit update: {error}");

@@ -22,7 +22,7 @@ fn primary(label: &str, t: Palette) -> Button<'_> {
 
 impl Rabbit {
     pub(in crate::app) fn set_auto_updates(&mut self, checking: bool) {
-        if checking != self.prefs.check_updates {
+        if !self.updates.store_managed() && checking != self.prefs.check_updates {
             self.prefs.check_updates = checking;
             if !checking && self.updates.task() == Some(Task::Check { manual: false }) {
                 self.updates.cancel();
