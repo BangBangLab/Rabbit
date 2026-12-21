@@ -9,12 +9,12 @@ use rabbit_markdown::{
     storage::{Encoding, Stamp},
     syntax::Structure,
 };
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::mpsc};
 mod index;
 
 pub type Outcome<T> = std::result::Result<T, String>;
-/// Only workers started by `background` return a Completion. Progress updates
-/// and independent reads must never decrement the number of outstanding jobs.
+/// Only file and draft workers registered by `Jobs` return a completion.
+/// Progress updates and independent reads leave both counters unchanged.
 pub enum Completion {
     CopiedFormatted(Option<u32>, Outcome<convert::clipboard::Formatted>),
     ParsedClipboard(super::clipboard::Pending, Outcome<convert::Imported>),
@@ -85,26 +85,112 @@ pub fn guarded<T>(f: impl FnOnce() -> Result<T>) -> Outcome<T> {
         .and_then(|r| r.map_err(|e| format!("{e:#}")))
 }
 
-impl Rabbit {
-    /// Return whether the worker was started. Only started jobs must be awaited.
-    pub(super) fn background(
-        &mut self,
+/// Own the queue and account for workers at its two boundaries. Drafts run
+/// one at a time, and do not display the ordinary file progress indicator.
+pub(super) struct Jobs {
+    sender: mpsc::Sender<Message>,
+    receiver: mpsc::Receiver<Message>,
+    files: usize,
+    writing_draft: bool,
+}
+
+impl Jobs {
+    pub(super) fn new() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self {
+            sender,
+            receiver,
+            files: 0,
+            writing_draft: false,
+        }
+    }
+
+    pub(super) fn sender(&self) -> mpsc::Sender<Message> {
+        self.sender.clone()
+    }
+
+    pub(super) fn is_idle(&self) -> bool {
+        !self.has_files() && !self.writing_draft()
+    }
+
+    pub(super) fn has_files(&self) -> bool {
+        self.files != 0
+    }
+
+    pub(super) fn writing_draft(&self) -> bool {
+        self.writing_draft
+    }
+
+    fn spawn(
+        &self,
+        ctx: &eframe::egui::Context,
         task: impl FnOnce() -> Completion + Send + 'static,
-    ) -> bool {
-        let sender = self.send.clone();
-        let ctx = self.ctx.clone();
-        let worker = std::thread::Builder::new()
+    ) -> std::io::Result<()> {
+        let sender = self.sender();
+        let ctx = ctx.clone();
+        std::thread::Builder::new()
             .name("rabbit-file".into())
             .stack_size(24 * 1024 * 1024)
             .spawn(move || {
                 let _ = sender.send(Message::Done(task()));
                 ctx.request_repaint();
-            });
-        match worker {
-            Ok(_) => {
-                self.pending += 1;
-                true
+            })?;
+        Ok(())
+    }
+
+    fn start_file(
+        &mut self,
+        ctx: &eframe::egui::Context,
+        task: impl FnOnce() -> Completion + Send + 'static,
+    ) -> std::io::Result<()> {
+        self.spawn(ctx, task)?;
+        self.files += 1;
+        Ok(())
+    }
+
+    pub(super) fn start_draft(
+        &mut self,
+        ctx: &eframe::egui::Context,
+        task: impl FnOnce() -> Completion + Send + 'static,
+    ) -> std::io::Result<()> {
+        debug_assert!(!self.writing_draft);
+        self.spawn(ctx, task)?;
+        self.writing_draft = true;
+        Ok(())
+    }
+
+    pub(super) fn next_message(&mut self) -> Option<Message> {
+        let message = self.receiver.try_recv().ok()?;
+        if let Message::Done(result) = &message {
+            if matches!(result, Completion::Drafted { .. }) {
+                debug_assert!(self.writing_draft);
+                self.writing_draft = false;
+            } else {
+                debug_assert!(self.files > 0);
+                self.files = self.files.saturating_sub(1);
             }
+        }
+        Some(message)
+    }
+
+    #[cfg(test)]
+    pub(super) fn pending(&self) -> usize {
+        self.files + usize::from(self.writing_draft)
+    }
+
+    #[cfg(test)]
+    pub(super) fn simulate_file_start(&mut self) {
+        self.files += 1;
+    }
+}
+
+impl Rabbit {
+    pub(super) fn background(
+        &mut self,
+        task: impl FnOnce() -> Completion + Send + 'static,
+    ) -> bool {
+        match self.jobs.start_file(&self.ctx, task) {
+            Ok(()) => true,
             Err(e) => {
                 self.error(format!("无法启动后台任务。{e}"));
                 false
@@ -113,8 +199,6 @@ impl Rabbit {
     }
 
     fn completed(&mut self, result: Completion) {
-        debug_assert!(self.pending != 0);
-        self.pending = self.pending.saturating_sub(1);
         match result {
             Completion::CopiedFormatted(seq, result) => self.finish_copy(seq, result),
             Completion::ParsedClipboard(location, result) => self.finish_paste(location, result),
@@ -156,7 +240,7 @@ impl Rabbit {
     }
 
     pub(super) fn poll(&mut self) {
-        while let Ok(msg) = self.recv.try_recv() {
+        while let Some(msg) = self.jobs.next_message() {
             match msg {
                 Message::Done(result) => self.completed(result),
                 Message::DefaultEditor(Ok(message)) => self.notice(message),
@@ -187,8 +271,49 @@ impl Rabbit {
             }
         }
         self.next_in_session();
-        if self.quitting && self.pending == 0 && self.dialog.is_none() && !self.exit {
+        if self.quitting && self.jobs.is_idle() && self.dialog.is_none() && !self.exit {
             self.quit();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_and_draft_completion_do_not_finish_an_open_file_job() {
+        let mut jobs = Jobs::new();
+        jobs.simulate_file_start();
+        jobs.writing_draft = true;
+        let sender = jobs.sender();
+        sender.send(Message::BatchStarted(1)).unwrap();
+        sender
+            .send(Message::Done(Completion::Drafted {
+                id: 1,
+                revision: 2,
+                stamp: None,
+                result: Err("disk full".into()),
+            }))
+            .unwrap();
+        sender
+            .send(Message::Done(Completion::BatchFinished(Ok(()))))
+            .unwrap();
+
+        assert!(matches!(
+            jobs.next_message(),
+            Some(Message::BatchStarted(1))
+        ));
+        assert_eq!(jobs.pending(), 2);
+        assert!(matches!(
+            jobs.next_message(),
+            Some(Message::Done(Completion::Drafted { .. }))
+        ));
+        assert!(!jobs.writing_draft() && jobs.has_files());
+        assert!(matches!(
+            jobs.next_message(),
+            Some(Message::Done(Completion::BatchFinished(_)))
+        ));
+        assert!(jobs.is_idle());
     }
 }

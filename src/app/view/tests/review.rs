@@ -36,7 +36,8 @@ fn compare_changes_explicitly_choose_merge_undo_and_save() {
     let new_stamp = Stamp::read(&path);
     let id = h.app.tab().id;
     h.app
-        .send
+        .jobs
+        .sender()
         .send(Message::Disk {
             id,
             path: path.clone(),
@@ -59,7 +60,8 @@ fn compare_changes_explicitly_choose_merge_undo_and_save() {
     assert!(h.editor().dirty());
     assert_eq!(h.app.tab().stamp, new_stamp);
     h.app
-        .send
+        .jobs
+        .sender()
         .send(Message::Disk {
             id,
             path: path.clone(),

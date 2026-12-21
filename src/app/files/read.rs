@@ -135,7 +135,7 @@ impl Rabbit {
             pdf: progress.clone(),
         };
         let ctx = self.ctx.clone();
-        let send = self.send.clone();
+        let send = self.jobs.sender();
         let started = self.background(move || {
             let data = guarded(|| {
                 let Some(progress) = progress else {

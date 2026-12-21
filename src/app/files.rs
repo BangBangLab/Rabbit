@@ -69,7 +69,7 @@ impl Rabbit {
             self.prepare_exit();
         }
         self.quitting = true;
-        if self.pending > 0 {
+        if !self.jobs.is_idle() {
             for tab in &self.tabs {
                 if !tab.edit.dirty()
                     && let Some(reading) = &tab.reading

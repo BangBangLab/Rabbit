@@ -94,7 +94,7 @@ fn cancelling_an_open_job_discards_even_a_queued_result() {
     assert_eq!(h.app.loading.len(), 1);
     h.app.loading[0].pdf.as_ref().unwrap().cancel();
     h.until(|h| h.app.loading.is_empty());
-    assert_eq!(h.app.pending, 0);
+    assert_eq!(h.app.jobs.pending(), 0);
     assert_eq!(h.app.tabs.len(), 1);
     assert!(h.app.reports.available());
     assert!(h.app.dialog.is_none());

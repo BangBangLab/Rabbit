@@ -452,7 +452,7 @@ impl Rabbit {
         self.batch.finished = false;
         self.batch.error = None;
         let ctx = self.ctx.clone();
-        let sender = self.send.clone();
+        let sender = self.jobs.sender();
         let started = self.background(move || {
             Completion::BatchFinished(guarded(|| {
                 std::fs::create_dir_all(&folder)?;

@@ -76,7 +76,7 @@ impl Rabbit {
                 self.ctx.request_repaint_after(wait);
                 continue;
             }
-            if self.draft_jobs > 0 {
+            if self.jobs.writing_draft() {
                 continue;
             }
             tab.last_attempt = Instant::now();
@@ -118,10 +118,11 @@ impl Rabbit {
         if let Some(msg) = warning {
             self.notice(msg);
         }
-        if let Some((id, task)) = next {
-            if self.background(task) {
-                self.draft_jobs += 1;
-            } else if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+        if let Some((id, task)) = next
+            && let Err(e) = self.jobs.start_draft(&self.ctx, task)
+        {
+            self.error(format!("无法启动后台任务。{e}"));
+            if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
                 tab.writing = false;
                 tab.draft_failed = true;
             }
@@ -157,7 +158,6 @@ impl Rabbit {
         stamp: Option<Stamp>,
         result: Outcome<()>,
     ) {
-        self.draft_jobs = self.draft_jobs.saturating_sub(1);
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
             tab.writing = false;
             if tab.draft.is_none() || tab.stamp != stamp {

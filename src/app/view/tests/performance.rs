@@ -375,7 +375,7 @@ fn legacy_viewport_benchmark() -> anyhow::Result<()> {
     h.event(Event::Text(change.into()));
     let early = h.app.tab().reading.is_some();
     let drain = |h: &mut Harness| {
-        while h.app.pending > 0 {
+        while !h.app.jobs.is_idle() {
             assert!(start.elapsed().as_secs() < 300);
             std::thread::sleep(Duration::from_millis(1));
             h.idle();

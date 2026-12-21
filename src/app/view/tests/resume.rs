@@ -83,7 +83,7 @@ fn resume_legacy_preview_waits_for_whole_file_and_respects_input() {
         if edited {
             h.event(Event::Text("插入".into()));
         }
-        h.app.send.send(Message::Done(done)).unwrap();
+        h.app.jobs.sender().send(Message::Done(done)).unwrap();
         h.drain();
         if edited {
             assert!(!h.view().source);
@@ -172,11 +172,12 @@ fn resume_draft_wins_missing_files_are_skipped_and_explicit_route_wins() {
     fs::remove_file(&paths[2]).unwrap();
     let (mut draft, _) = Tab::open(&paths[0]).unwrap();
     draft.edit.mov("开篇".len(), false);
-    next.app.pending = 1;
+    next.app.jobs.simulate_file_start();
     next.app.begin_session();
     assert!(next.app.loading.is_empty());
     next.app
-        .send
+        .jobs
+        .sender()
         .send(Message::Done(Completion::Recovered(Ok((
             vec![draft],
             vec![],
@@ -199,7 +200,7 @@ fn resume_draft_wins_missing_files_are_skipped_and_explicit_route_wins() {
     next.app.apply(Cmd::ClearRecent);
     next.key(Key::W, CTRL);
     next.key(Key::T, CTRL_SHIFT);
-    assert_eq!(next.app.pending, 0);
+    assert_eq!(next.app.jobs.pending(), 0);
     next.app.finish_session();
     assert!(
         !serde_json::to_string(&next.app.prefs)

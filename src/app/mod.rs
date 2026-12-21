@@ -36,12 +36,11 @@ mod workspace;
 use actions::Cmd;
 use eframe::egui::{self, *};
 use input::Target;
-use jobs::Message;
+use jobs::Jobs;
 use model::Tab;
 use preferences::Preferences;
 use std::{
     path::PathBuf,
-    sync::mpsc,
     time::{Duration, Instant},
 };
 use theme::*;
@@ -101,9 +100,7 @@ pub struct Rabbit {
     active: usize,
     serial: u64,
     untitled: usize,
-    send: mpsc::Sender<Message>,
-    recv: mpsc::Receiver<Message>,
-    pending: usize,
+    jobs: Jobs,
     loading: Vec<files::Loading>,
     reports: reports::Reports,
     menu: Option<OpenMenu>,
@@ -130,7 +127,6 @@ pub struct Rabbit {
     tab_scroll: f32,
     resize_start: Option<f32>,
     draft_dir: Option<PathBuf>,
-    draft_jobs: usize,
 }
 impl Rabbit {
     pub fn new(cc: &eframe::CreationContext<'_>, startup: updates::Startup) -> Self {
@@ -158,7 +154,6 @@ impl Rabbit {
             ),
             TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear)),
         );
-        let (send, recv) = mpsc::channel();
         let args = if interactive && !startup.restarting() {
             std::env::args_os()
                 .skip(1)
@@ -191,9 +186,7 @@ impl Rabbit {
             active: 0,
             serial: 1,
             untitled: 1,
-            send,
-            recv,
-            pending: 0,
+            jobs: Jobs::new(),
             loading: vec![],
             reports: Default::default(),
             menu: None,
@@ -220,7 +213,6 @@ impl Rabbit {
             tab_scroll: 0.,
             resize_start: None,
             draft_dir: interactive.then(rabbit_markdown::recovery::root),
-            draft_jobs: 0,
         };
         app.start_update_check();
         app.restore_drafts();
@@ -379,7 +371,7 @@ impl Rabbit {
             self.cached_title = title;
         }
         let t = self.prefs.palette();
-        let send = self.send.clone();
+        let send = self.jobs.sender();
         self.tab_mut().schedule_index(&ctx, &send);
         let (mut area, cmd) = self.chrome(ui, t);
         if let Some(command) = cmd {
@@ -451,7 +443,9 @@ impl Rabbit {
         self.overlays(ui, t, area);
         self.media.remote.dispatch(&ctx);
         self.poll_updates();
-        if self.pending > 0 || !self.tab().edit.buf.failed() && self.tab().edit.buf.indexed() < 1. {
+        if !self.jobs.is_idle()
+            || !self.tab().edit.buf.failed() && self.tab().edit.buf.indexed() < 1.
+        {
             ctx.request_repaint_after(Duration::from_millis(110));
         }
         if self.interactive

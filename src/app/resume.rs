@@ -293,7 +293,7 @@ impl Rabbit {
     /// Draft recovery finishes first. Restore the active file first and
     /// serialize the rest so a session of huge files won't stall startup.
     pub(super) fn next_in_session(&mut self) {
-        if self.pending > 0 || self.quitting || self.exit {
+        if !self.jobs.is_idle() || self.quitting || self.exit {
             return;
         }
         self.resume.opening = None;
@@ -311,7 +311,7 @@ impl Rabbit {
             }
             self.resume.opening = Some(path.clone());
             self.open_at(path, None);
-            if self.pending > 0 {
+            if !self.jobs.is_idle() {
                 return;
             }
             self.resume.opening = None;

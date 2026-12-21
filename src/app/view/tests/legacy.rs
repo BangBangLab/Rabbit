@@ -19,11 +19,11 @@ fn editable_legacy_preview_keeps_tail_across_undo_redo_and_save() {
     assert!(!h.app.tab().saving);
     let info = h.app.tab().recovery_info();
     assert!(info.file.is_none() && info.stamp.is_none() && info.title.contains("摘录"));
-    assert_eq!(h.app.pending, 1);
+    assert_eq!(h.app.jobs.pending(), 1);
     let id = h.app.tab().id;
     h.key(Key::Slash, CTRL_SHIFT);
     h.key(Key::N, CTRL);
-    h.app.send.send(Message::Done(done)).unwrap();
+    h.app.jobs.sender().send(Message::Done(done)).unwrap();
     h.idle();
     assert!(h.app.tab().is_blank());
     assert_eq!(h.app.tabs.len(), 2);
@@ -69,9 +69,9 @@ fn cancel_legacy_read_detaches_edits_close_never_reopens_and_failure_preserves_f
         if case != "failure" {
             assert!(progress.cancelled(), "{case}");
         }
-        h.app.send.send(Message::Done(done)).unwrap();
+        h.app.jobs.sender().send(Message::Done(done)).unwrap();
         h.idle();
-        assert_eq!(h.app.pending, 0);
+        assert_eq!(h.app.jobs.pending(), 0);
         assert!(h.app.loading.is_empty());
         assert_eq!(h.app.tabs.len(), 1);
         let tab = h.app.tab();
@@ -118,6 +118,6 @@ fn status_encoding_picker_reopens_gb18030_with_an_ascii_header() {
     assert!(h.text().ends_with("中文段落"));
     h.event(Event::Text("新".into()));
     h.app.apply(crate::app::Cmd::ReopenAs(Encoding::Utf8));
-    assert_eq!(h.app.pending, 0);
+    assert_eq!(h.app.jobs.pending(), 0);
     assert!(h.editor().dirty() && h.text().starts_with('新'));
 }

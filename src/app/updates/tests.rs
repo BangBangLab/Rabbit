@@ -1,5 +1,9 @@
 use super::*;
-use crate::app::{Cmd, preferences::Preferences};
+use crate::app::{
+    Cmd,
+    jobs::{Completion, Message},
+    preferences::Preferences,
+};
 
 #[test]
 fn silent_notifications_filter_old_ignored_and_disabled_updates() {
@@ -54,7 +58,7 @@ fn cannot_install_while_any_document_is_unsaved_or_a_job_is_busy() {
     app.switch(0);
     app.tab_mut().edit.undo();
     assert!(app.can_install());
-    app.pending = 1;
+    app.jobs.simulate_file_start();
     assert!(!app.can_install());
 }
 
@@ -124,11 +128,15 @@ fn a_background_update_waits_for_active_file_tasks_and_protected_drafts() {
     app.updates.restart = true;
     finish();
     app.interactive = true;
-    app.pending = 1;
+    app.jobs.simulate_file_start();
     app.poll_updates();
     assert!(app.updates.awaiting_drafts());
     assert!(!app.exit && app.updates.work.is_none());
-    app.pending = 0;
+    app.jobs
+        .sender()
+        .send(Message::Done(Completion::BatchFinished(Ok(()))))
+        .unwrap();
+    assert!(app.jobs.next_message().is_some());
     app.dialog = Some(Dialog::Help);
     app.poll_updates();
     assert!(app.updates.awaiting_drafts());

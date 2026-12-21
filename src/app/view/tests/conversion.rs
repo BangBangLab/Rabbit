@@ -19,7 +19,7 @@ fn background_conversion_reports_errors_and_preserves_unsaved_editor() {
     h.event(Event::Text("不应该写进正文".into()));
     assert_eq!(h.text(), "尚未保存");
     h.app.start_batch();
-    assert_eq!(h.app.pending, 1);
+    assert_eq!(h.app.jobs.pending(), 1);
     h.app.batch.visible = false;
     h.key(Key::End, CTRL);
     h.event(Event::Text("。".into()));
@@ -197,7 +197,7 @@ fn volume_preview_export_and_background_edit_are_independent() {
     assert!(!h.app.volumes.visible);
     h.event(Event::Text("新内容".into()));
     assert!(h.text().contains("新内容"));
-    h.until(|h| h.app.pending == 0);
+    h.until(|h| h.app.jobs.is_idle());
     let done = h.app.volumes.done.as_ref().expect("finished in background");
     assert_eq!(done.count, 3);
     assert!(done.index.is_file());
@@ -217,10 +217,10 @@ fn cancelled_volume_export_can_be_retried() {
     h.app.volumes.settings.level = 1;
     h.app.start_volumes();
     h.app.volumes.running.as_ref().unwrap().cancel();
-    h.until(|h| h.app.pending == 0);
+    h.until(|h| h.app.jobs.is_idle());
     assert!(h.app.volumes.running.is_none() && h.app.volumes.done.is_none());
     assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 0);
     h.app.start_volumes();
-    h.until(|h| h.app.pending == 0);
+    h.until(|h| h.app.jobs.is_idle());
     assert_eq!(h.app.volumes.done.as_ref().unwrap().count, 2);
 }

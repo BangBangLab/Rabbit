@@ -198,8 +198,7 @@ impl Rabbit {
         }
     }
     fn can_install(&self) -> bool {
-        self.pending == 0
-            && self.draft_jobs == 0
+        self.jobs.is_idle()
             && self.loading.is_empty()
             && !self.quitting
             && !self.exit

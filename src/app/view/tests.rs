@@ -177,7 +177,7 @@ impl Harness {
 
     fn drain(&mut self) {
         let start = std::time::Instant::now();
-        while self.app.pending > 0 {
+        while !self.app.jobs.is_idle() {
             assert!(start.elapsed() < Duration::from_secs(8));
             std::thread::yield_now();
             self.idle();
@@ -222,14 +222,15 @@ fn delayed_open(h: &mut Harness, path: &std::path::Path) -> crate::app::jobs::Co
         preview: None,
         pdf: None,
     });
-    h.app.pending += 1;
+    h.app.jobs.simulate_file_start();
     h.app
-        .send
+        .jobs
+        .sender()
         .send(Message::Preview(path.to_path_buf(), Box::new(tab)))
         .unwrap();
     h.idle();
     assert!(h.app.tab().reading.is_some());
-    assert_eq!(h.app.pending, 1);
+    assert_eq!(h.app.jobs.pending(), 1);
     assert_eq!(h.text(), prefix);
     let (tab, notes) = Tab::open(path).unwrap();
     Completion::Opened(path.to_path_buf(), Ok((Box::new(tab), notes)))

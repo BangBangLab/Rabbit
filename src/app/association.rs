@@ -66,7 +66,7 @@ impl Rabbit {
         if !accepted || !self.interactive {
             return;
         }
-        let send = self.send.clone();
+        let send = self.jobs.sender();
         let ctx = self.ctx.clone();
         request(move |outcome| {
             let _ = send.send(Message::DefaultEditor(outcome));
@@ -170,7 +170,7 @@ mod tests {
         assert!(app.prefs.default_editor_prompt_seen);
         assert!(prompt(true).is_none());
         assert_eq!(app.tab().edit.revision, revision);
-        assert!(app.recv.try_recv().is_err());
+        assert!(app.jobs.next_message().is_none());
         assert!(!installed(Path::new("/tmp/Rabbit/rabbit")));
         #[cfg(target_os = "linux")]
         assert!(installed(Path::new("/usr/lib/rabbit-markdown/rabbit")));

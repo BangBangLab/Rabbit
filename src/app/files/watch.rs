@@ -28,7 +28,7 @@ impl Rabbit {
         let id = tab.id;
         let expected = tab.stamp;
         let ctx = self.ctx.clone();
-        let send = self.send.clone();
+        let send = self.jobs.sender();
         let spawned = std::thread::Builder::new()
             .name("rabbit-file-watch".into())
             .spawn(move || {

@@ -38,7 +38,7 @@ impl Rabbit {
                 ),
                 t.accent,
             )
-        } else if self.pending > self.draft_jobs {
+        } else if self.jobs.has_files() {
             ("处理中…".into(), t.accent)
         } else if edit.buf.indexed() < 1. {
             (format!("索引 {:.0}%", edit.buf.indexed() * 100.), t.accent)
