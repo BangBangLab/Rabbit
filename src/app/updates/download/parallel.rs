@@ -64,7 +64,7 @@ impl Batch<'_> {
             let mut file = self.file.lock().unwrap();
             file.seek(SeekFrom::Start(span.start))?;
             file.write_all(&data[..n])
-                .context("无法写入更新文件，请检查可用空间。")?;
+                .context(tr!("无法写入更新文件，请检查可用空间。"))?;
             span.start += n as u64;
             self.progress
                 .received
@@ -157,9 +157,12 @@ pub(super) fn finish(
             };
             let Ok(worker) = std::thread::Builder::new()
                 .name("rabbit-update-part".into())
-                .spawn_scoped(scope, move || {
-                    shared.report(shared.tail(first, installer, open))
-                })
+                .spawn_scoped(
+                    scope,
+                    crate::app::i18n::worker(move || {
+                        shared.report(shared.tail(first, installer, open))
+                    }),
+                )
             else {
                 return shared.report(Ok(false));
             };

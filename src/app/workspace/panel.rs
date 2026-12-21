@@ -15,15 +15,15 @@ impl Workspace {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| {
                 if root.is_some() {
-                    "根目录".to_owned()
+                    tr!("根目录").to_owned()
                 } else {
-                    "已打开的文稿".to_owned()
+                    tr!("已打开的文稿").to_owned()
                 }
             });
         let dir = bounds(top.left() + 196., y - 15., top.width() - 297., 30.);
         let tip = root
             .map(|r| r.display().to_string())
-            .unwrap_or_else(|| "选择文件夹，搜索其中的 Markdown 和文本文件".into());
+            .unwrap_or_else(|| tr!("选择文件夹，搜索其中的 Markdown 和文本文件").into());
         let resp = hover(ui, "choose-folder", dir, &tip);
         if resp.hovered() {
             p.rect_filled(dir, 6, t.hover);
@@ -42,7 +42,7 @@ impl Workspace {
             && interactive
             && let Some(folder) = self
                 .picker()
-                .set_title("选择要查找文稿的文件夹")
+                .set_title(tr!("选择要查找文稿的文件夹"))
                 .pick_folder()
         {
             self.choose(Some(folder));
@@ -55,7 +55,7 @@ impl Workspace {
                 "clear-folder",
                 bounds(top.right() - 95., y - 14., 28., 28.),
                 ph::FILES,
-                "只搜索已打开的文稿",
+                tr!("只搜索已打开的文稿"),
                 false,
             )
         {
@@ -74,8 +74,12 @@ impl Workspace {
         let mut mode = self.content;
         let mut keep_focus = false;
         for (i, name, tip) in [
-            (0, "找文件", "按文件名或路径快速打开  Ctrl + Shift + E"),
-            (1, "搜正文", "跨文件搜索  Ctrl + Shift + F"),
+            (
+                0,
+                tr!("找文件"),
+                tr!("按文件名或路径快速打开  Ctrl + Shift + E"),
+            ),
+            (1, tr!("搜正文"), tr!("跨文件搜索  Ctrl + Shift + F")),
         ] {
             let r = bounds(
                 tabs_rect.left() + 2. + 87. * i as f32,
@@ -108,7 +112,7 @@ impl Workspace {
             "rescan",
             bounds(top.right() - 63., y - 14., 28., 28.),
             ph::ARROW_CLOCKWISE,
-            "重新扫描  F5",
+            tr!("重新扫描  F5"),
             false,
         ) {
             refresh = true;
@@ -119,7 +123,7 @@ impl Workspace {
             "end-search",
             bounds(top.right() - 30., y - 14., 28., 28.),
             ph::X,
-            "关闭  Esc",
+            tr!("关闭  Esc"),
             false,
         );
         ui.input(|i| {
@@ -171,9 +175,9 @@ impl Workspace {
                 .frame(Frame::new().inner_margin(Margin::symmetric(1, 8)))
                 .desired_width(box_rect.width())
                 .hint_text(if self.content {
-                    "搜索文字，包含未保存的修改"
+                    tr!("搜索文字，包含未保存的修改")
                 } else {
-                    "输入文件名或路径，空格分隔多个关键词"
+                    tr!("输入文件名或路径，空格分隔多个关键词")
                 }),
         );
         if self.focus {
@@ -193,7 +197,7 @@ impl Workspace {
                     28.,
                 ),
                 ph::X_CIRCLE,
-                "清空搜索",
+                tr!("清空搜索"),
                 false,
             )
         {
@@ -203,7 +207,7 @@ impl Workspace {
         }
         if self.content {
             let r = bounds(x - 43., field.top() + 8., 34., 30.);
-            let r0 = hover(ui, "case", r, "区分大小写");
+            let r0 = hover(ui, "case", r, tr!("区分大小写"));
             if self.case || r0.hovered() {
                 p.rect_filled(r, 6, if self.case { t.selected } else { t.hover });
             }
@@ -232,15 +236,15 @@ impl Workspace {
         p.hline(bottom.x_range(), bottom.top(), Stroke::new(1., t.border));
         let y = bottom.center().y + 4.;
         let hint = if self.root.is_none() {
-            "选择文件夹以搜索更多文稿"
+            tr!("选择文件夹以搜索更多文稿")
         } else {
-            "↑ ↓  选择      Enter  打开      Esc  关闭"
+            tr!("↑ ↓  选择      Enter  打开      Esc  关闭")
         };
         let hint_rect = bounds(bottom.left() + 2., y - 13., 210., 26.);
         if self.root.is_none() {
             glyph(&p, pos2(left + 15., y), ph::FOLDER_OPEN, 16., t.accent);
             label(&p, pos2(left + 30., y), hint, font(12.5), t.accent);
-            if hover(ui, "pick-folder", hint_rect, "打开文件夹").clicked()
+            if hover(ui, "pick-folder", hint_rect, tr!("打开文件夹")).clicked()
                 && interactive
                 && let Some(folder) = self.picker().pick_folder()
             {

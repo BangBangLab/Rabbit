@@ -23,12 +23,12 @@ impl Rabbit {
     ) {
         let tab = self.tab();
         if tab.reading.is_some() {
-            self.notice("正在读取剩余内容，完成后即可保存全文。");
+            self.notice(tr!("正在读取剩余内容，完成后即可保存全文。"));
             self.quitting = false;
             return;
         }
         if tab.saving {
-            self.notice("正在保存，请稍候");
+            self.notice(tr!("正在保存，请稍候"));
             self.quitting = false;
             return;
         }
@@ -47,9 +47,9 @@ impl Rabbit {
                 return;
             }
             let mut dlg = rfd::FileDialog::new()
-                .set_title(format!("保存 Markdown 文档  ·  {}", enc.name()))
-                .add_filter("Markdown 文档", &["md", "markdown", "mdown", "mkd"])
-                .add_filter("文本文件", &["txt"])
+                .set_title(msg!("保存 Markdown 文档  ·  {0}", tr!(enc.name())))
+                .add_filter(tr!("Markdown 文档"), &["md", "markdown", "mdown", "mkd"])
+                .add_filter(tr!("文本文件"), &["txt"])
                 .set_file_name(tab.template("md"));
             if let Some(dir) = tab.output_directory() {
                 dlg = dlg.set_directory(dir);
@@ -62,7 +62,7 @@ impl Rabbit {
                 path.set_extension("md");
             }
             if !matches!(Format::from_path(&path), Ok(Format::Markdown)) {
-                self.error("请保存为 .md 或 .txt。需要其他格式时请使用「导出」。");
+                self.error(tr!("请保存为 .md 或 .txt。需要其他格式时请使用「导出」。"));
                 return;
             }
             path
@@ -81,7 +81,7 @@ impl Rabbit {
             .iter()
             .any(|t| t.id != tab.id && t.file.as_ref().is_some_and(|p| links::same_path(p, &dest)))
         {
-            self.error("这个文件正在另一个标签页中编辑，请另选文件名。");
+            self.error(tr!("这个文件正在另一个标签页中编辑，请另选文件名。"));
             return;
         }
         let same = tab
@@ -143,9 +143,9 @@ impl Rabbit {
                     if close && clean {
                         self.discard(i);
                     } else if clean {
-                        self.notice("文档已保存");
+                        self.notice(tr!("文档已保存"));
                     } else {
-                        self.notice("已保存上一个版本，仍有新修改");
+                        self.notice(tr!("已保存上一个版本，仍有新修改"));
                     }
                 }
             }
@@ -155,12 +155,12 @@ impl Rabbit {
     pub(in crate::app) fn export(&mut self, format: Format, part: bool) {
         let tab = self.tab();
         if tab.reading.is_some() && (!part || tab.edit.sel.empty()) {
-            self.notice("正在读取全文，目前只能导出已选中的内容。");
+            self.notice(tr!("正在读取全文，目前只能导出已选中的内容。"));
             return;
         }
         let (scope, buf, name) = if part {
             let Some((scope, range)) = tab.excerpt() else {
-                self.notice("请先选中文字或将光标放入要导出的章节。");
+                self.notice(tr!("请先选中文字或将光标放入要导出的章节。"));
                 return;
             };
             let name = tab.template(format.extension());
@@ -175,7 +175,7 @@ impl Rabbit {
             )
         } else {
             (
-                "全文",
+                tr!("全文"),
                 tab.edit.buf.clone(),
                 tab.template(format.extension()),
             )
@@ -193,7 +193,7 @@ impl Rabbit {
             return;
         }
         let mut dialog = rfd::FileDialog::new()
-            .set_title(format!("导出{scope}为 {}", format.label()))
+            .set_title(msg!("导出{0}为 {1}", scope, format.label()))
             .add_filter(format.label(), &[format.extension()])
             .set_file_name(name);
         if let Some(dir) = tab.output_directory() {
@@ -209,7 +209,7 @@ impl Rabbit {
                 .iter()
                 .any(|t| t.original.as_ref() == Some(&path) || t.file.as_ref() == Some(&path))
             {
-                self.error("请换一个文件名，避免覆盖正在编辑或导入的文档。");
+                self.error(tr!("请换一个文件名，避免覆盖正在编辑或导入的文档。"));
                 return;
             }
             let expected = Stamp::read(&path);
@@ -228,9 +228,13 @@ impl Rabbit {
             Ok(notes) => {
                 let name = model::file_name(&path);
                 if let Some(note) = notes.first() {
-                    self.notice(format!("已导出 {name}  ·  {note}"));
+                    self.notice(msg!(
+                        "已导出 {0}  ·  {1}",
+                        name,
+                        crate::app::i18n::diagnostic(note)
+                    ));
                 } else {
-                    self.notice(format!("已导出 {name}"));
+                    self.notice(msg!("已导出 {0}", name));
                 }
             }
         }

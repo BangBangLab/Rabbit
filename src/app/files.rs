@@ -31,7 +31,7 @@ impl Rabbit {
             return;
         }
         if self.session.tabs()[index].saving {
-            self.notice("保存完成后再关闭此文档");
+            self.notice(tr!("保存完成后再关闭此文档"));
             return;
         }
         if self.session.tabs()[index].edit.dirty() {
@@ -68,7 +68,7 @@ impl Rabbit {
                     reading.cancel();
                 }
             }
-            self.notice("后台任务完成后将继续关闭");
+            self.notice(tr!("后台任务完成后将继续关闭"));
             return;
         }
         if let Some(i) = self.session.tabs().iter().position(|t| t.edit.dirty()) {

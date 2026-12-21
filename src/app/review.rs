@@ -77,25 +77,25 @@ impl Panel {
         let cancelled = self.cancel.clone();
         std::thread::Builder::new()
             .name("rabbit-compare".into())
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let result = guarded(|| task(&cancelled));
                 if tx.send(result).is_ok() {
                     ctx.request_repaint();
                 }
-            })?;
+            }))?;
         self.worker = Some(rx);
         Ok(())
     }
     fn new(ctx: &Context, tab: &Tab) -> Result<Self> {
         ensure!(
             !tab.saving && tab.reading.is_none(),
-            "请等待读写完成再比较。"
+            tr!("请等待读写完成再比较。")
         );
         let Some((path, stamp)) = tab.file.clone().zip(tab.stamp) else {
-            anyhow::bail!("请先在本机保存文稿。");
+            anyhow::bail!(tr!("请先在本机保存文稿。"));
         };
         let Some(base) = tab.edit.saved_snapshot() else {
-            anyhow::bail!("找不到上次保存的版本。")
+            anyhow::bail!(tr!("找不到上次保存的版本。"))
         };
         let mut panel = Self {
             id: tab.id,
@@ -132,7 +132,7 @@ impl Panel {
             let diff = Comparison::analyze(&base, &mine, &disk.buffer, cancel)?;
             ensure!(
                 Stamp::read(&path) == Some(disk.stamp),
-                "比较时磁盘上的文稿发生了变化，请重新比较。"
+                tr!("比较时磁盘上的文稿发生了变化，请重新比较。")
             );
             Ok(Computed::Compared(Review::new(diff, disk)))
         })?;
@@ -149,7 +149,7 @@ impl Panel {
             let result = diff.prepare(&choices, head, newline, cancel)?;
             ensure!(
                 Stamp::read(&path) == Some(stamp),
-                "磁盘版本又有变化，已保留原文稿。请重新比较。"
+                tr!("磁盘版本又有变化，已保留原文稿。请重新比较。")
             );
             Ok(Computed::Applied(result))
         })
@@ -177,7 +177,7 @@ impl Rabbit {
         let tab = self.tab_mut();
         let revision = tab.edit.revision;
         if !tab.edit.accept_merge(result, review.newline) {
-            self.error("文稿在比较后发生了变化，请重新比较。");
+            self.error(tr!("文稿在比较后发生了变化，请重新比较。"));
             return;
         }
         tab.encoding = review.encoding;
@@ -206,10 +206,10 @@ impl Rabbit {
         self.media.clear();
         self.persist();
         self.notice(match (changed, dirty) {
-            (true, true) => "已合并到编辑器。按 Ctrl + S 保存，Ctrl + Z 撤销。",
-            (true, false) => "已采用磁盘版本，可按 Ctrl + Z 找回原来的编辑内容。",
-            (false, true) => "已保留当前编辑。按 Ctrl + S 写入磁盘。",
-            (false, false) => "当前文稿与磁盘版本一致。",
+            (true, true) => tr!("已合并到编辑器。按 Ctrl + S 保存，Ctrl + Z 撤销。"),
+            (true, false) => tr!("已采用磁盘版本，可按 Ctrl + Z 找回原来的编辑内容。"),
+            (false, true) => tr!("已保留当前编辑。按 Ctrl + S 写入磁盘。"),
+            (false, false) => tr!("当前文稿与磁盘版本一致。"),
         });
     }
     pub(super) fn show_review(&mut self, t: Palette) {
@@ -217,7 +217,7 @@ impl Rabbit {
             return;
         };
         if !panel.current(self.tab()) {
-            self.notice("文稿已经变化，请重新比较。");
+            self.notice(tr!("文稿已经变化，请重新比较。"));
             return;
         }
         if let Some(rx) = &panel.worker {
@@ -239,7 +239,7 @@ impl Rabbit {
                     return;
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.error("比较未能完成，原文稿仍在编辑器中。");
+                    self.error(tr!("比较未能完成，原文稿仍在编辑器中。"));
                     return;
                 }
                 Err(mpsc::TryRecvError::Empty) => {

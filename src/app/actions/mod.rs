@@ -61,6 +61,7 @@ pub(super) enum Cmd {
     Scale(u16),
     Guide,
     Settings,
+    UiLanguage(super::i18n::Language),
     AutoUpdates,
     DefaultEditor,
     Updates,
@@ -183,7 +184,7 @@ impl Rabbit {
             Cmd::ClearRecent => self.clear_recent(),
             Cmd::RecordRecent => self.toggle_history(),
             Cmd::Positions | Cmd::ReopenSession if !self.prefs.history.record => {
-                self.notice("请先在偏好设置中开启「记录最近的文件」");
+                self.notice(tr!("请先在偏好设置中开启「记录最近的文件」"));
             }
             Cmd::Positions => self.toggle_positions(),
             Cmd::ReopenSession => self.toggle_session(),
@@ -199,6 +200,7 @@ impl Rabbit {
             Cmd::Settings => {
                 self.overlays.dialog = Some(Dialog::Settings(Default::default()));
             }
+            Cmd::UiLanguage(language) => self.set_ui_language(language),
             Cmd::AutoUpdates => self.set_auto_updates(!self.prefs.check_updates),
             Cmd::DefaultEditor => self.overlays.dialog = Some(Dialog::DefaultEditor(true)),
             Cmd::Updates => self.overlays.dialog = Some(Dialog::Updates),

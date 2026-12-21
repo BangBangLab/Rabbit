@@ -1,5 +1,7 @@
 //! Application shell. Views emit commands and signals, the platform input
 //! adapter routes events, and only the active tab owns the editor selection.
+#[macro_use]
+mod i18n;
 mod actions;
 mod art;
 pub(crate) mod association;
@@ -134,6 +136,7 @@ impl Rabbit {
         } else {
             Preferences::default()
         };
+        let _language = prefs.language.enter();
         theme::install_fonts(&ctx);
         prefs.palette().apply(&ctx);
         ctx.options_mut(|opt| opt.zoom_with_keyboard = false);
@@ -275,9 +278,9 @@ impl Rabbit {
         {
             self.tab_mut().bad_file_reported = true;
             self.error(if self.tab().edit.buf.bad_encoding() {
-                "文档含有无效的 UTF-8 或二进制数据，已切换为只读。可点击底部的编码名称，尝试用 GB18030 重新打开。"
+                tr!("文档含有无效的 UTF-8 或二进制数据，已切换为只读。可点击底部的编码名称，尝试用 GB18030 重新打开。")
             } else {
-                "读取原文件失败，已停止写入以保护文件。"
+                tr!("读取原文件失败，已停止写入以保护文件。")
             });
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit {
@@ -292,7 +295,7 @@ impl Rabbit {
             if self.interactive {
                 self.prefs.capture(self.session.current());
                 if let Err(e) = self.prefs.store() {
-                    self.notice(format!("设置未能保存到本机。{e}"));
+                    self.notice(msg!("设置未能保存到本机。{0}", e));
                 }
             }
             self.pref_dirty = None;
@@ -305,7 +308,7 @@ impl Rabbit {
                 } else if path.is_dir() {
                     self.open_folder(path);
                 } else if self.workspace.visible {
-                    self.notice("请拖入文稿文件夹，或先关闭搜索面板。");
+                    self.notice(tr!("请拖入文稿文件夹，或先关闭搜索面板。"));
                 } else if files::is_image(&path) {
                     self.insert_picture(path);
                 } else {
@@ -349,6 +352,7 @@ impl Rabbit {
         }
     }
     fn frame(&mut self, ui: &mut Ui) {
+        let _language = self.prefs.language.enter();
         let ctx = ui.ctx().clone();
         if self.exit {
             ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -430,7 +434,7 @@ impl Rabbit {
             p.text(
                 area.center(),
                 Align2::CENTER_CENTER,
-                "松开以打开文档、文件夹或插入图片",
+                tr!("松开以打开文档、文件夹或插入图片"),
                 bold(20.),
                 t.accent,
             );

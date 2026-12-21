@@ -84,7 +84,11 @@ pub(super) fn drag(
         painter.hline(area.x_range(), y, Stroke::new(2., t.accent));
         painter.circle_filled(pos2(area.left() + 3., y), 3., t.accent);
         let label = heads[dest].label().chars().take(26).collect::<String>();
-        format!("移动到「{label}」{}", if after { "之后" } else { "之前" })
+        msg!(
+            "移动到「{0}」{1}",
+            label,
+            if after { tr!("之后") } else { tr!("之前") }
+        )
     };
     let painter = ui.ctx().layer_painter(LayerId::new(
         Order::Tooltip,

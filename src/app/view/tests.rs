@@ -11,6 +11,7 @@ mod formatting;
 mod images;
 mod input;
 mod legacy;
+mod locale;
 mod navigation;
 mod panes;
 mod performance;

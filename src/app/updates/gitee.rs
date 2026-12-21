@@ -47,14 +47,14 @@ struct Catalog {
 
 fn asset<'a>(files: &'a [Asset], version: &Version, name: &str) -> Result<&'a Asset> {
     let mut matching = files.iter().filter(|f| f.name == name);
-    let item = matching.next().context("更新文件尚未就绪。")?;
+    let item = matching.next().context(tr!("更新文件尚未就绪。"))?;
     let canonical = Source::Gitee.asset_url(version, name);
     // The Gitee web UI may normalize the repository slug to lowercase.
     ensure!(
         matching.next().is_none()
             && (item.browser_download_url == canonical
                 || item.browser_download_url == canonical.replacen("/Rabbit/", "/rabbit/", 1)),
-        "更新链接不匹配。"
+        tr!("更新链接不匹配。")
     );
     Ok(item)
 }
@@ -65,12 +65,12 @@ fn parse(data: impl Read, os: &str, arch: &str) -> Result<Catalog> {
         .tag_name
         .strip_prefix('v')
         .and_then(stable)
-        .context("无效的正式版本号。")?;
+        .context(tr!("无效的正式版本号。"))?;
     ensure!(
         info.id != 0 && !info.prerelease && info.author.id == PUBLISHER_ID,
-        "未找到 Rabbit 正式版。"
+        tr!("未找到 Rabbit 正式版。")
     );
-    let name = file_name(&version, os, arch).context("请从发行说明选择安装包。")?;
+    let name = file_name(&version, os, arch).context(tr!("请从发行说明选择安装包。"))?;
     // Do not advertise a partially uploaded mirror.
     asset(&info.assets, &version, &name)?;
     asset(&info.assets, &version, SUMS)?;
@@ -96,8 +96,8 @@ fn digest<'a>(contents: &'a str, name: &str) -> Result<&'a str> {
         .lines()
         .filter_map(|line| line.split_once("  "))
         .filter_map(|(hash, file)| (file == name).then_some(hash));
-    let hash = matches.next().context("缺少安装包校验信息。")?;
-    ensure!(matches.next().is_none(), "安装包校验信息重复。");
+    let hash = matches.next().context(tr!("缺少安装包校验信息。"))?;
+    ensure!(matches.next().is_none(), tr!("安装包校验信息重复。"));
     Ok(hash)
 }
 
@@ -109,17 +109,20 @@ impl Catalog {
     ) -> Result<Installer> {
         let size = asset(files, &self.version, &self.name)?
             .size
-            .context("缺少安装包大小。")?;
+            .context(tr!("缺少安装包大小。"))?;
         let length = asset(files, &self.version, SUMS)?
             .size
-            .context("缺少校验文件大小。")?;
-        ensure!((1..=MAX_SUMS).contains(&length), "无效的校验文件大小。");
+            .context(tr!("缺少校验文件大小。"))?;
+        ensure!(
+            (1..=MAX_SUMS).contains(&length),
+            tr!("无效的校验文件大小。")
+        );
         let mut contents = String::new();
         sums(length)?
             .take(length + 1)
             .read_to_string(&mut contents)
-            .context("无法读取安装包校验信息。")?;
-        ensure!(contents.len() as u64 == length, "校验文件不完整。");
+            .context(tr!("无法读取安装包校验信息。"))?;
+        ensure!(contents.len() as u64 == length, tr!("校验文件不完整。"));
         Installer::new(
             Source::Gitee,
             &self.version,
@@ -127,13 +130,16 @@ impl Catalog {
             size,
             digest(&contents, &self.name)?,
         )
-        .context("无效的安装包校验信息。")
+        .context(tr!("无效的安装包校验信息。"))
     }
 }
 
 pub(super) fn release(expected: &Version) -> Result<Release> {
     let data = catalog()?;
-    ensure!(&data.version == expected, "版本已变化，请重新检查更新。");
+    ensure!(
+        &data.version == expected,
+        tr!("版本已变化，请重新检查更新。")
+    );
     let endpoint = format!("{API}/{}/attach_files?per_page=100", data.id);
     let mut response = transport::metadata(&endpoint, "application/json")?;
     let files: Vec<Asset> = transport::json(response.body_mut().as_reader())?;

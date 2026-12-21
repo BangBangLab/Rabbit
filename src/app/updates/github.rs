@@ -33,10 +33,10 @@ fn parse(data: impl Read, os: &str, arch: &str) -> Result<Release> {
         .tag_name
         .strip_prefix('v')
         .and_then(stable)
-        .context("无效的正式版本号。")?;
+        .context(tr!("无效的正式版本号。"))?;
     ensure!(
         !info.draft && !info.prerelease && info.html_url == format!("{RELEASES}/tag/v{version}"),
-        "未找到 Rabbit 正式版。"
+        tr!("未找到 Rabbit 正式版。")
     );
     let installer = file_name(&version, os, arch).and_then(|name| {
         let mut assets = info.assets.iter().filter(|a| a.name == name);

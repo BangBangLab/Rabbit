@@ -44,10 +44,13 @@ impl Stream {
                 Err(_) => return Ok(Outcome::Interrupted),
             };
             self.count += n as u64;
-            ensure!(self.count <= installer.size, "安装包过大，已停止下载。");
+            ensure!(
+                self.count <= installer.size,
+                tr!("安装包过大，已停止下载。")
+            );
             destination
                 .write_all(&data[..n])
-                .context("无法写入更新文件，请检查可用空间。")?;
+                .context(tr!("无法写入更新文件，请检查可用空间。"))?;
             self.hash.update(&data[..n]);
             progress.received.fetch_max(self.count, Ordering::Release);
             if adaptive {
@@ -69,10 +72,13 @@ impl Stream {
     }
 
     fn check(self, installer: &Installer, progress: &Progress) -> Result<()> {
-        ensure!(self.count == installer.size, "安装包不完整，请重新下载。");
+        ensure!(
+            self.count == installer.size,
+            tr!("安装包不完整，请重新下载。")
+        );
         ensure!(
             <[u8; 32]>::from(self.hash.finalize()) == installer.digest,
-            "安装包未通过 SHA-256 校验，已停止安装。"
+            tr!("安装包未通过 SHA-256 校验，已停止安装。")
         );
         progress.active()
     }
@@ -85,7 +91,7 @@ pub(super) fn verify(file: impl Read, installer: &Installer, progress: &Progress
             stream.copy(file, std::io::sink(), installer, progress, false)?,
             Outcome::Finished
         ),
-        "安装包读取中断，请重试。"
+        tr!("安装包读取中断，请重试。")
     );
     stream.check(installer, progress)
 }
@@ -110,7 +116,7 @@ pub(super) fn download(
         }
         ensure!(
             response.range.as_ref().is_none_or(|r| r == &requested),
-            "续传位置不正确，请重试。"
+            tr!("续传位置不正确，请重试。")
         );
         match stream.copy(
             &mut response.reader,
@@ -147,5 +153,5 @@ pub(super) fn download(
             break;
         }
     }
-    bail!("下载中断，请重试。")
+    bail!(tr!("下载中断，请重试。"))
 }

@@ -88,10 +88,12 @@ impl Updates {
         let ctx = ctx.clone();
         let spawned = std::thread::Builder::new()
             .name("rabbit-updates".into())
+            // Cached update errors are translated when the panel opens, even
+            // if the user picked another UI language since the daily check.
             .spawn(move || {
                 let outcome =
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&worker)))
-                        .map_err(|_| "更新任务已中断，请稍后再试。".to_string())
+                        .map_err(|_| tr!("更新任务已中断，请稍后再试。").to_string())
                         .and_then(|r| r.map_err(|e| e.to_string()));
                 let _ = sender.send(outcome);
                 ctx.request_repaint();
@@ -253,7 +255,7 @@ impl Rabbit {
             .any(|t| t.edit.dirty() && (!self.prefs.recovery || t.draft_failed))
         {
             self.updates.restart = false;
-            self.notice("已暂停更新，请先保存文稿。");
+            self.notice(tr!("已暂停更新，请先保存文稿。"));
             return;
         }
         // Background downloads may finish during a different modal operation.

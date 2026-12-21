@@ -150,9 +150,9 @@ impl Tab {
     pub fn blank(n: usize) -> Self {
         let mut tab = Self::new(
             if n <= 1 {
-                "未命名.md".into()
+                tr!("未命名.md").into()
             } else {
-                format!("未命名 {n}.md")
+                msg!("未命名 {0}.md", n)
             },
             Editor::text(""),
         );
@@ -250,7 +250,7 @@ impl Tab {
             .file_stem()
             .unwrap_or_default()
             .to_string_lossy();
-        format!("{stem} · 开头摘录.md")
+        msg!("{0} · 开头摘录.md", stem)
     }
     pub fn info(&self) -> String {
         self.file
@@ -261,10 +261,10 @@ impl Tab {
     }
     pub fn excerpt(&self) -> Option<(&'static str, std::ops::Range<usize>)> {
         if !self.edit.sel.empty() {
-            return Some(("选区", self.edit.sel.range()));
+            return Some((tr!("选区"), self.edit.sel.range()));
         }
         let s = self.edit.section(self.edit.sel.head)?;
-        Some(("当前章节", s.start..s.end))
+        Some((tr!("当前章节"), s.start..s.end))
     }
     /// Keep the document's base for images, but never suggest the installation
     /// directory as the destination for edited examples or exports.
@@ -305,7 +305,7 @@ impl Tab {
         }
     }
     pub fn insert_image(&mut self, bytes: &[u8], label: &str) -> Result<()> {
-        anyhow::ensure!(!self.saving, "保存结束后即可插入图片。");
+        anyhow::ensure!(!self.saving, tr!("保存结束后即可插入图片。"));
         let file = self.images.insert_png(bytes)?;
         let start = self.edit.sel.range().start;
         let mut s = format!("![{}]({file})", label.replace(['[', ']'], ""));

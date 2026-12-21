@@ -10,28 +10,33 @@ use rabbit_markdown::{
 
 pub(super) fn context(tab: &Tab, at: Pos2) -> Vec<Entry> {
     let mut items = vec![
-        Entry::new(ph::SCISSORS, "剪切", Cmd::Cut.shortcut(), Cmd::Cut),
-        Entry::new(ph::COPY, "复制", Cmd::Copy.shortcut(), Cmd::Copy),
-        Entry::command(COPY_FORMATTED, COPY_FORMATTED.title),
-        Entry::new(ph::CLIPBOARD, "粘贴", Cmd::Paste.shortcut(), Cmd::Paste),
-        Entry::command(PASTE_PLAIN, PASTE_PLAIN.title),
+        Entry::new(ph::SCISSORS, tr!("剪切"), Cmd::Cut.shortcut(), Cmd::Cut),
+        Entry::new(ph::COPY, tr!("复制"), Cmd::Copy.shortcut(), Cmd::Copy),
+        Entry::command(COPY_FORMATTED, COPY_FORMATTED.title()),
+        Entry::new(
+            ph::CLIPBOARD,
+            tr!("粘贴"),
+            Cmd::Paste.shortcut(),
+            Cmd::Paste,
+        ),
+        Entry::command(PASTE_PLAIN, PASTE_PLAIN.title()),
         Entry::new(
             ph::SELECTION,
-            "全选",
+            tr!("全选"),
             Cmd::SelectAll.shortcut(),
             Cmd::SelectAll,
         ),
-        Entry::command(BOLD, "粗体"),
-        Entry::command(LINK, LINK.title),
-        Entry::command(INLINE_MATH, "行内公式"),
-        Entry::new(ph::CODE, "切换源码", SOURCE.cmd.shortcut(), SOURCE.cmd),
+        Entry::command(BOLD, tr!("粗体")),
+        Entry::command(LINK, LINK.title()),
+        Entry::command(INLINE_MATH, tr!("行内公式")),
+        Entry::new(ph::CODE, tr!("切换源码"), SOURCE.cmd.shortcut(), SOURCE.cmd),
     ];
     if tab.edit.in_table() {
         items.insert(
             0,
             Entry::new(
                 ph::TABLE,
-                "编辑表格…",
+                tr!("编辑表格…"),
                 "",
                 Cmd::Menu(Menu::Table, at, false),
             ),
@@ -40,16 +45,16 @@ pub(super) fn context(tab: &Tab, at: Pos2) -> Vec<Entry> {
     if let Some((scope, _)) = tab.excerpt() {
         items.push(Entry::new(
             ph::EXPORT,
-            format!("仅导出{scope}…"),
+            msg!("仅导出{0}…", scope),
             "",
             Cmd::Menu(Menu::Excerpt, at, false),
         ));
     }
     if !tab.view.source && tab.edit.section(tab.edit.sel.head).is_some() {
-        items.push(Entry::command(FOLD, "折叠或展开章节"));
+        items.push(Entry::command(FOLD, tr!("折叠或展开章节")));
     }
     if tab.edit.navigation.fold_count() > 0 {
-        items.push(Entry::command(EXPAND_ALL, EXPAND_ALL.title));
+        items.push(Entry::command(EXPAND_ALL, EXPAND_ALL.title()));
     }
     items
 }
@@ -59,55 +64,55 @@ pub(super) fn table() -> Vec<Entry> {
     vec![
         e(
             ph::ARROW_UP,
-            "上方插入行",
+            tr!("上方插入行"),
             "Shift + Enter",
             Cmd::Table(TableAction::Above),
         ),
         e(
             ph::ARROW_DOWN,
-            "下方插入行",
+            tr!("下方插入行"),
             "Enter",
             Cmd::Table(TableAction::Below),
         ),
         e(
             ph::ARROW_LEFT,
-            "左侧插入列",
+            tr!("左侧插入列"),
             "",
             Cmd::Table(TableAction::Left),
         ),
         e(
             ph::ARROW_RIGHT,
-            "右侧插入列",
+            tr!("右侧插入列"),
             "",
             Cmd::Table(TableAction::Right),
         ),
         e(
             ph::TEXT_ALIGN_LEFT,
-            "左对齐",
+            tr!("左对齐"),
             "",
             Cmd::Table(TableAction::Align(Alignment::Left)),
         ),
         e(
             ph::TEXT_ALIGN_CENTER,
-            "居中",
+            tr!("居中"),
             "",
             Cmd::Table(TableAction::Align(Alignment::Center)),
         ),
         e(
             ph::TEXT_ALIGN_RIGHT,
-            "右对齐",
+            tr!("右对齐"),
             "",
             Cmd::Table(TableAction::Align(Alignment::Right)),
         ),
         e(
             ph::TRASH,
-            "删除当前行",
+            tr!("删除当前行"),
             "",
             Cmd::Table(TableAction::DeleteRow),
         ),
         e(
             ph::TRASH,
-            "删除当前列",
+            tr!("删除当前列"),
             "",
             Cmd::Table(TableAction::DeleteColumn),
         ),
@@ -116,20 +121,20 @@ pub(super) fn table() -> Vec<Entry> {
 
 pub(super) fn insert() -> Vec<Entry> {
     vec![
-        Entry::command(INSERT_IMAGE, "本地图片"),
-        Entry::command(TABLE, "表格"),
-        Entry::command(DIAGRAM, "图表模板"),
-        Entry::command(EQUATION, "公式模板"),
-        Entry::command(MERMAID, "Mermaid 图表"),
-        Entry::command(INLINE_MATH, "行内公式"),
-        Entry::command(MATH, "独立公式"),
-        Entry::command(CODE, "代码块"),
-        Entry::command(LANGUAGE, "代码语言"),
-        Entry::command(LINK, "超链接"),
-        Entry::new(CONTENTS.icon, "自动目录", "[TOC]", CONTENTS.cmd),
-        Entry::command(RULE, "分隔线"),
-        Entry::command(PAGE_BREAK, "分页符"),
-        Entry::command(UNDERLINE, UNDERLINE.title),
+        Entry::command(INSERT_IMAGE, tr!("本地图片")),
+        Entry::command(TABLE, tr!("表格")),
+        Entry::command(DIAGRAM, tr!("图表模板")),
+        Entry::command(EQUATION, tr!("公式模板")),
+        Entry::command(MERMAID, tr!("Mermaid 图表")),
+        Entry::command(INLINE_MATH, tr!("行内公式")),
+        Entry::command(MATH, tr!("独立公式")),
+        Entry::command(CODE, tr!("代码块")),
+        Entry::command(LANGUAGE, tr!("代码语言")),
+        Entry::command(LINK, tr!("超链接")),
+        Entry::new(CONTENTS.icon, tr!("自动目录"), "[TOC]", CONTENTS.cmd),
+        Entry::command(RULE, tr!("分隔线")),
+        Entry::command(PAGE_BREAK, tr!("分页符")),
+        Entry::command(UNDERLINE, UNDERLINE.title()),
     ]
 }
 
@@ -150,9 +155,9 @@ pub(super) fn headings(tab: &Tab) -> Vec<Entry> {
         Entry::new(
             icon,
             if i > 0 {
-                format!("标题 {i}")
+                msg!("标题 {0}", i)
             } else {
-                "正文".into()
+                tr!("正文").into()
             },
             "",
             Cmd::Format(Format::Heading(i as u8)),

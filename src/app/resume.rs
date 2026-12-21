@@ -229,7 +229,7 @@ impl Rabbit {
                 return;
             }
         }
-        self.notice("没有可以重开的文稿");
+        self.notice(tr!("没有可以重开的文稿"));
     }
     pub(super) fn prepare_exit(&mut self) {
         self.resume.front_id = self.tab().id;
@@ -329,7 +329,7 @@ impl Rabbit {
         }
         if self.resume.skipped != 0 {
             let count = std::mem::take(&mut self.resume.skipped);
-            self.notice(format!("有 {count} 份文稿未能重新打开。"));
+            self.notice(msg!("有 {0} 份文稿未能重新打开。", count));
         }
     }
     pub(super) fn skipped_in_session(&mut self, path: &Path) -> bool {

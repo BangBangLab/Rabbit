@@ -41,7 +41,7 @@ impl Commands {
                     results.push(Choice {
                         icon: ph::HASH,
                         label: h.label().to_string(),
-                        hint: format!("标题 {}", h.level),
+                        hint: msg!("标题 {0}", h.level),
                         cmd: Cmd::Jump(h.at),
                     });
                     if results.len() >= 500 {
@@ -63,20 +63,25 @@ impl Commands {
         let current = context.tab.edit.code_language();
         let active = current.as_deref().and_then(code::language);
         for language in code::LANGUAGES {
-            let keywords =
-                format!("{} {} {}", language.tag, language.name, language.aliases).to_lowercase();
+            let keywords = format!(
+                "{} {} {}",
+                language.tag,
+                tr!(language.name),
+                language.aliases
+            )
+            .to_lowercase();
             if !query.split_whitespace().all(|word| keywords.contains(word)) {
                 continue;
             }
             let selected = active.is_some_and(|l| l.tag == language.tag);
             let hint = if selected {
-                format!("{}   当前", language.tag)
+                msg!("{0}   当前", language.tag)
             } else {
                 language.tag.to_owned()
             };
             results.push(Choice {
                 icon: if selected { ph::CHECK } else { ph::CODE },
-                label: language.name.into(),
+                label: tr!(language.name).into(),
                 hint,
                 cmd: Cmd::SetLanguage(id, revision, language.tag.into()),
             });
@@ -99,8 +104,8 @@ impl Commands {
         if !query.is_empty() && exact.is_none() && code::valid_tag(query) {
             results.push(Choice {
                 icon: ph::TAG,
-                label: format!("使用标记 {}", self.query.trim()),
-                hint: "自定义".into(),
+                label: msg!("使用标记 {0}", self.query.trim()),
+                hint: tr!("自定义").into(),
                 cmd: Cmd::SetLanguage(id, revision, self.query.trim().into()),
             });
         }
@@ -115,7 +120,7 @@ struct Search<'a> {
 
 impl Search<'_> {
     fn add(&mut self, item: Definition) {
-        let title = item.title;
+        let title = item.title();
         self.named(item, title);
     }
 
@@ -132,7 +137,12 @@ impl Search<'_> {
     }
 
     fn option(&mut self, icon: &'static str, title: &str, aliases: &str, hint: &str, cmd: Cmd) {
-        let key = format!("{title} {aliases} {hint}").to_lowercase();
+        let toolbar = match cmd {
+            Cmd::Format(Format::Table) => tr!("表格"),
+            Cmd::Export(_) => tr!("导出"),
+            _ => "",
+        };
+        let key = format!("{title} {aliases} {hint} {toolbar}").to_lowercase();
         if self.words.iter().all(|word| key.contains(word)) {
             self.results.push(Choice {
                 icon,
@@ -149,21 +159,21 @@ impl Search<'_> {
         }
         let history = &context.prefs.history;
         if history.record {
-            self.named(RECORD_RECENT, "停止记录并清空最近文件");
+            self.named(RECORD_RECENT, tr!("停止记录并清空最近文件"));
             self.named(
                 POSITIONS,
                 if history.positions {
-                    "关闭并清除阅读位置"
+                    tr!("关闭并清除阅读位置")
                 } else {
-                    POSITIONS.title
+                    POSITIONS.title()
                 },
             );
             self.named(
                 REOPEN_SESSION,
                 if history.reopen {
-                    "关闭启动时重开文稿"
+                    tr!("关闭启动时重开文稿")
                 } else {
-                    REOPEN_SESSION.title
+                    REOPEN_SESSION.title()
                 },
             );
             self.add(CLEAR_RECENT);
@@ -181,7 +191,7 @@ impl Search<'_> {
             };
             self.option(
                 ph::FOLDER_OPEN,
-                &format!("指定编码打开文稿 · {}", enc.name()),
+                &msg!("指定编码打开文稿 · {0}", tr!(enc.name())),
                 alias,
                 "",
                 Cmd::OpenAs(enc),
@@ -189,7 +199,7 @@ impl Search<'_> {
             if context.tab.file.is_some() {
                 self.option(
                     ph::FILE_TEXT,
-                    &format!("用 {} 重新打开", enc.name()),
+                    &msg!("用 {0} 重新打开", tr!(enc.name())),
                     alias,
                     "",
                     Cmd::ReopenAs(enc),
@@ -199,7 +209,7 @@ impl Search<'_> {
         for enc in Encoding::WRITE_OPTIONS {
             self.option(
                 ph::FLOPPY_DISK_BACK,
-                &format!("另存为 {} 编码", enc.name()),
+                &msg!("另存为 {0} 编码", tr!(enc.name())),
                 "encoding save as 转码",
                 "",
                 Cmd::SaveAsEncoding(enc),
@@ -240,17 +250,17 @@ impl Search<'_> {
         self.named(
             SOURCE,
             if tab.view.source {
-                "切换到渲染编辑"
+                tr!("切换到渲染编辑")
             } else {
-                SOURCE.title
+                SOURCE.title()
             },
         );
         self.named(
             SPLIT,
             if tab.split.is_some() {
-                "退出分栏编辑"
+                tr!("退出分栏编辑")
             } else {
-                SPLIT.title
+                SPLIT.title()
             },
         );
         for item in [DIAGRAM, EQUATION, MERMAID, MATH, INLINE_MATH, TABLE] {
@@ -258,16 +268,16 @@ impl Search<'_> {
         }
         if tab.edit.in_table() {
             for (label, cmd) in [
-                ("上方插入一行", TableAction::Above),
-                ("下方插入一行", TableAction::Below),
-                ("左侧插入一列", TableAction::Left),
-                ("右侧插入一列", TableAction::Right),
-                ("删除当前行", TableAction::DeleteRow),
-                ("删除当前列", TableAction::DeleteColumn),
+                (tr!("上方插入一行"), TableAction::Above),
+                (tr!("下方插入一行"), TableAction::Below),
+                (tr!("左侧插入一列"), TableAction::Left),
+                (tr!("右侧插入一列"), TableAction::Right),
+                (tr!("删除当前行"), TableAction::DeleteRow),
+                (tr!("删除当前列"), TableAction::DeleteColumn),
             ] {
                 self.option(
                     ph::TABLE,
-                    &format!("表格 · {label}"),
+                    &msg!("表格 · {0}", label),
                     "table",
                     "",
                     Cmd::Table(cmd),
@@ -302,7 +312,7 @@ impl Search<'_> {
             ] {
                 self.option(
                     icon,
-                    &format!("仅导出{scope}为 {}", format.label()),
+                    &msg!("仅导出{0}为 {1}", scope, format.label()),
                     "部分 选中 节选 导出 段落 selection export",
                     format.extension(),
                     Cmd::ExportExcerpt(format),
@@ -337,7 +347,7 @@ impl Search<'_> {
             let cmd = Cmd::Format(Format::Heading(level));
             self.option(
                 ph::HASH,
-                &format!("设为标题 {level}"),
+                &msg!("设为标题 {0}", level),
                 "heading",
                 cmd.shortcut(),
                 cmd,
@@ -362,17 +372,17 @@ impl Search<'_> {
         self.named(
             REMOTE_IMAGES,
             if context.prefs.remote_images {
-                "关闭远程图片自动加载"
+                tr!("关闭远程图片自动加载")
             } else {
-                REMOTE_IMAGES.title
+                REMOTE_IMAGES.title()
             },
         );
         self.named(
             REMOTE_DOCUMENT,
             if context.loads_images {
-                "暂停此文稿的远程图片"
+                tr!("暂停此文稿的远程图片")
             } else {
-                REMOTE_DOCUMENT.title
+                REMOTE_DOCUMENT.title()
             },
         );
         for item in [REFRESH, RESET_ZOOM, GUIDE, DEFAULT_EDITOR, UPDATES, HELP] {

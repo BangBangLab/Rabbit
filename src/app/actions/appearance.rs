@@ -39,6 +39,23 @@ impl Tab {
 }
 
 impl Rabbit {
+    pub(super) fn set_ui_language(&mut self, language: crate::app::i18n::Language) {
+        if language == self.prefs.language {
+            return;
+        }
+        self.prefs.language = language;
+        for tab in self.session.tabs_mut() {
+            // Rows cache tooltips and labels. Keep anchors and the document intact.
+            tab.view.release_rows();
+            if let Some(split) = &mut tab.split {
+                split.release_rows();
+            }
+        }
+        self.overlays.toast = None;
+        self.persist();
+        self.ctx.request_repaint();
+    }
+
     pub(in crate::app) fn set_colors(&mut self, theme: ColorTheme, dark: bool) {
         if self.prefs.color_theme == theme && self.prefs.dark == dark {
             return;
@@ -89,6 +106,6 @@ impl Rabbit {
     pub(super) fn refresh_media(&mut self) {
         self.media.clear();
         self.tab_mut().view.invalidate();
-        self.notice("已刷新图片与公式");
+        self.notice(tr!("已刷新图片与公式"));
     }
 }

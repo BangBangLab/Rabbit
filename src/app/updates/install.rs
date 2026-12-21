@@ -65,11 +65,11 @@ impl Startup {
             app.begin_restart(data.workspace);
             match data.status {
                 Status::Installed if data.version == current().to_string() => {
-                    app.notice(format!("已更新到 {}", data.version));
+                    app.notice(msg!("已更新到 {0}", data.version));
                 }
-                Status::Cancelled => app.notice("已取消安装"),
-                Status::RestartSystem => app.notice("安装完成，请重启系统以完成更新。"),
-                _ => app.notice("更新未完成，请在偏好设置里重试。"),
+                Status::Cancelled => app.notice(tr!("已取消安装")),
+                Status::RestartSystem => app.notice(tr!("安装完成，请重启系统以完成更新。")),
+                _ => app.notice(tr!("更新未完成，请在偏好设置里重试。")),
             }
         }
     }
@@ -102,7 +102,7 @@ pub(super) struct Pending {
 
 impl Pending {
     pub(super) fn commit(mut self) -> Result<()> {
-        pipe::commit(self.input.take().context("缺少更新进程。")?)
+        pipe::commit(self.input.take().context(tr!("缺少更新进程。"))?)
     }
 }
 
@@ -173,28 +173,28 @@ fn cleanup_worker(name: String) {
         return;
     }
     let path = download::cache_dir().join(name);
-    std::thread::spawn(move || {
+    std::thread::spawn(crate::app::i18n::worker(move || {
         for _ in 0..40 {
             if std::fs::remove_file(&path).is_ok() || !path.exists() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-    });
+    }));
 }
 
 fn verified_package(request: &Request) -> Result<(PathBuf, File)> {
-    let version = release::stable(&request.version).context("无效的更新版本。")?;
+    let version = release::stable(&request.version).context(tr!("无效的更新版本。"))?;
     ensure!(
         version > current() && (1..=release::MAX_DOWNLOAD).contains(&request.size),
-        "无效的安装包。"
+        tr!("无效的安装包。")
     );
     let name = release::file_name(&version, std::env::consts::OS, std::env::consts::ARCH)
-        .context("不支持此平台。")?;
+        .context(tr!("不支持此平台。"))?;
     let path = download::cache_dir().join(name);
     ensure!(
         path.is_absolute() && path.symlink_metadata()?.is_file(),
-        "安装包已变化。"
+        tr!("安装包已变化。")
     );
     let mut options = File::options();
     options.read(true);
@@ -206,13 +206,13 @@ fn verified_package(request: &Request) -> Result<(PathBuf, File)> {
     let mut guard = options.open(&path)?;
     ensure!(
         guard.metadata()?.len() == request.size,
-        "安装包大小已变化。"
+        tr!("安装包大小已变化。")
     );
     let mut hash = Sha256::new();
     let n = io::copy(&mut guard, &mut hash)?;
     ensure!(
         n == request.size && <[u8; 32]>::from(hash.finalize()) == request.digest,
-        "安装包未通过校验。"
+        tr!("安装包未通过校验。")
     );
     Ok((path, guard))
 }
@@ -233,7 +233,7 @@ fn run_worker() -> Result<()> {
         #[cfg(windows)]
         worker_name: std::env::current_exe()?
             .file_name()
-            .context("更新位置无效。")?
+            .context(tr!("更新位置无效。"))?
             .to_string_lossy()
             .into_owned(),
     };

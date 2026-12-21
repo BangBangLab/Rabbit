@@ -33,9 +33,9 @@ impl Workspace {
             item.title.clone()
         };
         let suffix = if let Some(preview) = &item.preview {
-            format!("第 {} 行", preview.line)
+            msg!("第 {0} 行", preview.line)
         } else if matches!(item.location.source, Source::Open { .. }) {
-            "已打开".into()
+            tr!("已打开").into()
         } else {
             String::new()
         };
@@ -92,9 +92,9 @@ impl Workspace {
             let place = if !item.folder.is_empty() {
                 item.folder.as_str()
             } else if matches!(item.location.source, Source::Open { .. }) {
-                "当前窗口"
+                tr!("当前窗口")
             } else {
-                "文件夹根目录"
+                tr!("文件夹根目录")
             };
             short(p, pos2(x, y + 21.), place, font(12.5), t.muted, right - x);
         }
@@ -138,11 +138,11 @@ impl Workspace {
         if n == 0 {
             let (r, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
             let msg = self.error.as_deref().unwrap_or(if busy {
-                "正在查找…"
+                tr!("正在查找…")
             } else if self.root.is_none() {
-                "已打开的文稿中没有匹配项"
+                tr!("已打开的文稿中没有匹配项")
             } else {
-                "没有找到匹配的文稿"
+                tr!("没有找到匹配的文稿")
             });
             ui.painter().text(
                 r.center(),

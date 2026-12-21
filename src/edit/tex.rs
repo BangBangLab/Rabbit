@@ -13,7 +13,10 @@ pub struct Command {
 }
 impl Command {
     pub fn example(&self) -> String {
-        self.pattern.replace(['«', '»'], "")
+        self.example_with_placeholders(std::convert::identity)
+    }
+    pub fn example_with_placeholders(&self, text: super::Placeholder) -> String {
+        expand(self, 0, text).0
     }
 }
 
@@ -119,7 +122,7 @@ impl Fields {
     }
 }
 
-fn expand(command: &Command, base: usize) -> (String, Vec<Range<usize>>) {
+fn expand(command: &Command, base: usize, text: super::Placeholder) -> (String, Vec<Range<usize>>) {
     let mut out = String::new();
     let mut ranges = vec![];
     let mut pattern = command.pattern;
@@ -127,7 +130,11 @@ fn expand(command: &Command, base: usize) -> (String, Vec<Range<usize>>) {
         out.push_str(before);
         let (field, tail) = rest.split_once('»').expect("valid template");
         let start = out.len() + base;
-        out.push_str(field);
+        out.push_str(if field == "文字" {
+            text(field)
+        } else {
+            field
+        });
         ranges.push(start..out.len() + base);
         pattern = tail;
     }
@@ -274,13 +281,21 @@ impl Editor {
         })
     }
     pub fn accept_math(&mut self, menu: &Completion, selected: usize) -> bool {
+        self.accept_math_with_placeholders(menu, selected, std::convert::identity)
+    }
+    pub fn accept_math_with_placeholders(
+        &mut self,
+        menu: &Completion,
+        selected: usize,
+        text: super::Placeholder,
+    ) -> bool {
         if !menu.valid(self) || !self.buf.writable() {
             return false;
         }
         let Some(cmd) = menu.choices.get(selected) else {
             return false;
         };
-        let (mut out, ranges) = expand(cmd, menu.range.start);
+        let (mut out, ranges) = expand(cmd, menu.range.start, text);
         if ranges.is_empty()
             && self
                 .buf
@@ -340,7 +355,7 @@ impl Editor {
 fn render_every_suggestion() {
     let mut failed = vec![];
     for cmd in COMMANDS {
-        let (example, ranges) = expand(cmd, 0);
+        let (example, ranges) = expand(cmd, 0, std::convert::identity);
         assert!(ranges.iter().all(|r| !example[r.clone()].is_empty()));
         assert!(!example.contains(['«', '»']));
         if let Err(e) = crate::media::formula(&format!("a {example} b"), true, false) {

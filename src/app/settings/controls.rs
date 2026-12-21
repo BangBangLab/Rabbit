@@ -25,7 +25,7 @@ pub(super) fn navigation(
         return body.with_min_y(bar.bottom()).shrink2(vec2(12., 7.));
     }
 
-    let width = (body.width() * 0.285).clamp(160., 202.);
+    let width = (body.width() * 0.31).clamp(188., 210.);
     let left = body.with_max_x(body.left() + width);
     let corner = CornerRadius {
         sw: 16,
@@ -113,6 +113,49 @@ impl<'a> Options<'a> {
 
     pub(super) fn finish(self) -> Option<Cmd> {
         self.choice
+    }
+
+    pub(super) fn language(&mut self, active: crate::app::i18n::Language) {
+        use crate::app::i18n::Language;
+        let w = self.ui.available_width();
+        let picker_width = (w * 0.44).clamp(119., 176.);
+        let title = self.ui.painter().layout(
+            tr!("界面语言").into(),
+            font(14.5),
+            self.t.text,
+            (w - picker_width - 38.).max(50.),
+        );
+        let (rect, _) = self
+            .ui
+            .allocate_exact_size(vec2(w, (title.size().y + 18.).max(43.)), Sense::hover());
+        self.ui.painter().galley(
+            rect.left_center() + vec2(11., -title.size().y * 0.5),
+            title,
+            self.t.text,
+        );
+        let area = Rect::from_min_size(
+            pos2(rect.right() - picker_width - 12., rect.center().y - 15.),
+            vec2(picker_width, 30.),
+        );
+        self.ui
+            .scope_builder(UiBuilder::new().max_rect(area), |ui| {
+                ui.spacing_mut().interact_size.y = 30.;
+                ui.spacing_mut().button_padding.x = 10.;
+                ComboBox::from_id_salt("interface-language")
+                    .width(picker_width)
+                    .height(300.)
+                    .selected_text(active.native_name())
+                    .show_ui(ui, |ui| {
+                        for language in Language::ALL {
+                            if ui
+                                .selectable_label(language == active, language.native_name())
+                                .clicked()
+                            {
+                                self.choice = Some(Cmd::UiLanguage(language));
+                            }
+                        }
+                    });
+            });
     }
 
     pub(super) fn product(&mut self, logo: TextureId) {

@@ -108,7 +108,7 @@ impl Split {
             if active { t.accent } else { t.muted },
         );
         drag.on_hover_cursor(CursorIcon::ResizeHorizontal)
-            .on_hover_text("拖动调整分栏宽度，双击均分");
+            .on_hover_text(tr!("拖动调整分栏宽度，双击均分"));
         [
             Rect::from_min_max(area.min, pos2(x - 4., area.bottom())),
             Rect::from_min_max(pos2(x + 4., area.top()), area.max),

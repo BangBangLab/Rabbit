@@ -15,8 +15,8 @@ impl Engine<'_> {
         let n = index.headings.len();
         let visible = n.min(8);
         let title_y = 24. * z;
-        let total = format!(
-            "{}{} 个标题",
+        let total = msg!(
+            "{0}{1} 个标题",
             n,
             if index.truncated || !self.edit.indexed_full {
                 "+"
@@ -34,14 +34,15 @@ impl Engine<'_> {
             18. * z,
             t.accent,
         ));
-        row.label(39. * z, title_y, "目录", bold(16. * z), t.ink);
-        if w >= 265. * z {
-            row.label(84. * z, title_y, total, font(12. * z), t.muted);
+        row.label(39. * z, title_y, tr!("目录"), bold(16. * z), t.ink);
+        let count_x = 52. * z + text_width(self.p, tr!("目录"), bold(16. * z));
+        if count_x + text_width(self.p, &total, font(12. * z)) < w - 82. * z {
+            row.label(count_x, title_y, total, font(12. * z), t.muted);
         }
         let edit = bounds(w - 39. * z, 10. * z, 31. * z, 28. * z);
         row.paint
             .push(Paint::Icon(edit.center(), ph::CODE, 16. * z, t.minor));
-        row.target(edit, Action::Edit(row.start), "编辑目录标记");
+        row.target(edit, Action::Edit(row.start), tr!("编辑目录标记"));
         if n > 0 {
             let search = edit.translate(vec2(-32. * z, 0.));
             row.paint.push(Paint::Icon(
@@ -53,7 +54,7 @@ impl Engine<'_> {
             row.target(
                 search,
                 Action::Contents,
-                crate::app::Cmd::Commands(true).tip("搜索全部标题"),
+                crate::app::Cmd::Commands(true).tip(tr!("搜索全部标题")),
             );
         }
         row.paint.push(Paint::Fill(
@@ -64,9 +65,9 @@ impl Engine<'_> {
         let mut y = 60. * z;
         if n == 0 {
             let msg = if self.edit.indexed_full {
-                "添加标题后，目录会自动更新"
+                tr!("添加标题后，目录会自动更新")
             } else {
-                "正在查找文档中的标题…"
+                tr!("正在查找文档中的标题…")
             };
             row.paint.push(Paint::Short(
                 pos2(17. * z, y),
@@ -81,7 +82,7 @@ impl Engine<'_> {
             let x = 20. * z + indent;
             let level = heading.level;
             let name = if title.trim().is_empty() {
-                "未命名标题".into()
+                tr!("未命名标题").into()
             } else {
                 title
             };
@@ -106,7 +107,7 @@ impl Engine<'_> {
             row.target(
                 bounds(10. * z, y - step / 2., w - 20. * z, step),
                 Action::Chapter(heading.at),
-                format!("跳转到「{name}」"),
+                msg!("跳转到「{0}」", name),
             );
             y += step;
         }
@@ -114,14 +115,14 @@ impl Engine<'_> {
             row.label(
                 17. * z,
                 y + 2. * z,
-                format!("查看全部 {n} 个标题"),
+                msg!("查看全部 {0} 个标题", n),
                 font(13. * z),
                 t.accent,
             );
             row.target(
                 bounds(10. * z, y - step / 2., w - 20. * z, step),
                 Action::Contents,
-                crate::app::Cmd::Commands(true).tip("搜索全部标题"),
+                crate::app::Cmd::Commands(true).tip(tr!("搜索全部标题")),
             );
         }
     }

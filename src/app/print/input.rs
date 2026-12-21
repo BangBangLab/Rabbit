@@ -14,7 +14,10 @@ impl Import {
             0 => String::new(),
             1 => (index + 1).to_string(),
             _ => {
-                anyhow::ensure!(!self.options.pages.trim().is_empty(), "请填写页码范围。");
+                anyhow::ensure!(
+                    !self.options.pages.trim().is_empty(),
+                    tr!("请填写页码范围。")
+                );
                 self.options.pages.clone()
             }
         };
@@ -30,21 +33,22 @@ impl Import {
     pub(super) fn status(&self, index: usize, t: Palette, failed: bool) -> (String, Color32) {
         let Some(source) = self.source.as_ref() else {
             return if failed {
-                ("无法打开 PDF".into(), t.error)
+                (tr!("无法打开 PDF").into(), t.error)
             } else {
-                ("正在读取文档…".into(), t.muted)
+                (tr!("正在读取文档…").into(), t.muted)
             };
         };
         match self.count(index) {
             Ok(n) => (
-                format!(
-                    "已选 {n} / {} 页    ·    {}",
+                msg!(
+                    "已选 {0} / {1} 页    ·    {2}",
+                    n,
                     source.total(),
                     model::size(source.byte_len())
                 ),
                 t.minor,
             ),
-            Err(e) => (e.to_string(), t.error),
+            Err(e) => (crate::app::i18n::diagnostic(&e.to_string()), t.error),
         }
     }
     pub(super) fn controls(&mut self, ui: &mut Ui, t: Palette, rect: Rect, index: usize) {
@@ -68,10 +72,15 @@ impl Import {
                     ui.label(RichText::new(text).font(font(12.5)).color(t.minor));
                 };
                 ui.add_space(if short { 0. } else { 5. });
-                heading(ui, "导入范围");
+                heading(ui, tr!("导入范围"));
                 let old = self.scope;
-                self.scope =
-                    panel::segments(ui, t, "page-range", &["全部", "当前页", "自选"], self.scope);
+                self.scope = panel::segments(
+                    ui,
+                    t,
+                    "page-range",
+                    &[tr!("全部"), tr!("当前页"), tr!("自选")],
+                    self.scope,
+                );
                 if self.scope == 2 {
                     ui.add_space(10.);
                     let (r, _) =
@@ -83,7 +92,7 @@ impl Import {
                             .font(font(14.))
                             .char_limit(1000)
                             .desired_width(r.width())
-                            .hint_text("例如 1,3-5,8")
+                            .hint_text(tr!("例如 1,3-5,8"))
                             .frame(
                                 Frame::new()
                                     .inner_margin(Margin::symmetric(9, 8))
@@ -100,20 +109,32 @@ impl Import {
                         if edit.has_focus() { t.accent } else { t.border },
                     );
                     if !short {
-                        hint(ui, "逗号分隔，按原文顺序导入。");
+                        hint(ui, tr!("逗号分隔，按原文顺序导入。"));
                     }
                 } else if self.scope == 1 {
-                    hint(ui, &format!("只导入正在预览的第 {} 页。", index + 1));
+                    hint(ui, &msg!("只导入正在预览的第 {0} 页。", index + 1));
                 } else if !short {
-                    hint(ui, "导入全部页面，原文件保持不变。");
+                    hint(ui, tr!("导入全部页面，原文件保持不变。"));
                 }
                 ui.add_space(if short { 6. } else { 17. });
-                heading(ui, "文字提取");
+                heading(ui, tr!("文字提取"));
                 let mut explanation = "";
                 for (i, (mode, name, description)) in [
-                    (PdfMode::Auto, "自动", "读取文字层，扫描页尝试识字。"),
-                    (PdfMode::Text, "文字层和配图", "保留内嵌图像，不启动识字。"),
-                    (PdfMode::Ocr, "整页重新识别", "适合乱码、轮廓字和扫描件。"),
+                    (
+                        PdfMode::Auto,
+                        tr!("自动"),
+                        tr!("读取文字层，扫描页尝试识字。"),
+                    ),
+                    (
+                        PdfMode::Text,
+                        tr!("文字层和配图"),
+                        tr!("保留内嵌图像，不启动识字。"),
+                    ),
+                    (
+                        PdfMode::Ocr,
+                        tr!("整页重新识别"),
+                        tr!("适合乱码、轮廓字和扫描件。"),
+                    ),
                 ]
                 .iter()
                 .enumerate()
@@ -178,12 +199,16 @@ impl Import {
                     ui,
                     match self.options.mode {
                         PdfMode::Ocr => {
-                            "每次最多 256 页。识别仅在本机执行，请核对表格、数字和公式。"
+                            tr!("每次最多 256 页。识别仅在本机执行，请核对表格、数字和公式。")
                         }
                         PdfMode::Text => {
-                            "仅读取已有文字与配图。扫描件或文字显示异常时，可改用整页重新识别。"
+                            tr!(
+                                "仅读取已有文字与配图。扫描件或文字显示异常时，可改用整页重新识别。"
+                            )
                         }
-                        PdfMode::Auto => "识字和转换都在本机完成。文稿中保留识别页的核对图链接。",
+                        PdfMode::Auto => {
+                            tr!("识字和转换都在本机完成。文稿中保留识别页的核对图链接。")
+                        }
                     },
                 );
                 ui.add_space(6.);
@@ -203,7 +228,7 @@ impl Import {
             .iter()
             .any(|job| super::super::links::same_path(&job.path, &path))
         {
-            app.notice("这份文件已经在导入。");
+            app.notice(tr!("这份文件已经在导入。"));
             return false;
         }
         let Some(source) = self.source.take() else {
@@ -228,8 +253,8 @@ impl Rabbit {
         }
         if let Some(path) = self
             .open_picker()
-            .set_title("按页导入 PDF")
-            .add_filter("PDF 文档", &["pdf"])
+            .set_title(tr!("按页导入 PDF"))
+            .add_filter(tr!("PDF 文档"), &["pdf"])
             .pick_file()
         {
             self.preview_pdf(path);
@@ -240,7 +265,7 @@ impl Rabbit {
         let mut dialog = Print::new(
             self.tab(),
             Buffer::new(""),
-            "选页导入",
+            tr!("选页导入"),
             model::file_name(&path),
             PdfSettings::default(),
         );

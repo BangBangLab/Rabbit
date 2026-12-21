@@ -30,6 +30,10 @@ enum ResponseKind {
     Remove,
 }
 
+fn caption_width(p: &Painter) -> f32 {
+    text_width(p, tr!("显示文字"), font(14.)).max(text_width(p, tr!("链接地址"), font(14.))) + 16.
+}
+
 fn field(
     ui: &mut Ui,
     t: Palette,
@@ -47,7 +51,7 @@ fn field(
         t.minor,
     );
     let mut r = rect;
-    r.min.x += 78.;
+    r.min.x += caption_width(ui.painter());
     let response = ui.put(
         r,
         TextEdit::singleline(value)
@@ -114,7 +118,7 @@ impl Panel {
         self.selected = None;
     }
     fn validate(&self) -> Result<String, &'static str> {
-        let markdown = self.draft.markdown()?;
+        let markdown = self.draft.markdown().map_err(crate::app::i18n::tr)?;
         let trimmed = self.draft.url.trim();
         let name = trimmed.split('#').next().unwrap_or_default();
         if trimmed == "#"
@@ -122,10 +126,10 @@ impl Panel {
                 .iter()
                 .any(|s| s.eq_ignore_ascii_case(trimmed))
         {
-            return Err("请填写完整的地址，或选一个标题。");
+            return Err(tr!("请填写完整的地址，或选一个标题。"));
         }
         if !convert::safe_link(trimmed) && super::document(&self.base, name).is_none() {
-            return Err("可使用网页、邮箱、#标题或相对的笔记路径。");
+            return Err(tr!("可使用网页、邮箱、#标题或相对的笔记路径。"));
         }
         Ok(markdown)
     }
@@ -165,9 +169,9 @@ impl Panel {
             &p,
             pos2(left, top + 10.),
             if self.limited {
-                "文档标题 · 部分"
+                tr!("文档标题 · 部分")
             } else {
-                "文档标题"
+                tr!("文档标题")
             },
             bold(13.),
             t.minor,
@@ -175,7 +179,7 @@ impl Panel {
         p.text(
             pos2(right, top + 10.),
             Align2::RIGHT_CENTER,
-            "↑ ↓  选择      Enter  确认",
+            tr!("↑ ↓  选择      Enter  确认"),
             font(12.),
             t.muted,
         );
@@ -187,7 +191,7 @@ impl Panel {
             label(
                 area.painter(),
                 rect.left_top() + vec2(8., 17.),
-                "没有匹配的标题，可以保留自定义锚点。",
+                tr!("没有匹配的标题，可以保留自定义锚点。"),
                 font(13.),
                 t.muted,
             );
@@ -274,41 +278,33 @@ impl Panel {
         let existing = self.draft.existing();
         let mut reply = None;
         if existing {
-            let b = bounds(left, y - 16., 94., 32.);
-            let resp = hover(ui, "unlink", b, "保留文字，移除链接  Alt + Delete");
+            let b = bounds(
+                left,
+                y - 16.,
+                text_width(p, tr!("移除链接"), font(13.)) + 34.,
+                32.,
+            );
+            let resp = hover(ui, "unlink", b, tr!("保留文字，移除链接  Alt + Delete"));
             if resp.hovered() {
                 p.rect_filled(b, 6, t.hover);
             }
             glyph(p, pos2(left + 11., y), ph::LINK_BREAK, 17., t.minor);
-            label(p, pos2(left + 26., y), "移除链接", font(13.), t.minor);
+            label(p, pos2(left + 26., y), tr!("移除链接"), font(13.), t.minor);
             if remove || resp.clicked() {
                 reply = Some(ResponseKind::Remove);
             }
         }
-        if button(
-            ui,
-            t,
-            "link-cancel",
-            bounds(right - 168., y - 17., 70., 34.),
-            "取消",
-            false,
-            true,
-        ) {
+        let action = if existing {
+            tr!("保存修改")
+        } else {
+            tr!("插入链接")
+        };
+        let (cancel, apply) = dialog_buttons(p, pos2(right, y), action);
+        if button(ui, t, "link-cancel", cancel, tr!("取消"), false, true) {
             reply = Some(ResponseKind::Cancel);
         }
-        if button(
-            ui,
-            t,
-            "link-apply",
-            bounds(right - 88., y - 17., 88., 34.),
-            if existing {
-                "保存修改"
-            } else {
-                "插入链接"
-            },
-            true,
-            save,
-        ) || ui.input(|i| i.key_pressed(Key::Enter)) && save
+        if button(ui, t, "link-apply", apply, action, true, save)
+            || ui.input(|i| i.key_pressed(Key::Enter)) && save
         {
             reply = Some(ResponseKind::Save);
         }
@@ -353,9 +349,9 @@ impl Panel {
                     &p,
                     pos2(left + 32., cy),
                     if existing {
-                        "编辑链接"
+                        tr!("编辑链接")
                     } else {
-                        "插入链接"
+                        tr!("插入链接")
                     },
                     bold(17.),
                     t.ink,
@@ -366,7 +362,7 @@ impl Panel {
                     "close-link",
                     bounds(right - 25., cy - 15., 30., 30.),
                     ph::X,
-                    "取消  Esc",
+                    tr!("取消  Esc"),
                     false,
                 ) {
                     reply = ResponseKind::Cancel;
@@ -378,9 +374,9 @@ impl Panel {
                     t,
                     bounds(left, y, width, 36.),
                     "link-label",
-                    "显示文字",
+                    tr!("显示文字"),
                     &mut self.draft.label,
-                    "留空时使用链接地址或标题",
+                    tr!("留空时使用链接地址或标题"),
                 );
                 let y = y + if compact { 45. } else { 50. };
                 let target = field(
@@ -388,9 +384,9 @@ impl Panel {
                     t,
                     bounds(left, y, width, 36.),
                     "link-url",
-                    "链接地址",
+                    tr!("链接地址"),
                     &mut self.draft.url,
-                    "粘贴网址、输入相对路径或 #标题",
+                    tr!("粘贴网址、输入相对路径或 #标题"),
                 );
                 let (enter, up, down, remove) = ui.input(|i| {
                     (
@@ -447,17 +443,17 @@ impl Panel {
                 let (hint, color) = match &valid {
                     Ok(md) => (md.as_str(), t.minor),
                     Err(_) if self.draft.url.is_empty() => {
-                        ("例如  https://example.com  或  笔记/计划.md", t.muted)
+                        (tr!("例如  https://example.com  或  笔记/计划.md"), t.muted)
                     }
                     Err(e) => (*e, t.error),
                 };
                 short(
                     &p,
-                    pos2(left + 78., y + 54.),
+                    pos2(left + caption_width(&p), y + 54.),
                     hint,
                     font(12.5),
                     color,
-                    width - 78.,
+                    width - caption_width(&p),
                 );
                 p.hline(r.x_range(), r.bottom() - bottom, Stroke::new(1., t.border));
 
@@ -489,14 +485,14 @@ impl Rabbit {
             ResponseKind::Save | ResponseKind::Remove => {
                 let tab = self.tab_mut();
                 if tab.id != state.id {
-                    self.notice("当前文稿已切换，链接未修改。");
+                    self.notice(tr!("当前文稿已切换，链接未修改。"));
                 } else {
                     let revision = tab.edit.revision;
                     if let Err(e) = state
                         .draft
                         .apply(&mut tab.edit, reply == ResponseKind::Remove)
                     {
-                        self.notice(e);
+                        self.notice(tr!(e));
                     } else {
                         if tab.edit.revision != revision {
                             tab.changed();

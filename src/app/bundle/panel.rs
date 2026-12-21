@@ -61,7 +61,8 @@ fn row(ui: &mut Ui, plan: &mut Plan, index: usize, media: &mut ArtCache, t: Pale
     }
     let x = rect.left() + 90.;
     let max = (rect.width() - 195.).max(48.);
-    let problem = item.problem();
+    let description = item.problem().map(crate::app::i18n::diagnostic);
+    let problem = description.as_deref();
     let text = if ok { t.ink } else { t.minor };
     let label = |message: &str, y: f32, size: f32, color: Color32| {
         let galley = p.layout_no_wrap(message.to_owned(), font(size), color);
@@ -78,7 +79,7 @@ fn row(ui: &mut Ui, plan: &mut Plan, index: usize, media: &mut ArtCache, t: Pale
     let detail = if ok {
         model::size(item.size() as usize)
     } else {
-        "仅保留链接".into()
+        tr!("仅保留链接").into()
     };
     p.text(
         pos2(rect.right() - 9., y),
@@ -119,7 +120,7 @@ fn confirm(
     ui.horizontal(|ui| {
         ui.label(RichText::new(ph::FILE_ZIP).font(icon(24.)).color(t.accent));
         ui.label(
-            RichText::new("打包 Markdown 与配图")
+            RichText::new(tr!("打包 Markdown 与配图"))
                 .font(bold(19.))
                 .color(t.ink),
         );
@@ -140,13 +141,13 @@ fn confirm(
     let n = plan.items().len();
     if n == 0 {
         ui.add_space(8.);
-        ui.label("没有需要附带的图片。ZIP 中会包含当前文稿。");
+        ui.label(tr!("没有需要附带的图片。ZIP 中会包含当前文稿。"));
         ui.add_space(8.);
     } else {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new(format!(
-                    "已选 {} / {} 张配图",
+                RichText::new(msg!(
+                    "已选 {0} / {1} 张配图",
                     plan.count(),
                     plan.available()
                 ))
@@ -156,13 +157,13 @@ fn confirm(
             let other = n - plan.available();
             if other != 0 {
                 ui.label(
-                    RichText::new(format!("另有 {other} 个仅保留链接"))
+                    RichText::new(msg!("另有 {0} 个仅保留链接", other))
                         .font(font(12.))
                         .color(t.minor),
                 );
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                for (caption, enabled) in [("全不选", false), ("全选", true)] {
+                for (caption, enabled) in [(tr!("全不选"), false), (tr!("全选"), true)] {
                     if ui.link(caption).clicked() {
                         for i in 0..n {
                             plan.select(i, enabled);
@@ -189,22 +190,23 @@ fn confirm(
                 });
         });
         ui.label(
-            RichText::new("只打包勾选的原图，可能含拍摄信息。正文中的所有链接都会保留。")
-                .font(font(12.5))
-                .color(t.minor),
+            RichText::new(tr!(
+                "只打包勾选的原图，可能含拍摄信息。正文中的所有链接都会保留。"
+            ))
+            .font(font(12.5))
+            .color(t.minor),
         );
     }
     ui.separator();
     let mut action = Action::Stay;
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(format!("压缩前约 {}", model::size(plan.bytes() as usize)))
-                .color(t.minor),
+            RichText::new(msg!("压缩前约 {0}", model::size(plan.bytes() as usize))).color(t.minor),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .add(
-                    Button::new(RichText::new("保存 ZIP…").color(Color32::WHITE))
+                    Button::new(RichText::new(tr!("保存 ZIP…")).color(Color32::WHITE))
                         .fill(t.button)
                         .min_size(vec2(112., 34.))
                         .corner_radius(7),
@@ -216,7 +218,7 @@ fn confirm(
                 action = Action::Export;
             }
             if ui
-                .add_sized([78., 34.], Button::new("取消").corner_radius(7))
+                .add_sized([78., 34.], Button::new(tr!("取消")).corner_radius(7))
                 .clicked()
             {
                 action = Action::Cancel;
@@ -255,7 +257,7 @@ impl Panel {
                         ui.spinner();
                         ui.label(self.progress.label());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button("取消").clicked() {
+                            if ui.button(tr!("取消")).clicked() {
                                 Action::Cancel
                             } else {
                                 Action::Stay

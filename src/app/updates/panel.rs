@@ -44,21 +44,29 @@ impl Rabbit {
                     .stroke(Stroke::new(1., t.border)),
             )
             .show(ctx, |ui| {
-                ui.set_width(435f32.min(ctx.content_rect().width() - 80.));
+                let action_width = [tr!("关闭"), tr!("仅下载"), tr!("更新并重启")]
+                    .iter()
+                    .map(|label| (text_width(ui.painter(), label, font(14.)) + 26.).max(82.))
+                    .sum::<f32>();
+                ui.set_width(action_width.max(435.).min(ctx.content_rect().width() - 80.));
                 ui.spacing_mut().item_spacing = vec2(9., 11.);
                 ui.horizontal(|ui| {
                     ui.image((self.logo.id(), vec2(36., 36.)));
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 2.;
-                        ui.label(RichText::new("Rabbit 更新").font(bold(18.)).color(t.ink));
                         ui.label(
-                            RichText::new(format!("当前版本  {version}", version = current()))
+                            RichText::new(tr!("Rabbit 更新"))
+                                .font(bold(18.))
+                                .color(t.ink),
+                        );
+                        ui.label(
+                            RichText::new(msg!("当前版本  {0}", current()))
                                 .font(font(13.))
                                 .color(t.minor),
                         );
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.link("发行说明").clicked() {
+                        if ui.link(tr!("发行说明")).clicked() {
                             ctx.open_url(OpenUrl::new_tab(github::RELEASES));
                         }
                     });
@@ -74,11 +82,42 @@ impl Rabbit {
                     None
                 };
                 ui.separator();
-                ui.checkbox(&mut checking, "每天自动检查更新");
+                let ignore_label = self
+                    .updates
+                    .newer()
+                    .filter(|_| self.updates.work.is_none() && !self.updates.awaiting_drafts())
+                    .map(|version| {
+                        if self.prefs.ignored_update.as_deref() == Some(&version.to_string()) {
+                            tr!("恢复此版本提示")
+                        } else {
+                            tr!("忽略这个版本")
+                        }
+                    });
+                let auto_label = tr!("每天自动检查更新");
+                let label_width = |s| text_width(ui.painter(), s, font(14.));
+                let stacked = ignore_label.is_some_and(|s| {
+                    label_width(auto_label) + label_width(s) + 48. > ui.available_width()
+                });
+                let layout = if stacked {
+                    Layout::top_down(Align::Min)
+                } else {
+                    Layout::left_to_right(Align::Center)
+                };
+                ui.allocate_ui_with_layout(vec2(ui.available_width(), 18.), layout, |ui| {
+                    ui.checkbox(&mut checking, auto_label);
+                    if let Some(label) = ignore_label
+                        && ui.link(label).clicked()
+                    {
+                        action = Some(Action::Ignore);
+                    }
+                });
                 ui.add_space(6.);
                 ui.horizontal(|ui| {
                     ui.set_min_height(34.);
-                    action = self.update_actions(ui, t).or(status_action);
+                    action = self
+                        .update_actions(ui, t)
+                        .or(status_action)
+                        .or(action.take());
                 });
             });
         self.set_auto_updates(checking);
@@ -116,10 +155,10 @@ impl Rabbit {
         if let Some(work) = &updates.work {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
             let label = match work.task {
-                Task::Check { .. } => "正在检查更新…",
-                Task::Download if updates.restart => "下载后将自动重启",
-                Task::Download => "正在下载更新…",
-                Task::Verify => "正在校验安装包…",
+                Task::Check { .. } => tr!("正在检查更新…"),
+                Task::Download if updates.restart => tr!("下载后将自动重启"),
+                Task::Download => tr!("正在下载更新…"),
+                Task::Verify => tr!("正在校验安装包…"),
             };
             let total = work.progress.total.load(Ordering::Acquire);
             let bytes = work.progress.received.load(Ordering::Acquire);
@@ -152,16 +191,16 @@ impl Rabbit {
         let error = updates.problem.as_ref().or(report.error.as_ref());
         let summary = if let Some(version) = &version {
             if updates.ready.is_some() {
-                format!("{version} 已就绪")
+                msg!("{0} 已就绪", version)
             } else if self.prefs.ignored_update.as_deref() == Some(&version.to_string()) {
-                format!("已忽略版本 {version}")
+                msg!("已忽略版本 {0}", version)
             } else {
-                format!("发现新版本 {version}")
+                msg!("发现新版本 {0}", version)
             }
         } else if error.is_some() {
-            "暂时无法检查更新".to_owned()
+            tr!("暂时无法检查更新").to_owned()
         } else {
-            "已是最新版本".to_owned()
+            tr!("已是最新版本").to_owned()
         };
         // After a download-only request, keep Install well away from the
         // previous Download and Cancel targets, even on an instant cache hit.
@@ -169,7 +208,7 @@ impl Rabbit {
         let heading = RichText::new(summary).font(bold(16.)).color(t.ink);
         if updates.awaiting_drafts() {
             ui.label(
-                RichText::new("正在暂存工作区…")
+                RichText::new(tr!("正在暂存工作区…"))
                     .font(bold(16.))
                     .color(t.ink),
             );
@@ -177,7 +216,9 @@ impl Rabbit {
         }
         if updates.ready.is_some() {
             ui.horizontal(|ui| {
-                let title_width = (ui.available_width() - 118.).max(1.);
+                let reserve =
+                    (text_width(ui.painter(), tr!("安装并重启"), font(14.)) + 32.).max(118.);
+                let title_width = (ui.available_width() - reserve).max(1.);
                 ui.allocate_ui_with_layout(
                     vec2(title_width, 33.),
                     Layout::left_to_right(Align::Center),
@@ -185,7 +226,7 @@ impl Rabbit {
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .add_enabled(self.can_install(), primary("安装并重启", t))
+                        .add_enabled(self.can_install(), primary(tr!("安装并重启"), t))
                         .clicked()
                     {
                         action = Some(Action::Install);
@@ -196,7 +237,11 @@ impl Rabbit {
             ui.label(heading);
         }
         if let Some(problem) = error {
-            ui.label(RichText::new(problem).font(font(13.)).color(t.error));
+            ui.label(
+                RichText::new(crate::app::i18n::diagnostic(problem))
+                    .font(font(13.))
+                    .color(t.error),
+            );
         } else if updates.ready.is_some() && !self.can_install() {
             ui.label(
                 RichText::new(
@@ -206,9 +251,9 @@ impl Rabbit {
                         .iter()
                         .any(|tab| tab.edit.dirty() && (!self.prefs.recovery || tab.draft_failed))
                     {
-                        "请先保存文稿。"
+                        tr!("请先保存文稿。")
                     } else {
-                        "正在等待文件任务完成…"
+                        tr!("正在等待文件任务完成…")
                     },
                 )
                 .font(font(13.))
@@ -223,25 +268,10 @@ impl Rabbit {
         let updates = &self.updates;
         let version = updates.newer();
         if updates.awaiting_drafts() {
-            if ui.button("取消更新").clicked() {
+            if ui.button(tr!("取消更新")).clicked() {
                 return Some(Action::Cancel);
             }
             return None;
-        }
-        if updates.work.is_none()
-            && let Some(version) = &version
-        {
-            let ignored = self.prefs.ignored_update.as_deref() == Some(&version.to_string());
-            if ui
-                .link(if ignored {
-                    "恢复此版本提示"
-                } else {
-                    "忽略这个版本"
-                })
-                .clicked()
-            {
-                action = Some(Action::Ignore);
-            }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // A late click on Cancel should at most dismiss the panel.
@@ -251,9 +281,9 @@ impl Rabbit {
                     [74., 32.],
                     Button::new(
                         if updates.task() == Some(Task::Download) && updates.restart {
-                            "后台更新"
+                            tr!("后台更新")
                         } else {
-                            "关闭"
+                            tr!("关闭")
                         },
                     ),
                 )
@@ -268,9 +298,9 @@ impl Rabbit {
                         .add_sized(
                             [88., 32.],
                             Button::new(if updates.restart {
-                                "取消更新"
+                                tr!("取消更新")
                             } else {
-                                "取消下载"
+                                tr!("取消下载")
                             }),
                         )
                         .clicked()
@@ -279,17 +309,20 @@ impl Rabbit {
                 }
             } else {
                 if updates.ready.is_none() && version.is_some() {
-                    if ui.add(primary("更新并重启", t)).clicked() {
+                    if ui.add(primary(tr!("更新并重启"), t)).clicked() {
                         action = Some(Action::Update);
                     }
-                    if ui.add_sized([74., 32.], Button::new("仅下载")).clicked() {
+                    if ui
+                        .add_sized([74., 32.], Button::new(tr!("仅下载")))
+                        .clicked()
+                    {
                         action = Some(Action::Download);
                     }
                 } else {
                     let check = if version.is_some() {
-                        Button::new("重新检查").min_size(vec2(80., 32.))
+                        Button::new(tr!("重新检查")).min_size(vec2(80., 32.))
                     } else {
-                        primary("检查更新", t)
+                        primary(tr!("检查更新"), t)
                     };
                     if ui.add(check).clicked() {
                         action = Some(Action::Check);

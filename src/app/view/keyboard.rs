@@ -15,7 +15,7 @@ impl View {
         }
         if r.len() > 64 * 1024 * 1024 {
             return Some(Signal::Notice(
-                "选择超过 64 MiB，请分段复制或使用另存为。".into(),
+                tr!("选择超过 64 MiB，请分段复制或使用另存为。").into(),
             ));
         }
         ctx.copy_text(if editor.sel.empty() {
@@ -151,7 +151,7 @@ impl View {
                 } else {
                     TableAction::Below
                 }) {
-                    signals.push(Signal::Notice(e.into()));
+                    signals.push(Signal::Notice(tr!(e).into()));
                 }
             }
             Key::Enter if self.source && !shift && editor.enter_code() => {}
@@ -211,13 +211,14 @@ impl View {
                     if smart && text.contains('\t') {
                         match editor.paste_table(text) {
                             Ok(true) => {
-                                signals
-                                    .push(Signal::Notice("已填入单元格，Ctrl + Z 可撤销".into()));
+                                signals.push(Signal::Notice(
+                                    tr!("已填入单元格，Ctrl + Z 可撤销").into(),
+                                ));
                                 self.caret_changed();
                                 continue;
                             }
                             Err(e) => {
-                                signals.push(Signal::Notice(e.into()));
+                                signals.push(Signal::Notice(tr!(e).into()));
                                 continue;
                             }
                             Ok(false) => {}
@@ -225,7 +226,7 @@ impl View {
                     }
                     if smart && editor.paste_link(text) {
                         signals.push(Signal::Notice(
-                            "已将选中文字设为链接，Ctrl + Z 可撤销".into(),
+                            tr!("已将选中文字设为链接，Ctrl + Z 可撤销").into(),
                         ));
                     } else if smart
                         && editor.sel.empty()
@@ -234,7 +235,7 @@ impl View {
                         && let Some(table) = rabbit_markdown::edit::table::spreadsheet(text)
                     {
                         editor.paste(&table);
-                        signals.push(Signal::Notice("已粘贴为表格".into()));
+                        signals.push(Signal::Notice(tr!("已粘贴为表格").into()));
                     } else {
                         editor.paste(text);
                     }

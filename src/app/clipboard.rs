@@ -107,7 +107,7 @@ fn eligible(tab: &Tab, text: &str) -> bool {
 
 fn attach(tab: &mut Tab, data: &Imported) -> anyhow::Result<()> {
     if let Some(dir) = data.resources.as_ref() {
-        anyhow::ensure!(!tab.saving, "有图片，请等待保存完成。");
+        anyhow::ensure!(!tab.saving, tr!("有图片，请等待保存完成。"));
         tab.images.attach(dir.clone())?;
     }
     Ok(())
@@ -120,7 +120,7 @@ impl Rabbit {
         }
         match arboard::Clipboard::new().and_then(|mut b| b.get_text()) {
             Ok(s) if !s.is_empty() => self.tab_mut().edit.paste(&s),
-            _ => self.notice("剪贴板中没有可粘贴的文本"),
+            _ => self.notice(tr!("剪贴板中没有可粘贴的文本")),
         }
     }
     pub(super) fn try_rich_paste(&mut self, plain: &str) -> bool {
@@ -132,7 +132,7 @@ impl Rabbit {
         };
         let pos = Pending::new(self.tab(), plain);
         if html.len() > 48 * 1024 || html.contains("data:image/") {
-            self.notice("正在读取网页中的文字和图片…");
+            self.notice(tr!("正在读取网页中的文字和图片…"));
             self.background(move || {
                 Completion::ParsedClipboard(pos, guarded(|| clipboard::import(&html)))
             });
@@ -158,15 +158,15 @@ impl Rabbit {
         if !unchanged || attach(self.tab_mut(), &data).is_err() {
             let mut tab = Tab::blank(self.session.untitled);
             self.session.untitled += 1;
-            tab.title = "粘贴的内容.md".into();
+            tab.title = tr!("粘贴的内容.md").into();
             tab.edit = Editor::new(Buffer::new(data.text), "\n", false);
             if let Some(dir) = data.resources
                 && let Err(err) = tab.images.attach(dir)
             {
-                self.error(format!("粘贴的配图读取失败。{err}"));
+                self.error(msg!("粘贴的配图读取失败。{0}", err));
             }
             self.add_tab(tab);
-            self.notice("粘贴位置已变化或图片无法写入，内容已在新文档打开");
+            self.notice(tr!("粘贴位置已变化或图片无法写入，内容已在新文档打开"));
             return;
         }
         let tab = self.tab_mut();
@@ -175,11 +175,11 @@ impl Rabbit {
         tab.view.caret_changed();
         tab.changed();
         self.notice(if fallback {
-            "网页格式无法识别，已粘贴纯文本"
+            tr!("网页格式无法识别，已粘贴纯文本")
         } else if !data.notes.is_empty() {
-            "已保留网页格式，部分配图需要核对"
+            tr!("已保留网页格式，部分配图需要核对")
         } else {
-            "已转为 Markdown，Ctrl + Shift + V 可粘贴纯文本"
+            tr!("已转为 Markdown，Ctrl + Shift + V 可粘贴纯文本")
         });
     }
     pub(super) fn copy_formatted(&mut self) {
@@ -197,11 +197,11 @@ impl Rabbit {
                 .map_or(line.start..line.end, |b| b.start..b.next);
         }
         if range.is_empty() {
-            self.notice("请先选择要复制的内容");
+            self.notice(tr!("请先选择要复制的内容"));
             return;
         }
         if range.len() > clipboard::MAX_SELECTION {
-            self.notice("带格式复制限 4 MiB，请缩小选区或导出");
+            self.notice(tr!("带格式复制限 4 MiB，请缩小选区或导出"));
             return;
         }
         let markdown = if tab.edit.sel.empty() {
@@ -227,15 +227,17 @@ impl Rabbit {
             }
         };
         if sequence() != seq {
-            self.notice("剪贴板已变化，已保留最新复制的内容");
+            self.notice(tr!("剪贴板已变化，已保留最新复制的内容"));
             return;
         }
         let result = arboard::Clipboard::new()
             .and_then(|mut b| b.set_html(content.html, Some(content.markdown)));
         match result {
-            Ok(()) if !content.notes.is_empty() => self.notice("已复制，部分图片或公式需要核对"),
-            Ok(()) => self.notice("已带格式复制，可粘贴到 Word 或邮件中"),
-            Err(e) => self.error(format!("无法写入剪贴板：{e}")),
+            Ok(()) if !content.notes.is_empty() => {
+                self.notice(tr!("已复制，部分图片或公式需要核对"))
+            }
+            Ok(()) => self.notice(tr!("已带格式复制，可粘贴到 Word 或邮件中")),
+            Err(e) => self.error(msg!("无法写入剪贴板：{0}", e)),
         }
     }
 }

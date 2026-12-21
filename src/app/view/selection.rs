@@ -20,10 +20,10 @@ impl View {
         format: Format,
     ) -> Result<(), &'static str> {
         if editor.sel.range().len() > FORMAT_LIMIT {
-            return Err("请将选择范围缩小到 16 MiB 以内。");
+            return Err(tr!("请将选择范围缩小到 16 MiB 以内。"));
         }
         let rendered = !self.source && editor.visual_selection().is_some();
-        editor.format(format);
+        editor.format_with_placeholders(format, crate::app::i18n::tr);
         if rendered
             && matches!(
                 format,
@@ -169,7 +169,7 @@ impl View {
                 ("selection-tool", i),
                 b,
                 icon,
-                &crate::app::Cmd::Format(style).tip(tip),
+                &crate::app::Cmd::Format(style).tip(tr!(tip)),
                 styles.contains(&style),
             ) {
                 clicked = Some(style);

@@ -54,7 +54,7 @@ impl Rabbit {
             return;
         }
         if requested.is_some() && tab.edit.dirty() {
-            self.notice("请先保存或撤销修改，再切换读取编码。");
+            self.notice(tr!("请先保存或撤销修改，再切换读取编码。"));
             return;
         }
         let (id, revision) = (tab.id, tab.edit.revision);
@@ -109,7 +109,7 @@ impl Rabbit {
         };
         let old = &mut self.session.tabs_mut()[index];
         if old.edit.revision != revision || old.saving {
-            self.notice("重新加载期间有新修改，已保留当前内容");
+            self.notice(tr!("重新加载期间有新修改，已保留当前内容"));
             return;
         }
         match result {
@@ -132,7 +132,7 @@ impl Rabbit {
                     self.find.dismiss();
                 }
                 self.media.clear();
-                self.notice("已重新加载磁盘上的版本");
+                self.notice(tr!("已重新加载磁盘上的版本"));
             }
         }
     }

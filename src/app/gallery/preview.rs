@@ -68,7 +68,7 @@ impl Gallery {
                 p.text(
                     rect.center(),
                     Align2::CENTER_CENTER,
-                    "正在预览…",
+                    tr!("正在预览…"),
                     font(13.),
                     t.muted,
                 );

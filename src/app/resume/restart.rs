@@ -39,20 +39,20 @@ impl Entry {
     fn capture(tab: &Tab) -> Result<Self> {
         ensure!(
             !tab.saving && !tab.writing && tab.reading.is_none(),
-            "文稿正在读写。"
+            tr!("文稿正在读写。")
         );
         let document = if tab.edit.dirty() {
             let slot = tab
                 .draft
                 .as_ref()
                 .filter(|_| !tab.draft_failed && tab.protected == Some(tab.edit.revision))
-                .context("请先保存未暂存的修改。")?;
-            ensure!(slot.path().is_file(), "找不到暂存文件，请先保存文稿。");
+                .context(tr!("请先保存未暂存的修改。"))?;
+            ensure!(slot.path().is_file(), tr!("找不到暂存文件，请先保存文稿。"));
             Document::Draft(slot.path())
         } else if let (Some(path), Some(stamp)) = (&tab.file, tab.stamp) {
             ensure!(
                 path.is_absolute() && !convert::needs_import(path),
-                "请先保存文稿。"
+                tr!("请先保存文稿。")
             );
             Document::File {
                 path: path.clone(),
@@ -62,7 +62,7 @@ impl Entry {
         } else if tab.demo {
             Document::Guide
         } else {
-            ensure!(tab.is_blank(), "请先保存文稿。");
+            ensure!(tab.is_blank(), tr!("请先保存文稿。"));
             Document::Blank(tab.title.clone())
         };
         Ok(Self {

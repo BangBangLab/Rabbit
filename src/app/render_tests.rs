@@ -1,6 +1,7 @@
 //! No native handles, window server, or graphics driver needed. Test the same
 //! layout code egui sends to the desktop renderer. The small software painter
 //! below writes optional visual regression fixtures for local development.
+mod locale;
 mod settings;
 
 use super::*;

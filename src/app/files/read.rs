@@ -41,14 +41,14 @@ impl Rabbit {
         }
         let picker = self
             .open_picker()
-            .set_title("打开文档或导入为 Markdown")
-            .add_filter("支持的文件", &convert::all_inputs())
-            .add_filter("Markdown 和纯文本", convert::TEXT_INPUTS)
-            .add_filter("文档、网页和电子书", convert::DOCUMENT_INPUTS)
-            .add_filter("电子表格与分隔文本", convert::SHEET_INPUTS)
-            .add_filter("演示文稿", convert::PRESENTATION_INPUTS)
-            .add_filter("图片识字与多页扫描件", convert::OCR_INPUTS)
-            .add_filter("所有文件", &["*"]);
+            .set_title(tr!("打开文档或导入为 Markdown"))
+            .add_filter(tr!("支持的文件"), &convert::all_inputs())
+            .add_filter(tr!("Markdown 和纯文本"), convert::TEXT_INPUTS)
+            .add_filter(tr!("文档、网页和电子书"), convert::DOCUMENT_INPUTS)
+            .add_filter(tr!("电子表格与分隔文本"), convert::SHEET_INPUTS)
+            .add_filter(tr!("演示文稿"), convert::PRESENTATION_INPUTS)
+            .add_filter(tr!("图片识字与多页扫描件"), convert::OCR_INPUTS)
+            .add_filter(tr!("所有文件"), &["*"]);
         if let Some(paths) = picker.pick_files() {
             for p in paths {
                 self.open(p);
@@ -68,15 +68,17 @@ impl Rabbit {
         }
         let Some(path) = self
             .open_picker()
-            .set_title(format!("使用 {} 打开文稿", encoding.name()))
-            .add_filter("Markdown 和纯文本", convert::TEXT_INPUTS)
-            .add_filter("所有文件", &["*"])
+            .set_title(msg!("使用 {0} 打开文稿", tr!(encoding.name())))
+            .add_filter(tr!("Markdown 和纯文本"), convert::TEXT_INPUTS)
+            .add_filter(tr!("所有文件"), &["*"])
             .pick_file()
         else {
             return;
         };
         if convert::needs_import(&path) {
-            self.notice("指定编码适用于 Markdown 和纯文本，其他文件请用「打开或导入」。");
+            self.notice(tr!(
+                "指定编码适用于 Markdown 和纯文本，其他文件请用「打开或导入」。"
+            ));
         } else if let Some(index) = self
             .session
             .tabs()
@@ -90,7 +92,7 @@ impl Rabbit {
             .iter()
             .any(|job| links::same_path(&job.path, &path))
         {
-            self.notice("正在读取此文稿。");
+            self.notice(tr!("正在读取此文稿。"));
         } else {
             self.load_with_encoding(path, None, None, Some(encoding));
         }
@@ -192,17 +194,22 @@ impl Rabbit {
                 let data = source.import_with_progress(&path, &options, &progress)?;
                 let (mut tab, mut notes) = Tab::imported(&path, data)?;
                 if part {
-                    notes.push(format!(
-                        "共导入 {} 页，所选范围为 {}。",
+                    notes.push(msg!(
+                        "共导入 {0} 页，所选范围为 {1}。",
                         numbers.len(),
                         options.pages
                     ));
                     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
                     let first = numbers[0];
                     tab.title = if numbers.len() == 1 {
-                        format!("{stem} · 第 {first} 页.md")
+                        msg!("{0} · 第 {1} 页.md", stem, first)
                     } else {
-                        format!("{stem} · 从第 {first} 页选取 {} 页.md", numbers.len())
+                        msg!(
+                            "{0} · 从第 {1} 页选取 {2} 页.md",
+                            stem,
+                            first,
+                            numbers.len()
+                        )
                     };
                 }
                 Ok((Box::new(tab), notes))
@@ -240,7 +247,7 @@ impl Rabbit {
             .is_some_and(|p| p.stage() == PdfStage::Cancelled)
         {
             self.reports.cancelled(&path);
-            self.notice(format!("已取消导入 {}", model::file_name(&path)));
+            self.notice(msg!("已取消导入 {0}", model::file_name(&path)));
             return;
         }
         if let Some(id) = job.as_ref().and_then(|job| job.preview) {
@@ -268,9 +275,9 @@ impl Rabbit {
                     self.arrive(route);
                 }
                 if let Some(first) = notes.first() {
-                    self.notice(first.to_owned());
+                    self.notice(crate::app::i18n::diagnostic(first));
                 } else if self.tab().id == opened && self.tab().original.is_some() {
-                    self.notice("已导入为新的 Markdown 文档");
+                    self.notice(tr!("已导入为新的 Markdown 文档"));
                 }
             }
         }
@@ -306,15 +313,15 @@ impl Rabbit {
             && tab.edit.sel.empty();
         let cancelled = reading.cancelled();
         let outcome = if cancelled {
-            Err("已取消读取".to_owned())
+            Err(tr!("已取消读取").to_owned())
         } else {
             result.and_then(|(full, _)| {
                 if full.stamp != tab.stamp || full.encoding != tab.encoding {
-                    return Err("文稿已变化，无法合并开头的修改。".to_owned());
+                    return Err(tr!("文稿已变化，无法合并开头的修改。").to_owned());
                 }
                 tab.edit
                     .complete_loading(full.edit.buf.clone(), full.edit.newline)
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| crate::app::i18n::diagnostic(&e.to_string()))
             })
         };
         match outcome {
@@ -336,7 +343,7 @@ impl Rabbit {
                     if let Some(route) = route {
                         self.arrive(route);
                     } else {
-                        self.notice("已读完全文，可以保存和导出");
+                        self.notice(tr!("已读完全文，可以保存和导出"));
                     }
                 }
             }
@@ -348,13 +355,14 @@ impl Rabbit {
                     tab.encoding = Encoding::Utf8;
                     tab.edit.detach();
                     tab.changed();
-                    self.error(format!(
-                        "{message}\n\n开头的修改已保留为独立摘录，原文件没有改变。"
+                    self.error(msg!(
+                        "{0}\n\n开头的修改已保留为独立摘录，原文件没有改变。",
+                        message
                     ));
                 } else {
                     self.discard(i);
                     if cancelled {
-                        self.notice(format!("已取消读取 {}", model::file_name(&path)));
+                        self.notice(msg!("已取消读取 {0}", model::file_name(&path)));
                     } else {
                         self.error(message);
                     }

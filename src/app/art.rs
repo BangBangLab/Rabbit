@@ -1,5 +1,5 @@
 //! Bounded background queue, deduplication, and a byte-budgeted GPU cache.
-use super::remote;
+use super::{i18n::ErrorChain, remote};
 use eframe::egui::*;
 use lru::LruCache;
 use rabbit_markdown::media::{self, Artwork};
@@ -31,7 +31,7 @@ impl Key {
             Self::Diagram(s, dark) => media::diagram(s, *dark),
             Self::Picture(s, base) => media::picture(s, base),
             Self::Thumbnail(preview) => preview.thumbnail(),
-            Self::Remote(_) => anyhow::bail!("请先加载远程图片。"),
+            Self::Remote(_) => anyhow::bail!(tr!("请先加载远程图片。")),
         }
     }
     pub fn source(&self) -> Option<String> {
@@ -53,7 +53,7 @@ impl Key {
             Self::Math(s, display, dark) => media::math_svg(s, *display, *dark)?.0,
             Self::Diagram(s, dark) => media::mermaid_svg(s, *dark)?,
             Self::Picture(..) | Self::Remote(_) | Self::Thumbnail(_) => {
-                anyhow::bail!("普通图片支持另存为 PNG。")
+                anyhow::bail!(tr!("普通图片支持另存为 PNG。"))
             }
         };
         // Flatten fonts and omit links and external sources.
@@ -74,7 +74,7 @@ impl Texture {
             [art.width as usize, art.height as usize],
             &art.pixels,
         );
-        let handle = ctx.load_texture("文档插图", image, TextureOptions::LINEAR);
+        let handle = ctx.load_texture(tr!("文档插图"), image, TextureOptions::LINEAR);
         Self {
             handle,
             size: vec2(art.size[0], art.size[1]),
@@ -92,7 +92,17 @@ pub enum Status {
     Blocked,
     Waiting,
 }
-impl Status {
+pub(super) enum Cached {
+    Ready(Texture),
+    Error(ErrorChain),
+}
+impl Cached {
+    pub(super) fn status(&self) -> Status {
+        match self {
+            Self::Ready(texture) => Status::Ready(texture.clone()),
+            Self::Error(error) => Status::Error(error.to_string().into()),
+        }
+    }
     pub(super) fn bytes(&self) -> usize {
         if let Self::Ready(t) = self {
             t.handle.byte_size()
@@ -101,12 +111,12 @@ impl Status {
         }
     }
 }
-type Completed = (Key, Result<Artwork, String>);
+type Completed = (Key, Result<Artwork, ErrorChain>);
 pub struct ArtCache {
     sender: mpsc::SyncSender<Key>,
     result: mpsc::Receiver<Completed>,
     pending: HashSet<Key>,
-    cache: LruCache<Key, Status>,
+    cache: LruCache<Key, Cached>,
     bytes: usize,
     pub version: u64,
     pub(super) remote: remote::Loader,
@@ -125,8 +135,8 @@ impl ArtCache {
             .spawn(move || {
                 for key in requests {
                     let res = std::panic::catch_unwind(|| key.render())
-                        .map_err(|_| "无法渲染，请检查语法".to_string())
-                        .and_then(|r| r.map_err(|e| format!("{e:#}")));
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("无法渲染，请检查语法")))
+                        .map_err(ErrorChain::from);
                     if finished.send((key, res)).is_err() {
                         break;
                     }
@@ -157,8 +167,8 @@ impl ArtCache {
             self.version += 1;
             self.pending.remove(&key);
             let value = match result {
-                Ok(art) => Status::Ready(Texture::upload(ctx, art)),
-                Err(e) => Status::Error(Arc::from(e)),
+                Ok(art) => Cached::Ready(Texture::upload(ctx, art)),
+                Err(e) => Cached::Error(e),
             };
             self.bytes += value.bytes();
             if let Some((_, removed)) = self.cache.push(key, value) {
@@ -176,7 +186,7 @@ impl ArtCache {
             return self.remote.status(url);
         }
         if let Some(v) = self.cache.get(&key) {
-            return v.clone();
+            return v.status();
         }
         if !self.pending.contains(&key) && self.sender.try_send(key.clone()).is_ok() {
             self.pending.insert(key);

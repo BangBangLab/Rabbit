@@ -33,6 +33,9 @@ pub use selection::Selection;
 pub use table::{Alignment, TableAction};
 pub use writing::LineCommand;
 
+/// Maps built-in placeholder strings only. User selections never pass through this function.
+pub type Placeholder = fn(&'static str) -> &'static str;
+
 pub struct Editor {
     pub buf: Buffer,
     pub sel: Selection,

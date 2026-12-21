@@ -2,7 +2,12 @@ use super::*;
 use rabbit_markdown::{buffer::Buffer, edit::Editor};
 #[test]
 fn samples_render_light_and_dark() {
-    for kind in [Kind::Diagram, Kind::Equation] {
+    for (language, kind) in crate::app::i18n::Language::ALL
+        .into_iter()
+        .map(|language| (language, Kind::Diagram))
+        .chain([(crate::app::i18n::Language::Zh, Kind::Equation)])
+    {
+        let _scope = language.enter();
         let mut panel = Gallery::open(kind, &Tab::blank(1)).unwrap();
         for i in 0..panel.entries.len() {
             panel.index = i;

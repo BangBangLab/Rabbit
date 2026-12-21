@@ -9,11 +9,19 @@ use rabbit_markdown::convert::{
 
 fn level(n: u8) -> String {
     match n {
-        0 => "自动分卷".into(),
-        1 => "每个一级标题".into(),
-        _ => format!(
-            "一级至{}级标题",
-            ["", "一", "二", "三", "四", "五", "六"][n as usize]
+        0 => tr!("自动分卷").into(),
+        1 => tr!("每个一级标题").into(),
+        _ => msg!(
+            "一级至{0}级标题",
+            [
+                "",
+                tr!("一"),
+                tr!("二"),
+                tr!("三"),
+                tr!("四"),
+                tr!("五"),
+                tr!("六")
+            ][n as usize]
         ),
     }
 }
@@ -60,7 +68,11 @@ impl Panel {
                     ui.visuals_mut().widgets.inactive.weak_bg_fill = t.side;
                     ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1., t.border);
                     if i == 0 {
-                        ui.label(RichText::new("分卷方式").font(font(13.)).color(t.minor));
+                        ui.label(
+                            RichText::new(tr!("分卷方式"))
+                                .font(font(13.))
+                                .color(t.minor),
+                        );
                         ComboBox::from_id_salt("volumes-level")
                             .width(block)
                             .selected_text(level(self.settings.level))
@@ -70,7 +82,11 @@ impl Panel {
                                 }
                             });
                     } else {
-                        ui.label(RichText::new("每卷原文约").font(font(13.)).color(t.minor));
+                        ui.label(
+                            RichText::new(tr!("每卷原文约"))
+                                .font(font(13.))
+                                .color(t.minor),
+                        );
                         ComboBox::from_id_salt("volumes-size")
                             .width(block)
                             .selected_text(capacity(self.settings.kib))
@@ -88,11 +104,11 @@ impl Panel {
             }
         });
         let detail = match self.settings.format {
-            Format::Markdown => "保留原文换行，按顺序合并各卷即可还原 UTF-8 文本。",
-            Format::Html => "生成网页总目录和上下卷导航，自动调整跨卷标题链接。",
-            Format::Pdf => "各卷独立编页，沿用最近的纸张和字号设置。",
-            Format::Word => "每卷为独立的 Word 文档，可分别更新目录和页码。",
-            Format::Latex => "每卷分别编译，配图统一保存在同目录的 rabbit-assets 中。",
+            Format::Markdown => tr!("保留原文换行，按顺序合并各卷即可还原 UTF-8 文本。"),
+            Format::Html => tr!("生成网页总目录和上下卷导航，自动调整跨卷标题链接。"),
+            Format::Pdf => tr!("各卷独立编页，沿用最近的纸张和字号设置。"),
+            Format::Word => tr!("每卷为独立的 Word 文档，可分别更新目录和页码。"),
+            Format::Latex => tr!("每卷分别编译，配图统一保存在同目录的 rabbit-assets 中。"),
         };
         if !compact {
             ui.label(RichText::new(detail).font(font(13.)).color(t.minor));
@@ -116,12 +132,12 @@ impl Panel {
                 let caption = if let Some(Stage::Scanning(n, total)) =
                     self.preview.as_ref().map(|p| p.progress.stage())
                 {
-                    format!(
-                        "正在查找章节和段落…  {:.0}%",
-                        n as f32 / total.max(1) as f32 * 100.
+                    msg!(
+                        "正在查找章节和段落…  {0}%",
+                        format_args!("{:.0}", n as f32 / total.max(1) as f32 * 100.)
                     )
                 } else {
-                    "正在预览分卷…".into()
+                    tr!("正在预览分卷…").into()
                 };
                 ui.label(RichText::new(caption).font(font(13.)).color(t.minor));
                 return;
@@ -134,14 +150,18 @@ impl Panel {
                 }
             };
             let label = if parts.len() == 1 {
-                "预览 · 共 1 卷".into()
+                tr!("预览 · 共 1 卷").into()
             } else {
-                format!("预览 · 共 {} 卷", parts.len())
+                msg!("预览 · 共 {0} 卷", parts.len())
             };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(label).font(bold(13.)).color(t.ink));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("原文行号").font(font(12.)).color(t.minor));
+                    ui.label(
+                        RichText::new(tr!("原文行号"))
+                            .font(font(12.))
+                            .color(t.minor),
+                    );
                 });
             });
             ui.spacing_mut().item_spacing.y = 0.;
@@ -178,7 +198,7 @@ impl Panel {
                         );
                         let x = if parts.len() < 1000 { 36. } else { 52. };
                         let title = if part.title.is_empty() {
-                            format!("第 {} 卷", i + 1)
+                            msg!("第 {0} 卷", i + 1)
                         } else {
                             part.title.clone()
                         };

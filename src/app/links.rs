@@ -86,11 +86,11 @@ impl Rabbit {
         }
         let tab = self.tab();
         let Some(source) = tab.file.as_ref().or(tab.original.as_ref()) else {
-            self.notice("先保存当前文档，才能定位相对路径中的文件。");
+            self.notice(tr!("先保存当前文档，才能定位相对路径中的文件。"));
             return;
         };
         let Some(path) = document(storage::parent(source), name) else {
-            self.notice("请使用相对路径链接到 Markdown 或文本文件。");
+            self.notice(tr!("请使用相对路径链接到 Markdown 或文本文件。"));
             return;
         };
         self.open_at(path, Some(route));
@@ -112,7 +112,7 @@ impl Rabbit {
                     || range.end > tab.edit.buf.len()
                     || tab.edit.buf.text(range.clone()) != value
                 {
-                    self.notice("文稿在搜索后已变化，请按 Ctrl + Shift + F 重新查找。");
+                    self.notice(tr!("文稿在搜索后已变化，请按 Ctrl + Shift + F 重新查找。"));
                     return;
                 }
                 if local {
@@ -142,11 +142,11 @@ impl Rabbit {
             }
         } else if !tab.edit.indexed_full {
             tab.pending_fragment = Some((route.fragment, tab.edit.revision, tab.edit.sel.head));
-            self.notice("正在索引标题，完成后将跳到目标章节");
+            self.notice(tr!("正在索引标题，完成后将跳到目标章节"));
         } else if tab.edit.syntax.truncated {
-            self.notice("大纲中没有该标题，可按 Ctrl + F 在全文中查找。");
+            self.notice(tr!("大纲中没有该标题，可按 Ctrl + F 在全文中查找。"));
         } else {
-            self.notice("未找到对应的标题");
+            self.notice(tr!("未找到对应的标题"));
         }
     }
     pub(super) fn finish_fragment(&mut self) {
@@ -158,7 +158,7 @@ impl Rabbit {
             if let Some(at) = tab.edit.syntax.heading_target(&name) {
                 tab.view.navigate(&mut tab.edit, at);
             } else {
-                self.notice("未找到对应的标题");
+                self.notice(tr!("未找到对应的标题"));
             }
         }
     }

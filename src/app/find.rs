@@ -163,13 +163,13 @@ impl Find {
         self.running = Some(stop.clone());
         let ctx = ctx.clone();
         let sender = sender.clone();
-        std::thread::spawn(move || {
+        std::thread::spawn(crate::app::i18n::worker(move || {
             let result = guarded(|| {
                 search::find_with(&buf, &query, options, || stop.load(Ordering::Relaxed))
             });
             let _ = sender.send(Message::Found { serial, result });
             ctx.request_repaint();
-        });
+        }));
     }
     fn replace_all(&mut self, ctx: &Context, tab: &mut Tab, sender: &mpsc::Sender<Message>) {
         self.cancel();
@@ -189,7 +189,7 @@ impl Find {
         let sender = sender.clone();
         let job = std::thread::Builder::new()
             .name("replace-all".into())
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let result = guarded(|| {
                     let operation = search::ReplaceAll {
                         query: &query,
@@ -205,10 +205,10 @@ impl Find {
                     let _ = sender.send(Message::Replaced { serial, id, result });
                     ctx.request_repaint();
                 }
-            });
+            }));
         if let Err(e) = job {
             self.cancel();
-            self.notice = Some(format!("替换未启动，{e}"));
+            self.notice = Some(msg!("替换未启动，{0}", e));
         }
     }
     pub fn replaced(
@@ -230,9 +230,9 @@ impl Find {
                     self.dismiss();
                     tab.changed();
                     tab.view.caret_changed();
-                    self.notice = Some(format!("已替换 {count} 处，Ctrl + Z 可撤销"));
+                    self.notice = Some(msg!("已替换 {0} 处，Ctrl + Z 可撤销", count));
                 } else {
-                    self.notice = Some("文档已变化，替换已取消。".into());
+                    self.notice = Some(tr!("文档已变化，替换已取消。").into());
                 }
             }
             Err(e) => self.notice = Some(e),

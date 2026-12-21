@@ -114,16 +114,22 @@ impl Review {
             .filter(|&c| *c == Choice::Undecided)
             .count();
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("第 {} / {count} 处", self.active + 1)).color(t.text));
+            ui.label(RichText::new(msg!("第 {0} / {1} 处", self.active + 1, count)).color(t.text));
             if ui
-                .add_enabled(count > 1, Button::new("上一处").min_size(vec2(64., 27.)))
+                .add_enabled(
+                    count > 1,
+                    Button::new(tr!("上一处")).min_size(vec2(64., 27.)),
+                )
                 .on_hover_text("Shift + F7")
                 .clicked()
             {
                 self.step(true);
             }
             if ui
-                .add_enabled(count > 1, Button::new("下一处").min_size(vec2(64., 27.)))
+                .add_enabled(
+                    count > 1,
+                    Button::new(tr!("下一处")).min_size(vec2(64., 27.)),
+                )
                 .on_hover_text("F7")
                 .clicked()
             {
@@ -132,12 +138,12 @@ impl Review {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if pending == 0 {
                     ui.label(
-                        RichText::new("已为每处选好结果")
+                        RichText::new(tr!("已为每处选好结果"))
                             .font(font(13.))
                             .color(t.ok),
                     );
                 } else if ui
-                    .link(format!("还有 {pending} 处待选择  ·  跳转"))
+                    .link(msg!("还有 {0} 处待选择  ·  跳转", pending))
                     .clicked()
                 {
                     self.next_pending();
@@ -149,7 +155,7 @@ impl Review {
     fn body(&mut self, ui: &mut Ui, height: f32, t: Palette) {
         if self.choices.is_empty() {
             ui.add_space(14.);
-            ui.label("当前正文与磁盘内容一致。确认后将更新文件状态。");
+            ui.label(tr!("当前正文与磁盘内容一致。确认后将更新文件状态。"));
             ui.add_space(14.);
             return;
         }
@@ -194,12 +200,23 @@ impl Review {
         ui.separator();
         if self.confirm_cancel {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("退出将放弃手动编写的合并结果。").color(t.error));
+                let actions = text_width(ui.painter(), tr!("继续核对"), font(14.))
+                    + text_width(ui.painter(), tr!("放弃并退出"), font(14.))
+                    + 60.;
+                let width = (ui.available_width() - actions).max(120.);
+                ui.allocate_ui_with_layout(vec2(width, 30.), Layout::top_down(Align::Min), |ui| {
+                    ui.add(
+                        Label::new(
+                            RichText::new(tr!("退出将放弃手动编写的合并结果。")).color(t.error),
+                        )
+                        .wrap(),
+                    );
+                });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("继续核对").clicked() {
+                    if ui.button(tr!("继续核对")).clicked() {
                         self.confirm_cancel = false;
                     }
-                    if ui.button("放弃并退出").clicked() {
+                    if ui.button(tr!("放弃并退出")).clicked() {
                         action = Action::Cancel;
                     }
                 });
@@ -208,17 +225,23 @@ impl Review {
         }
         ui.horizontal(|ui| {
             let note = if wide {
-                "仅更新编辑器中的文稿。按 Ctrl + S 才会写回文件。"
+                tr!("仅更新编辑器中的文稿。按 Ctrl + S 才会写回文件。")
             } else {
-                "只更新编辑器，原文件保持不变。"
+                tr!("只更新编辑器，原文件保持不变。")
             };
-            ui.label(RichText::new(note).font(font(12.5)).color(t.minor));
+            let title = if self.choices.is_empty() {
+                tr!("确认")
+            } else {
+                tr!("应用到编辑器")
+            };
+            let actions = (text_width(ui.painter(), title, font(14.)) + 20.).max(116.)
+                + (text_width(ui.painter(), tr!("取消"), font(14.)) + 20.).max(78.)
+                + 22.;
+            let width = (ui.available_width() - actions).max(120.);
+            ui.allocate_ui_with_layout(vec2(width, 30.), Layout::top_down(Align::Min), |ui| {
+                ui.add(Label::new(RichText::new(note).font(font(12.5)).color(t.minor)).wrap());
+            });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let title = if self.choices.is_empty() {
-                    "确认"
-                } else {
-                    "应用到编辑器"
-                };
                 if ui
                     .add_enabled(
                         ready,
@@ -227,7 +250,7 @@ impl Review {
                             .min_size(vec2(116., 34.))
                             .corner_radius(7),
                     )
-                    .on_disabled_hover_text("请先处理全部待选的改动")
+                    .on_disabled_hover_text(tr!("请先处理全部待选的改动"))
                     .on_hover_text("Ctrl + Enter")
                     .clicked()
                     || submit && ready
@@ -235,7 +258,7 @@ impl Review {
                     action = Action::Apply;
                 }
                 if ui
-                    .add_sized([78., 34.], Button::new("取消").corner_radius(7))
+                    .add_sized([78., 34.], Button::new(tr!("取消")).corner_radius(7))
                     .clicked()
                 {
                     action = Action::Cancel;
@@ -262,12 +285,12 @@ impl Panel {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(if self.data.is_none() {
-                            "正在比较本地与磁盘版本…"
+                            tr!("正在比较本地与磁盘版本…")
                         } else {
-                            "正在准备合并结果…"
+                            tr!("正在准备合并结果…")
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.button("取消").clicked()
+                            ui.button(tr!("取消")).clicked()
                         })
                         .inner
                     })
@@ -284,13 +307,13 @@ impl Panel {
         let submit = ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
         let mut notes: Vec<String> = vec![];
         if data.encoding != self.original_encoding {
-            notes.push(format!(
-                "磁盘编码已变为 {}，应用后将沿用该编码。",
-                data.encoding.name()
+            notes.push(msg!(
+                "磁盘编码已变为 {0}，应用后将沿用该编码。",
+                tr!(data.encoding.name())
             ));
         }
         if data.diff.coarse {
-            notes.push("大段连续改动已合并显示，请逐页核对。".to_owned());
+            notes.push(tr!("大段连续改动已合并显示，请逐页核对。").to_owned());
         }
         if let Some(msg) = &self.warning {
             notes.push(msg.clone());
@@ -304,7 +327,11 @@ impl Panel {
                 ui.spacing_mut().item_spacing = vec2(10., 9.);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(ph::GIT_DIFF).font(icon(23.)).color(t.accent));
-                    ui.label(RichText::new("比较磁盘版本").font(bold(19.)).color(t.ink));
+                    ui.label(
+                        RichText::new(tr!("比较磁盘版本"))
+                            .font(bold(19.))
+                            .color(t.ink),
+                    );
                     ui.add(
                         Label::new(
                             RichText::new(model::file_name(&self.path))

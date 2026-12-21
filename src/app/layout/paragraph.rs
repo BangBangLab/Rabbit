@@ -32,14 +32,14 @@ impl Engine<'_> {
             row.paint.push(Paint::Label(
                 pos2(mid, y),
                 Align2::CENTER_CENTER,
-                "分页符".into(),
+                tr!("分页符").into(),
                 font(12. * z),
                 t.muted,
             ));
             row.target(
                 bounds(0., 0., self.width, row.height),
                 Action::Edit(l.start),
-                "编辑分页符",
+                tr!("编辑分页符"),
             );
             return;
         }
@@ -88,7 +88,11 @@ impl Engine<'_> {
                 } else {
                     row.paint.push(Paint::Border(r, 5, t.muted));
                 }
-                row.target(r.expand(5. * z), Action::Toggle(l.start), "勾选或取消任务");
+                row.target(
+                    r.expand(5. * z),
+                    Action::Toggle(l.start),
+                    tr!("勾选或取消任务"),
+                );
             }
             Prefix::Bullet if !show_prefix => {
                 x = (inset + (indent * 7. + 25.) * z).min(self.width * 0.65);
@@ -117,7 +121,7 @@ impl Engine<'_> {
                 row.target(
                     bounds(0., 0., self.width, row.height),
                     Action::Edit(l.start),
-                    "编辑分隔线",
+                    tr!("编辑分隔线"),
                 );
                 return;
             }

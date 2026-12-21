@@ -27,14 +27,14 @@ impl Rabbit {
                     }) {
                         Ok((tab, conflict)) => {
                             if conflict {
-                                warnings.push(format!(
-                                    "「{}」磁盘版本已变化。已将暂存内容作为独立文档打开。",
+                                warnings.push(msg!(
+                                    "「{0}」磁盘版本已变化。已将暂存内容作为独立文档打开。",
                                     tab.title
                                 ));
                             }
                             tabs.push(tab);
                         }
-                        Err(e) => warnings.push(format!("{e}\n恢复记录保留在 {}", path.display())),
+                        Err(e) => warnings.push(msg!("{0}\n恢复记录保留在 {1}", e, path.display())),
                     }
                 }
                 Ok((tabs, warnings))
@@ -89,7 +89,7 @@ impl Rabbit {
                 Ok(draft) => draft,
                 Err(e) => {
                     if !tab.draft_failed {
-                        warning = Some(format!("无法自动暂存，请手动保存。{e}"));
+                        warning = Some(msg!("无法自动暂存，请手动保存。{0}", e));
                     }
                     tab.draft_failed = true;
                     self.ctx.request_repaint_after(Duration::from_secs(15));
@@ -121,7 +121,7 @@ impl Rabbit {
         if let Some((id, task)) = next
             && let Err(e) = self.jobs.start_draft(&self.ctx, task)
         {
-            self.error(format!("无法启动后台任务。{e}"));
+            self.error(msg!("无法启动后台任务。{0}", e));
             if let Some(tab) = self.session.tabs_mut().iter_mut().find(|t| t.id == id) {
                 tab.writing = false;
                 tab.draft_failed = true;
@@ -147,7 +147,7 @@ impl Rabbit {
                     self.add_tab(tab);
                 }
                 if n > 0 {
-                    self.notice(format!("已从上次编辑恢复 {n} 份文档，请核对后保存"));
+                    self.notice(msg!("已从上次编辑恢复 {0} 份文档，请核对后保存", n));
                 }
                 if !warnings.is_empty() {
                     self.error(warnings.join("\n\n"));
@@ -171,7 +171,7 @@ impl Rabbit {
             tab.draft_failed = result.is_err();
             if let Err(msg) = result {
                 if !failed {
-                    self.notice(format!("自动暂存失败，请手动保存。{msg}"));
+                    self.notice(msg!("自动暂存失败，请手动保存。{0}", msg));
                 }
             } else {
                 tab.protected = Some(revision);

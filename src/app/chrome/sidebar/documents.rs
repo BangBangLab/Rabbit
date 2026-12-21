@@ -10,12 +10,17 @@ fn actions(ui: &Ui, t: Palette, area: Rect, dy: f32, window: &mut WindowState) -
     let p = ui.painter();
     let mut cmd = None;
     let recent = window.show_recent;
-    label(
+    short(
         p,
         pos2(left + 4., dy),
-        if recent { "最近打开" } else { "已打开" },
+        if recent {
+            tr!("最近打开")
+        } else {
+            tr!("已打开")
+        },
         bold(12.5),
         t.muted,
+        area.width() - 88.,
     );
     if icon_button(
         ui,
@@ -28,9 +33,9 @@ fn actions(ui: &Ui, t: Palette, area: Rect, dy: f32, window: &mut WindowState) -
             ph::CLOCK_COUNTER_CLOCKWISE
         },
         if recent {
-            "返回打开的文档"
+            tr!("返回打开的文档")
         } else {
-            "最近打开"
+            tr!("最近打开")
         },
         recent,
     ) {
@@ -43,7 +48,7 @@ fn actions(ui: &Ui, t: Palette, area: Rect, dy: f32, window: &mut WindowState) -
         "workspace-switch",
         bounds(right - 78., dy - 12., 26., 25.),
         ph::FILES,
-        &Cmd::Workspace(false).tip("按文件名查找"),
+        &Cmd::Workspace(false).tip(tr!("按文件名查找")),
         false,
     ) {
         cmd = Some(Cmd::Workspace(false));
@@ -54,7 +59,7 @@ fn actions(ui: &Ui, t: Palette, area: Rect, dy: f32, window: &mut WindowState) -
         "workspace-find",
         bounds(right - 51., dy - 12., 26., 25.),
         ph::MAGNIFYING_GLASS,
-        &Cmd::Workspace(true).tip("跨文件搜索正文"),
+        &Cmd::Workspace(true).tip(tr!("跨文件搜索正文")),
         false,
     ) {
         cmd = Some(Cmd::Workspace(true));
@@ -93,7 +98,7 @@ pub(super) fn show(
         label(
             &lp,
             pos2(left + 4., list.center().y),
-            "还没有最近的文件",
+            tr!("还没有最近的文件"),
             font(13.),
             t.muted,
         );
@@ -152,7 +157,7 @@ pub(super) fn show(
             lp.circle_filled(close.center(), 3.5, t.accent);
         }
         if !recent && over {
-            let click = hover(ui, ("close", i), close.intersect(list), "关闭此文档");
+            let click = hover(ui, ("close", i), close.intersect(list), tr!("关闭此文档"));
             if click.hovered() {
                 lp.rect_filled(close, 5, t.paper);
             }

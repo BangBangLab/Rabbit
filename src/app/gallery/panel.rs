@@ -33,7 +33,9 @@ impl Gallery {
                     if !ui.is_rect_visible(rect) {
                         continue;
                     }
-                    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                    let resp = resp
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .on_hover_text(entry.name);
                     let active = i == self.index;
                     let p = ui.painter();
                     if active || resp.hovered() {
@@ -79,15 +81,16 @@ impl Gallery {
         let p = ui.painter();
         let steps = self.entries[self.index].steps;
         let title = if steps {
-            "步骤"
+            tr!("步骤")
         } else if self.kind == Kind::Equation {
             "LaTeX"
         } else {
             "Mermaid"
         };
         label(p, pos2(x, y), title, bold(13.), t.minor);
-        let reset = bounds(rect.right() - 54., rect.top(), 54., 28.);
-        let hit = hover(ui, "template-reset", reset, "恢复当前示例的初始内容");
+        let reset_w = text_width(p, tr!("还原"), font(12.5)) + 29.;
+        let reset = bounds(rect.right() - reset_w, rect.top(), reset_w, 28.);
+        let hit = hover(ui, "template-reset", reset, tr!("恢复当前示例的初始内容"));
         if hit.hovered() {
             p.rect_filled(reset, 6, t.hover);
         }
@@ -98,7 +101,13 @@ impl Gallery {
             14.,
             t.minor,
         );
-        label(p, pos2(reset.left() + 22., y), "还原", font(12.5), t.minor);
+        label(
+            p,
+            pos2(reset.left() + 22., y),
+            tr!("还原"),
+            font(12.5),
+            t.minor,
+        );
         if hit.clicked() {
             let entry = &mut self.entries[self.index];
             entry.draft = entry.initial.clone();
@@ -109,12 +118,15 @@ impl Gallery {
             self.reset_edit();
         }
         if self.kind == Kind::Diagram && steps {
-            let change = bounds(rect.right() - 193., rect.top(), 128., 28.);
+            let available = reset.left() - x - text_width(p, title, bold(13.)) - 15.;
+            let change_w =
+                (text_width(p, tr!("编辑 Mermaid 源码"), font(12.5)) + 15.).min(available);
+            let change = bounds(reset.left() - change_w - 6., rect.top(), change_w, 28.);
             let hit = hover(
                 ui,
                 "show-generated",
                 change,
-                "将当前步骤转成可编辑的 Mermaid 源码",
+                tr!("将当前步骤转成可编辑的 Mermaid 源码"),
             );
             if hit.hovered() {
                 p.rect_filled(change, 5, t.selected);
@@ -122,7 +134,11 @@ impl Gallery {
             p.text(
                 change.center(),
                 Align2::CENTER_CENTER,
-                "编辑 Mermaid 源码",
+                if change_w >= text_width(p, tr!("编辑 Mermaid 源码"), font(12.5)) {
+                    tr!("编辑 Mermaid 源码")
+                } else {
+                    "Mermaid"
+                },
                 font(12.5),
                 t.accent,
             );
@@ -200,7 +216,12 @@ impl Gallery {
                 let narrow = size.x < 665.;
                 let header = if compact { 48. } else { 62. };
                 let footer = if compact { 52. } else { 65. };
-                let side = if narrow { 134. } else { 172. };
+                let side = self
+                    .entries
+                    .iter()
+                    .map(|entry| text_width(&p, entry.name, bold(14.)) + 54.)
+                    .fold(if narrow { 134. } else { 172. }, f32::max)
+                    .min(size.x * 0.35);
                 let pad = if narrow { 13. } else { 21. };
                 let middle = r.top() + header / 2.;
                 let top = r.top() + header;
@@ -210,10 +231,10 @@ impl Gallery {
                 let right = r.right() - pad;
                 let eq = self.kind == Kind::Equation;
                 let title = match (eq, self.existing) {
-                    (true, false) => "插入公式",
-                    (false, false) => "插入图表",
-                    (true, true) => "编辑公式",
-                    (false, true) => "编辑图表",
+                    (true, false) => tr!("插入公式"),
+                    (false, false) => tr!("插入图表"),
+                    (true, true) => tr!("编辑公式"),
+                    (false, true) => tr!("编辑图表"),
                 };
                 let logo = if eq { ph::FUNCTION } else { ph::FLOW_ARROW };
                 glyph(&p, pos2(r.left() + pad + 10., middle), logo, 22., t.accent);
@@ -230,7 +251,7 @@ impl Gallery {
                     "close-gallery",
                     bounds(right - 29., middle - 15., 30., 30.),
                     ph::X,
-                    "关闭  Esc",
+                    tr!("关闭  Esc"),
                     false,
                 ) {
                     action = Reply::Cancel;
@@ -238,9 +259,14 @@ impl Gallery {
                 if eq {
                     let rail = bounds(right - 201., middle - 16., 153., 32.);
                     p.rect_filled(rail, 7, t.code_bg);
-                    for (i, caption) in ["独立公式", "行内公式"].into_iter().enumerate() {
+                    for (i, caption) in [tr!("独立"), tr!("行内")].into_iter().enumerate() {
                         let b = bounds(rail.left() + 3. + i as f32 * 74., middle - 13., 73., 26.);
-                        let hit = hover(ui, ("placement", i), b, "");
+                        let hit = hover(
+                            ui,
+                            ("placement", i),
+                            b,
+                            [tr!("独立公式"), tr!("行内公式")][i],
+                        );
                         let selected = self.inline == (i == 1);
                         if selected || hit.hovered() {
                             p.rect_filled(b, 5, if selected { t.paper } else { t.hover });
@@ -281,22 +307,21 @@ impl Gallery {
                 );
                 let y = bottom + footer / 2.;
                 let text = if self.existing {
-                    "更新"
+                    tr!("更新")
                 } else if !self.range.is_empty() {
-                    "替换选区"
+                    tr!("替换选区")
                 } else {
-                    "插入"
+                    tr!("插入")
                 };
-                let active = bounds(right - 101., y - 17., 101., 34.);
-                let cancel = bounds(active.left() - 84., y - 17., 74., 34.);
-                if button(ui, t, "cancel-media", cancel, "取消", false, true) {
+                let (cancel, active) = dialog_buttons(&p, pos2(right, y), text);
+                if button(ui, t, "cancel-media", cancel, tr!("取消"), false, true) {
                     action = Reply::Cancel;
                 }
                 if button(ui, t, "insert-media", active, text, true, valid) || insert_key && valid {
                     action = Reply::Insert;
                 }
                 let hint = if self.generated == Some(self.index) {
-                    "编辑源码后可点「还原」返回步骤输入。"
+                    tr!("编辑源码后可点「还原」返回步骤输入。")
                 } else {
                     self.entries[self.index].tip
                 };
@@ -308,8 +333,22 @@ impl Gallery {
                     t.minor,
                     cancel.left() - r.left() - pad - 10.,
                 );
+                let note_area = bounds(
+                    r.left() + pad,
+                    y - 15.,
+                    cancel.left() - r.left() - pad - 10.,
+                    30.,
+                );
+                if text_width(&p, hint, font(12.5)) > note_area.width() {
+                    ui.interact(
+                        note_area,
+                        ui.scope_id().with("template-hint"),
+                        Sense::hover(),
+                    )
+                    .on_hover_text(hint);
+                }
                 ui.interact(active, ui.scope_id().with("submit-hint"), Sense::hover())
-                    .on_hover_text("确认  Ctrl + Enter");
+                    .on_hover_text(tr!("确认  Ctrl + Enter"));
             });
         if response.should_close() {
             Reply::Cancel

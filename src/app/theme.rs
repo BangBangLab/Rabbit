@@ -30,6 +30,28 @@ pub fn glyph(p: &Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
 pub fn label(p: &Painter, pos: Pos2, s: &str, f: FontId, c: Color32) {
     p.text(pos, Align2::LEFT_CENTER, s, f, c);
 }
+pub fn text_width(p: &Painter, text: &str, face: FontId) -> f32 {
+    p.layout_no_wrap(text.to_owned(), face, Color32::WHITE)
+        .size()
+        .x
+        .ceil()
+}
+
+/// Keep the caption centered. If a translation only fits without its icon,
+/// retain the full text. The narrowest buttons still have a tooltip.
+pub fn caption(p: &Painter, r: Rect, symbol: &str, name: &str, face: FontId, color: Color32) {
+    let width = text_width(p, name, face.clone());
+    let center = r.center();
+    if width + 31. <= r.width() {
+        glyph(p, center - vec2(width / 2. + 3., 0.), symbol, 16.5, color);
+        label(p, center + vec2(11. - width / 2., 0.), name, face, color);
+    } else if width + 5. <= r.width() {
+        p.text(center, Align2::CENTER_CENTER, name, face, color);
+    } else {
+        glyph(p, center, symbol, 17., color);
+    }
+}
+
 pub fn short(p: &Painter, pos: Pos2, s: &str, f: FontId, c: Color32, max: f32) {
     let mut job = egui::text::LayoutJob::simple_singleline(s.to_owned(), f, c);
     job.wrap.max_width = max.max(1.);
@@ -217,6 +239,15 @@ pub fn icon_button(
     }
     glyph(ui.painter(), r.center(), s, 19., c);
     resp.clicked()
+}
+
+/// Place a cancel button and primary action from the right edge of a dialog.
+pub fn dialog_buttons(p: &Painter, right: Pos2, action: &str) -> (Rect, Rect) {
+    let w = (text_width(p, action, bold(13.)) + 22.).max(96.);
+    let c = (text_width(p, tr!("取消"), bold(13.)) + 20.).max(74.);
+    let apply = bounds(right.x - w, right.y - 17., w, 34.);
+    let cancel = bounds(apply.left() - c - 10., apply.top(), c, 34.);
+    (cancel, apply)
 }
 
 pub fn button(

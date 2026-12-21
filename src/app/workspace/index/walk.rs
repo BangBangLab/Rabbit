@@ -55,7 +55,7 @@ fn key(p: &Path) -> PathBuf {
 
 impl<F: FnMut(Update)> Search<'_, F> {
     pub(super) fn walk(&mut self, root: PathBuf, snapshots: Vec<Snapshot>) -> Result<()> {
-        ensure!(root.is_dir(), "文件夹已移动或无法读取，请重新选择。");
+        ensure!(root.is_dir(), tr!("文件夹已移动或无法读取，请重新选择。"));
         let mut open = snapshots
             .into_iter()
             .filter_map(|e| Some((key(e.path.as_ref()?), e)))
@@ -69,7 +69,7 @@ impl<F: FnMut(Update)> Search<'_, F> {
             }
             let list = match fs::read_dir(&dir) {
                 Ok(list) => list,
-                Err(e) if dir == root => return Err(e).context("无法打开该文件夹"),
+                Err(e) if dir == root => return Err(e).context(tr!("无法打开该文件夹")),
                 Err(_) => {
                     self.stats.skipped += 1;
                     continue;

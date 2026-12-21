@@ -51,11 +51,11 @@ pub(super) fn prompt(seen: bool) -> Option<Dialog> {
 
 pub(super) fn explanation() -> &'static str {
     if cfg!(windows) {
-        "请在 Windows 设置中将 .md 和 .markdown 的打开方式设为 Rabbit。"
+        tr!("请在 Windows 设置中将 .md 和 .markdown 的打开方式设为 Rabbit。")
     } else if cfg!(target_os = "macos") {
-        "请在 macOS 提示时确认更改。"
+        tr!("请在 macOS 提示时确认更改。")
     } else {
-        "仅对当前用户生效。"
+        tr!("仅对当前用户生效。")
     }
 }
 
@@ -81,7 +81,7 @@ type Outcome = Result<&'static str, String>;
 fn request(done: impl Fn(Outcome)) {
     let launch = || -> std::io::Result<()> {
         let windows = std::env::var_os("SystemRoot").ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotFound, "找不到 Windows 目录")
+            std::io::Error::new(std::io::ErrorKind::NotFound, tr!("找不到 Windows 目录"))
         })?;
         // This opens a system confirmation page. Never write UserChoice.
         let mut settings = std::process::Command::new(Path::new(&windows).join("explorer.exe"))
@@ -94,31 +94,37 @@ fn request(done: impl Fn(Outcome)) {
     };
     done(
         launch()
-            .map(|_| "请在 Windows 默认应用中确认 Markdown 的打开方式。")
-            .map_err(|error| format!("请在“设置 → 应用 → 默认应用”中选择 Rabbit。{error}")),
+            .map(|_| tr!("请在 Windows 默认应用中确认 Markdown 的打开方式。"))
+            .map_err(|error| msg!("请在“设置 → 应用 → 默认应用”中选择 Rabbit。{0}", error)),
     );
 }
 
 #[cfg(target_os = "macos")]
 fn request(done: impl Fn(Outcome) + Send + Sync + 'static) {
     if !std::env::current_exe().is_ok_and(|exe| installed(&exe)) {
-        done(Err(
-            "请先把 Rabbit.app 移到应用程序文件夹，重新打开后再设置。".into(),
-        ));
+        done(Err(tr!(
+            "请先把 Rabbit.app 移到应用程序文件夹，重新打开后再设置。"
+        )
+        .into()));
         return;
     }
+    // AppKit may complete after the frame's language scope has ended.
+    let success = tr!("已将 Rabbit 设为默认 Markdown 编辑器。");
+    let unchanged = tr!(
+        "未更改默认编辑器。也可在访达里选中 .md 文稿，打开“显示简介 → 打开方式”，选择 Rabbit 后点“全部更改”。"
+    );
     rabbit_macos::request_default(move |changed| {
         done(if changed {
-            Ok("已将 Rabbit 设为默认 Markdown 编辑器。")
+            Ok(success)
         } else {
-            Err("未更改默认编辑器。也可在访达里选中 .md 文稿，打开“显示简介 → 打开方式”，选择 Rabbit 后点“全部更改”。".into())
+            Err(unchanged.into())
         });
     });
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn request(done: impl Fn(Outcome) + Send + 'static) {
-    std::thread::spawn(move || done(set_mime_handler()));
+    std::thread::spawn(crate::app::i18n::worker(move || done(set_mime_handler())));
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -127,15 +133,16 @@ fn set_mime_handler() -> Outcome {
     const MIME: &str = "text/markdown";
     let desktop = Path::new("/usr/share/applications").join(DESKTOP);
     if !desktop.is_file() {
-        return Err(
-            "请先安装 Rabbit 的 DEB 包，或在文件管理器中右键点击 .md 文稿，选择“打开方式”。".into(),
-        );
+        return Err(tr!(
+            "请先安装 Rabbit 的 DEB 包，或在文件管理器中右键点击 .md 文稿，选择“打开方式”。"
+        )
+        .into());
     }
     let xdg = |args: &[&str]| {
         std::process::Command::new("/usr/bin/xdg-mime")
             .args(args)
             .output()
-            .map_err(|e| format!("无法启动 xdg-mime。{e}"))
+            .map_err(|e| msg!("无法启动 xdg-mime。{0}", e))
     };
     let set = xdg(&["default", DESKTOP, MIME])?;
     let query = xdg(&["query", "default", MIME])?;
@@ -143,10 +150,10 @@ fn set_mime_handler() -> Outcome {
         && query.status.success()
         && String::from_utf8_lossy(&query.stdout).trim() == DESKTOP
     {
-        Ok("已将 Rabbit 设为默认 Markdown 编辑器。")
+        Ok(tr!("已将 Rabbit 设为默认 Markdown 编辑器。"))
     } else {
         Err(
-            "系统没有确认更改。请在文件管理器中右键点击 .md 文稿，在“打开方式”中选择 Rabbit。"
+            tr!("系统没有确认更改。请在文件管理器中右键点击 .md 文稿，在“打开方式”中选择 Rabbit。")
                 .into(),
         )
     }

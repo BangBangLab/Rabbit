@@ -42,11 +42,11 @@ fn get(
         request = request.header("Range", format!("bytes={}-{}", range.start, range.end - 1));
     }
     request.call().map_err(|e| match e {
-        ureq::Error::Timeout(_) => anyhow::anyhow!("连接超时，请稍后再试。"),
+        ureq::Error::Timeout(_) => anyhow::anyhow!(tr!("连接超时，请稍后再试。")),
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) => {
-            anyhow::anyhow!("无法验证更新服务器的安全连接。")
+            anyhow::anyhow!(tr!("无法验证更新服务器的安全连接。"))
         }
-        _ => anyhow::anyhow!("无法连接更新服务器，请检查网络后重试。"),
+        _ => anyhow::anyhow!(tr!("无法连接更新服务器，请检查网络后重试。")),
     })
 }
 
@@ -54,8 +54,8 @@ pub(super) fn metadata(api: &str, accept: &str) -> Result<Response<Body>> {
     let response = get(&agent(Duration::from_secs(16)), api, accept, None)?;
     match response.status().as_u16() {
         200 => Ok(response),
-        403 | 429 => bail!("检查过于频繁，请稍后再试。"),
-        _ => bail!("暂时无法获取更新，请稍后重试。"),
+        403 | 429 => bail!(tr!("检查过于频繁，请稍后再试。")),
+        _ => bail!(tr!("暂时无法获取更新，请稍后重试。")),
     }
 }
 
@@ -63,9 +63,9 @@ pub(super) fn json<T: DeserializeOwned>(data: impl Read) -> Result<T> {
     let mut body = vec![];
     data.take(MAX_JSON + 1)
         .read_to_end(&mut body)
-        .context("无法读取版本信息。")?;
-    ensure!(body.len() as u64 <= MAX_JSON, "版本信息过大。");
-    serde_json::from_slice(&body).context("无法识别版本信息。")
+        .context(tr!("无法读取版本信息。"))?;
+    ensure!(body.len() as u64 <= MAX_JSON, tr!("版本信息过大。"));
+    serde_json::from_slice(&body).context(tr!("无法识别版本信息。"))
 }
 
 fn allowed_redirect(source: Source, name: &str, raw: &str) -> bool {
@@ -121,26 +121,26 @@ fn verify_headers(
             let expected = format!("bytes {}-{}/{size}", span.start, span.end - 1);
             ensure!(
                 headers.get("Content-Range").and_then(|v| v.to_str().ok()) == Some(&expected),
-                "续传位置不正确，请重试。"
+                tr!("续传位置不正确，请重试。")
             );
             Some(span)
         }
-        _ => bail!("无法下载更新（HTTP {status}）。"),
+        _ => bail!(msg!("无法下载更新（HTTP {0}）。", status)),
     };
     let bytes = range.as_ref().map_or(size, |span| span.end - span.start);
     if let Some(length) = headers.get("Content-Length") {
         ensure!(
             length.to_str().ok().and_then(|s| s.parse::<u64>().ok()) == Some(bytes),
-            "文件大小与发布页不符。"
+            tr!("文件大小与发布页不符。")
         );
     }
     if let Some(encoding) = headers.get("Content-Encoding") {
-        ensure!(encoding == "identity", "更新文件编码不正确。");
+        ensure!(encoding == "identity", tr!("更新文件编码不正确。"));
     }
     if let Some(mime) = headers.get("Content-Type").and_then(|v| v.to_str().ok()) {
         ensure!(
             !mime.to_ascii_lowercase().contains("html"),
-            "更新文件无法直接下载。"
+            tr!("更新文件无法直接下载。")
         );
     }
     Ok(range)
@@ -161,7 +161,10 @@ fn attachment(
     mut range: Option<Range<u64>>,
 ) -> Result<Transfer> {
     if let Some(span) = &range {
-        ensure!(span.start < span.end && span.end <= size, "下载范围无效。");
+        ensure!(
+            span.start < span.end && span.end <= size,
+            tr!("下载范围无效。")
+        );
     }
     let mut url = url.to_owned();
     for _ in 0..=3 {
@@ -181,7 +184,7 @@ fn attachment(
                 .get("Location")
                 .and_then(|v| v.to_str().ok())
                 .filter(|s| allowed_redirect(source, name, s))
-                .context("已阻止来自未知地址的更新。")?;
+                .context(tr!("已阻止来自未知地址的更新。"))?;
             url = next.to_owned();
             continue;
         }
@@ -191,7 +194,7 @@ fn attachment(
             reader: Box::new(response.into_body().into_reader()),
         });
     }
-    bail!("文件重定向次数过多。")
+    bail!(tr!("文件重定向次数过多。"))
 }
 
 pub(super) fn checksum(url: &str, name: &str, size: u64) -> Result<Box<dyn Read>> {

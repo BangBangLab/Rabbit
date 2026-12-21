@@ -37,11 +37,19 @@ impl Editor {
     }
 
     pub fn set_code_language(&mut self, tag: &str) -> Result<(), &'static str> {
+        self.set_code_language_with_placeholders(tag, std::convert::identity)
+    }
+
+    pub fn set_code_language_with_placeholders(
+        &mut self,
+        tag: &str,
+        text: super::Placeholder,
+    ) -> Result<(), &'static str> {
         if !code::valid_tag(tag) {
             return Err("请使用 48 个字符以内的语言标记。");
         }
         let Some(block) = self.selected_fence() else {
-            return self.wrap_code(tag);
+            return self.wrap_code(tag, text);
         };
         let line = self.buf.line_from(block.start);
         let r = code::header(&line.text).ok_or("无法定位代码语言。")?;
@@ -77,9 +85,9 @@ impl Editor {
         Ok(())
     }
 
-    pub(super) fn toggle_code(&mut self) {
+    pub(super) fn toggle_code(&mut self, text: super::Placeholder) {
         let Some(block) = self.selected_fence() else {
-            let _ = self.wrap_code("");
+            let _ = self.wrap_code("", text);
             return;
         };
         if !block.closed || block.body.len() > LIMIT {
@@ -104,7 +112,7 @@ impl Editor {
         self.select(selection.anchor, selection.head);
     }
 
-    fn wrap_code(&mut self, tag: &str) -> Result<(), &'static str> {
+    fn wrap_code(&mut self, tag: &str, text: super::Placeholder) -> Result<(), &'static str> {
         let r = self.sel.range();
         if r.len() > LIMIT {
             return Err("一次最多将 16 MiB 文字放入代码块。");
@@ -120,10 +128,10 @@ impl Editor {
         let content = if r.is_empty() {
             match code::grammar(tag) {
                 Grammar::Mermaid => {
-                    "flowchart LR\n    A[开始] --> B[完成]".replace('\n', self.newline)
+                    text("flowchart LR\n    A[开始] --> B[完成]").replace('\n', self.newline)
                 }
                 Grammar::Tex => "E = mc^2".into(),
-                _ => "代码".into(),
+                _ => text("代码").into(),
             }
         } else {
             self.selected()

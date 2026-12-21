@@ -6,7 +6,7 @@ use egui_phosphor::regular as ph;
 const ROW: f32 = 34.;
 const INSET: f32 = 7.; // 6 pt margin + 1 pt frame
 
-fn menu_rect(screen: Rect, menu: OpenMenu, rows: usize) -> Rect {
+fn menu_rect(screen: Rect, menu: OpenMenu, rows: usize, preferred: f32) -> Rect {
     let room = screen.shrink(6.);
     let anchor_y = menu.at.y.min(room.bottom()).max(room.top());
     let width = match menu.kind {
@@ -15,7 +15,7 @@ fn menu_rect(screen: Rect, menu: OpenMenu, rows: usize) -> Rect {
         Menu::Recent | Menu::Tabs | Menu::Encoding | Menu::File => 277.,
         _ => 249.,
     };
-    let width = room.width().min(width);
+    let width = room.width().min(preferred.clamp(width, 465.));
     let x = menu.at.x - if menu.align_right { width } else { 0. };
     let height = (rows as f32 * ROW + 2. * INSET).min(room.height());
     let below = room.bottom() - anchor_y;
@@ -54,7 +54,13 @@ impl Rabbit {
             }
             let entries = self.entries(menu);
             let mut chosen = None;
-            let rect = menu_rect(screen, menu, entries.len());
+            let mut preferred = 0f32;
+            for item in &entries {
+                let hint = text_width(ui.painter(), item.hint, font(11.5));
+                preferred =
+                    preferred.max(text_width(ui.painter(), &item.name, font(13.5)) + hint + 92.);
+            }
+            let rect = menu_rect(screen, menu, entries.len(), preferred);
             let id = Id::unique(("popup", menu.kind));
             let layer = LayerId::new(Order::Foreground, id);
             let opening = !ctx.memory(|m| m.areas().visible_last_frame(&layer));
@@ -98,13 +104,27 @@ impl Rabbit {
                                         17.,
                                         if item.checked { t.accent } else { t.minor },
                                     );
+                                    let room = r.width()
+                                        - 56.
+                                        - if item.checked {
+                                            18.
+                                        } else {
+                                            text_width(ui.painter(), item.hint, font(11.5))
+                                        };
+                                    let resp = if text_width(ui.painter(), &item.name, font(13.5))
+                                        > room
+                                    {
+                                        resp.on_hover_text(&item.name)
+                                    } else {
+                                        resp
+                                    };
                                     short(
                                         ui.painter(),
                                         pos2(r.left() + 36., r.center().y),
                                         &item.name,
                                         font(13.5),
                                         color,
-                                        r.width() - if item.hint.is_empty() { 68. } else { 109. },
+                                        room,
                                     );
                                     if item.checked {
                                         glyph(

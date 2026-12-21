@@ -97,10 +97,10 @@ impl Gallery {
         let editor = &tab.edit;
         let mut range = editor.sel.range();
         if !editor.buf.writable() {
-            return Err("当前文档为只读。");
+            return Err(tr!("当前文档为只读。"));
         }
         if range.len() > 96 * 1024 {
-            return Err("请选择不超过 96 KiB 的内容。");
+            return Err(tr!("请选择不超过 96 KiB 的内容。"));
         }
         let mut custom = None;
         let mut existing = false;
@@ -136,9 +136,9 @@ impl Gallery {
             .enumerate()
             .map(|(i, s)| {
                 Entry::new(
-                    s.name,
-                    s.tip,
-                    s.initial.into(),
+                    tr!(s.name),
+                    tr!(s.tip),
+                    tr!(s.initial).into(),
                     kind == Kind::Diagram && i == 0,
                 )
             })
@@ -176,11 +176,11 @@ impl Gallery {
                 0,
                 Entry::new(
                     if existing {
-                        "当前内容"
+                        tr!("当前内容")
                     } else {
-                        "选中的文字"
+                        tr!("选中的文字")
                     },
-                    "可直接修改下方源码，也可以从左侧选择示例。",
+                    tr!("可直接修改下方源码，也可以从左侧选择示例。"),
                     raw,
                     false,
                 ),
@@ -204,25 +204,25 @@ impl Gallery {
     fn markup(&self) -> Result<String, &'static str> {
         let source = self.entries[self.index].source();
         if self.entries[self.index].steps && self.entries[self.index].draft.lines().count() > 100 {
-            return Err("快速流程图最多 100 步，请拆分成几张图表。");
+            return Err(tr!("快速流程图最多 100 步，请拆分成几张图表。"));
         }
         if source.trim().is_empty() {
-            return Err("请先输入内容");
+            return Err(tr!("请先输入内容"));
         }
         let block = match self.kind {
             Kind::Diagram => media::diagram_markup(&source),
             Kind::Equation => {
                 if self.inline && source.contains('\n') {
-                    return Err("多行公式请使用独立公式");
+                    return Err(tr!("多行公式请使用独立公式"));
                 }
                 media::math_markup(&source, !self.inline)
             }
         };
-        media::valid_markup(block).ok_or("请只输入内容，去掉外层的 Markdown 标记")
+        media::valid_markup(block).ok_or(tr!("请只输入内容，去掉外层的 Markdown 标记"))
     }
     fn commit(&self, tab: &mut Tab) -> Result<(), &'static str> {
         if tab.id != self.tab || tab.edit.revision != self.revision || !tab.edit.buf.writable() {
-            return Err("文档已改变，本次插入已取消。");
+            return Err(tr!("文档已改变，本次插入已取消。"));
         }
         let mut value = self.markup()?;
         let e = &mut tab.edit;
@@ -272,7 +272,7 @@ impl Rabbit {
                         self.notice(error);
                     }
                 } else {
-                    self.notice("原文档已经关闭。");
+                    self.notice(tr!("原文档已经关闭。"));
                 }
             }
         }

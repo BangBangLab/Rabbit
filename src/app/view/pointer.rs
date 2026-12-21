@@ -212,7 +212,7 @@ impl View {
                                             .trim_end_matches(['\n', '\r'])
                                             .to_owned(),
                                     );
-                                    signals.push(Signal::Notice("已复制代码".into()));
+                                    signals.push(Signal::Notice(tr!("已复制代码").into()));
                                 }
                                 click = false;
                             }

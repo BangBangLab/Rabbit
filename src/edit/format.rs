@@ -40,13 +40,17 @@ impl Editor {
         }
     }
     pub fn format(&mut self, style: Format) {
+        self.format_with_placeholders(style, std::convert::identity);
+    }
+
+    pub fn format_with_placeholders(&mut self, style: Format, text: super::Placeholder) {
         use Format::*;
         match style {
             Bold | Italic | Underline | Strike | Highlight | InlineCode | InlineMath => {
-                self.toggle_inline(style)
+                self.toggle_inline(style, text)
             }
-            Link => self.link(false),
-            Image => self.link(true),
+            Link => self.link(false, text),
+            Image => self.link(true, text),
             Heading(_) | Quote | Bullet | Number | Task => self.paragraph(style),
             Rule | PageBreak | Contents => {
                 let marker = match style {
@@ -91,15 +95,15 @@ impl Editor {
                 }
             }
             Table => self.insert_block(
-                "| 项目 | 说明 | 状态 |\n| --- | --- | --- |\n| ",
-                "内容",
-                " | 说明 | 进行中 |\n| 示例 | 备注 | 已完成 |",
+                text("| 项目 | 说明 | 状态 |\n| --- | --- | --- |\n| "),
+                text("内容"),
+                text(" | 说明 | 进行中 |\n| 示例 | 备注 | 已完成 |"),
             ),
-            Code => self.toggle_code(),
+            Code => self.toggle_code(text),
             Math => self.insert_block("$$\n", r"\frac{a}{b}", "\n$$"),
             Mermaid => self.insert_block(
                 "```mermaid\n",
-                "flowchart LR\n    A[开始] --> B[写作] --> C[完成]",
+                text("flowchart LR\n    A[开始] --> B[写作] --> C[完成]"),
                 "\n```",
             ),
         }
@@ -135,7 +139,7 @@ impl Editor {
             self.select(r.start + open.len(), r.start + open.len() + content.len());
         }
     }
-    fn link(&mut self, image: bool) {
+    fn link(&mut self, image: bool, text: super::Placeholder) {
         if !image
             && let Ok(draft) = self.link_draft()
             && draft.existing()
@@ -154,12 +158,16 @@ impl Editor {
         let label = if !r.is_empty() {
             self.selected()
         } else if image {
-            "图片".into()
+            text("图片").into()
         } else {
-            "链接".into()
+            text("链接").into()
         };
         let prefix = if image { "!" } else { "" };
-        let url = if image { "图片.png" } else { "https://" };
+        let url = if image {
+            text("图片.png")
+        } else {
+            "https://"
+        };
         let head = format!("{prefix}[{label}](");
         self.replace(r.clone(), &format!("{head}{url})"));
         self.select(r.start + head.len(), r.start + head.len() + url.len());

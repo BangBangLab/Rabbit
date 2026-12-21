@@ -22,3 +22,33 @@ fn preferences() {
         assert!(matches!(app.overlays.dialog,Some(Dialog::Settings(p)) if p == page));
     }
 }
+
+#[test]
+fn localized_preferences() {
+    use crate::app::i18n::Language;
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    app.updates.sample("1.2.3");
+    for lang in Language::ALL {
+        app.apply(Cmd::UiLanguage(lang));
+        app.overlays.dialog = None;
+        if lang != Language::Zh {
+            render(
+                &ctx,
+                &mut app,
+                &mut canvas,
+                [1080, 720],
+                &format!("desktop-{lang:?}"),
+            );
+        }
+        app.apply(Cmd::Settings);
+        render(
+            &ctx,
+            &mut app,
+            &mut canvas,
+            [640, 420],
+            &format!("preferences-{lang:?}"),
+        );
+    }
+}

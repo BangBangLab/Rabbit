@@ -16,8 +16,11 @@ impl Rabbit {
             return;
         }
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("插入本地图片")
-            .add_filter("图片", &["jpg", "jpeg", "png", "svg", "bmp", "gif", "webp"])
+            .set_title(tr!("插入本地图片"))
+            .add_filter(
+                tr!("图片"),
+                &["jpg", "jpeg", "png", "svg", "bmp", "gif", "webp"],
+            )
             .pick_file()
         {
             self.insert_picture(path);
@@ -73,7 +76,7 @@ impl Rabbit {
     pub(in crate::app) fn localize_picture(&mut self, at: usize, url: Arc<str>, data: Arc<[u8]>) {
         let tab = self.tab();
         if tab.saving || tab.reading.is_some() || !tab.edit.buf.writable() {
-            self.notice("请等待文稿读写完成后再保存配图。");
+            self.notice(tr!("请等待文稿读写完成后再保存配图。"));
             return;
         }
         let target = Box::new(PendingImage {
@@ -90,7 +93,7 @@ impl Rabbit {
                     let png = media::decode_picture(&data)?.png()?;
                     anyhow::ensure!(
                         png.len() <= 32 * 1024 * 1024,
-                        "转换后的 PNG 超过 32 MiB，请单独保存图片。"
+                        tr!("转换后的 PNG 超过 32 MiB，请单独保存图片。")
                     );
                     let dir = assets::scratch()?;
                     let file = assets::store_png(dir.path(), &png)?;
@@ -99,7 +102,7 @@ impl Rabbit {
             )
         }) {
             self.overlays.viewer = None;
-            self.notice("正在准备本地配图…");
+            self.notice(tr!("正在准备本地配图…"));
         }
     }
 
@@ -116,7 +119,7 @@ impl Rabbit {
             || !tab.edit.buf.same(&target.buffer)
             || !tab.edit.buf.writable()
         {
-            self.notice("文稿已变化，未替换图片。请重新选择。");
+            self.notice(tr!("文稿已变化，未替换图片。请重新选择。"));
             return;
         }
         let (dir, file) = match result {
@@ -125,15 +128,15 @@ impl Rabbit {
         };
         let mut images = tab.images.clone();
         if let Err(e) = images.attach(dir) {
-            return self.error(format!("无法保存配图。{e}"));
+            return self.error(msg!("无法保存配图。{0}", e));
         }
         if !tab.edit.replace_image_url(target.at, &target.url, &file) {
-            self.notice("找不到原来的图片引用，文稿未修改。");
+            self.notice(tr!("找不到原来的图片引用，文稿未修改。"));
             return;
         }
         tab.images = images;
         tab.view.invalidate();
         tab.changed();
-        self.notice("已转为本地图片。保存文稿时会一并保存配图，可撤销。");
+        self.notice(tr!("已转为本地图片。保存文稿时会一并保存配图，可撤销。"));
     }
 }

@@ -91,8 +91,8 @@ impl Engine<'_> {
                         15.,
                         if first { t.accent } else { t.muted },
                     ));
-                    let label = if right { "右移" } else { "左移" };
-                    row.target(r,Action::Columns(b.start,next),format!("{label} · 第 {}–{} 列，共 {} 列\n也可以按住 Shift 滚动或用 Tab 移到下一格",grid.first+1,grid.first+grid.spans.len(),grid.columns));
+                    let label = if right { tr!("右移") } else { tr!("左移") };
+                    row.target(r,Action::Columns(b.start,next),msg!("{0} · 第 {1}–{2} 列，共 {3} 列\n也可以按住 Shift 滚动或用 Tab 移到下一格", label, grid.first+1, grid.first+grid.spans.len(), grid.columns));
                 }
             }
         }

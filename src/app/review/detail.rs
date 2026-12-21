@@ -58,26 +58,26 @@ fn chip(ui: &mut Ui, t: Palette, name: &str, selected: bool) -> Response {
 
 pub(super) fn short_line(buf: &Buffer, pos: usize) -> String {
     buf.line_number(pos)
-        .map_or_else(|| model::size(pos), |n| format!("第 {n} 行"))
+        .map_or_else(|| model::size(pos), |n| msg!("第 {0} 行", n))
 }
 
 fn kind(c: &Change) -> &'static str {
     match c.origin {
-        Origin::Local => "本地改动",
-        Origin::Disk => "磁盘改动",
-        Origin::Compatible => "可合并",
-        Origin::Conflict => "两边都改过",
+        Origin::Local => tr!("本地改动"),
+        Origin::Disk => tr!("磁盘改动"),
+        Origin::Compatible => tr!("可合并"),
+        Origin::Conflict => tr!("两边都改过"),
     }
 }
 
 pub(super) fn decision(c: &Choice) -> &'static str {
     match c {
-        Choice::Local => "保留本地",
-        Choice::Disk => "采用磁盘",
-        Choice::Both => "两边都留",
-        Choice::Combined => "合并建议",
-        Choice::Manual(_) => "手动编辑",
-        Choice::Undecided => "待选择",
+        Choice::Local => tr!("保留本地"),
+        Choice::Disk => tr!("采用磁盘"),
+        Choice::Both => tr!("两边都留"),
+        Choice::Combined => tr!("合并建议"),
+        Choice::Manual(_) => tr!("手动编辑"),
+        Choice::Undecided => tr!("待选择"),
     }
 }
 
@@ -136,9 +136,9 @@ impl Card<'_> {
                 });
                 if text.is_empty() {
                     let hint = if self.text.is_empty() {
-                        "无内容"
+                        tr!("无内容")
                     } else {
-                        "空行"
+                        tr!("空行")
                     };
                     ui.label(RichText::new(hint).font(font(14.)).color(t.muted));
                 } else {
@@ -164,7 +164,7 @@ impl Review {
             let pending = self.choices[i] == Choice::Undecided;
             if pending {
                 ui.label(
-                    RichText::new("请在下方选择保留的内容")
+                    RichText::new(tr!("请在下方选择保留的内容"))
                         .font(font(13.))
                         .color(t.error),
                 );
@@ -172,13 +172,16 @@ impl Review {
             if pages > 1 {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .add_enabled(self.page + 1 < pages, Button::new("下页"))
+                        .add_enabled(self.page + 1 < pages, Button::new(tr!("下页")))
                         .clicked()
                     {
                         self.page += 1;
                     }
                     ui.label(format!("{} / {pages}", self.page + 1));
-                    if ui.add_enabled(self.page > 0, Button::new("上页")).clicked() {
+                    if ui
+                        .add_enabled(self.page > 0, Button::new(tr!("上页")))
+                        .clicked()
+                    {
                         self.page -= 1;
                     }
                 });
@@ -189,11 +192,15 @@ impl Review {
         let incoming = part(self.diff.disk(), &c.disk, self.page);
         let (base, ending) = trailing(&old);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("上次保存").font(font(13.)).color(t.minor));
+            ui.label(
+                RichText::new(tr!("上次保存"))
+                    .font(font(13.))
+                    .color(t.minor),
+            );
             let content = if old.is_empty() {
-                "无内容"
+                tr!("无内容")
             } else if base.is_empty() {
-                "空行"
+                tr!("空行")
             } else {
                 base
             };
@@ -205,14 +212,14 @@ impl Review {
         let selected = &self.choices[i];
         let cards = [
             Card {
-                title: "本地编辑",
+                title: tr!("本地编辑"),
                 line: short_line(self.diff.local(), c.local.start),
                 text: &mine,
                 color: t.accent,
                 selected: matches!(selected, Choice::Local | Choice::Both),
             },
             Card {
-                title: "磁盘版本",
+                title: tr!("磁盘版本"),
                 line: short_line(self.diff.disk(), c.disk.start),
                 text: &incoming,
                 color: t.ok,
@@ -232,7 +239,7 @@ impl Review {
                 (Choice::Local, "Alt + 1"),
                 (Choice::Disk, "Alt + 2"),
                 (Choice::Both, "Alt + 3"),
-                (Choice::Combined, "两个版本的修改互不重叠"),
+                (Choice::Combined, tr!("两个版本的修改互不重叠")),
             ] {
                 if which == Choice::Combined && c.combined.is_none() {
                     continue;
@@ -246,20 +253,25 @@ impl Review {
             }
             let resp = ui
                 .add_enabled_ui(allow_edit, |ui| {
-                    chip(ui, t, "手动编辑", matches!(selected, Choice::Manual(_)))
+                    chip(
+                        ui,
+                        t,
+                        tr!("手动编辑"),
+                        matches!(selected, Choice::Manual(_)),
+                    )
                 })
                 .inner;
             if resp
                 .on_hover_text(if allow_edit {
                     "Alt + 4"
                 } else {
-                    "两侧合计不超过 64 KiB 时可手动编辑"
+                    tr!("两侧合计不超过 64 KiB 时可手动编辑")
                 })
                 .clicked()
             {
                 manual = true;
             }
-            if c.suggested() != *selected && ui.link("重置").clicked() {
+            if c.suggested() != *selected && ui.link(tr!("重置")).clicked() {
                 choose = Some(c.suggested());
             }
         });
@@ -273,7 +285,7 @@ impl Review {
         let choice = &mut self.choices[i];
         if let Choice::Manual(text) = choice {
             ui.label(
-                RichText::new("编辑合并结果")
+                RichText::new(tr!("编辑合并结果"))
                     .font(bold(13.))
                     .color(t.accent),
             );
@@ -303,15 +315,15 @@ impl Review {
                 }
             };
             let info = if pages > 1 {
-                "本页选取内容"
+                tr!("本页选取内容")
             } else {
-                "合并结果"
+                tr!("合并结果")
             };
             ui.label(RichText::new(info).font(bold(13.)).color(t.ok));
             let result = if preview.is_empty() {
-                "删除此处内容"
+                tr!("删除此处内容")
             } else if preview.trim().is_empty() {
-                "保留空行"
+                tr!("保留空行")
             } else {
                 trailing(&preview).0
             };
@@ -322,9 +334,11 @@ impl Review {
             );
         } else {
             ui.label(
-                RichText::new("本地和磁盘改在了同一处。可保留任一版本，或自行写出结果。")
-                    .font(font(13.))
-                    .color(t.minor),
+                RichText::new(tr!(
+                    "本地和磁盘改在了同一处。可保留任一版本，或自行写出结果。"
+                ))
+                .font(font(13.))
+                .color(t.minor),
             );
         }
     }

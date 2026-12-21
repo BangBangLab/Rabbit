@@ -20,7 +20,10 @@ pub(super) struct Needle {
 }
 impl Needle {
     pub(super) fn new(text: &str, case: bool) -> Result<Self> {
-        ensure!(text.len() <= 2048, "搜索内容过长，请缩短到 2048 字节以内。");
+        ensure!(
+            text.len() <= 2048,
+            tr!("搜索内容过长，请缩短到 2048 字节以内。")
+        );
         let re = RegexBuilder::new(&regex::escape(text))
             .case_insensitive(!case)
             .build()?;
@@ -48,7 +51,7 @@ impl Needle {
         } else if let Source::Disk(path, stamp) = &doc.source {
             scan.file(path, *stamp, chunk)
         } else {
-            anyhow::bail!("已打开的文稿缺少快照。")
+            anyhow::bail!(tr!("已打开的文稿缺少快照。"))
         };
         // Hitting the row limit interrupts the reader with a complete prefix.
         if !scan.full {
@@ -197,7 +200,7 @@ impl<'a> Scanner<'a> {
         // Decode short or legacy-encoded files by the same rules as the
         // editor. Large UTF-8 files stream with a bounded lookahead.
         let mut f = File::open(path)?;
-        ensure!(Stamp::from(f.metadata()?) == stamp, "文件已改变");
+        ensure!(Stamp::from(f.metadata()?) == stamp, tr!("文件已改变"));
         let first = chunk.len().min(usize::try_from(stamp.len)?);
         f.read_exact(&mut chunk[..first])?;
         let bytes = &chunk[..first];
@@ -218,13 +221,13 @@ impl<'a> Scanner<'a> {
                 streamed = true;
                 self.feed(page.text.as_bytes())
             })?;
-            ensure!(doc.stamp == stamp, "文件已改变");
+            ensure!(doc.stamp == stamp, tr!("文件已改变"));
             if !streamed {
                 doc.buffer.visit(0..doc.buffer.len(), |b| self.feed(b))?;
             }
             return Ok(());
         }
-        ensure!(!bytes.contains(&0), "文件含有二进制数据");
+        ensure!(!bytes.contains(&0), tr!("文件含有二进制数据"));
         self.feed(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))?;
         while !self.full {
             let n = f.read(chunk)?;

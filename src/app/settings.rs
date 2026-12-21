@@ -28,11 +28,11 @@ impl Page {
 
     fn name(self) -> &'static str {
         match self {
-            Self::Appearance => "外观",
-            Self::Editing => "编辑",
-            Self::Documents => "文件与恢复",
-            Self::Images => "图片",
-            Self::Application => "应用与更新",
+            Self::Appearance => tr!("外观"),
+            Self::Editing => tr!("编辑"),
+            Self::Documents => tr!("文件与恢复"),
+            Self::Images => tr!("图片"),
+            Self::Application => tr!("应用与更新"),
         }
     }
 
@@ -50,78 +50,88 @@ impl Page {
         let p = &app.prefs;
         match self {
             Self::Appearance => {
-                rows.link("主题配色…", p.color_theme.name(), Cmd::Colors);
-                rows.toggle("深色主题", p.dark, Cmd::Dark);
+                rows.language(p.language);
+                rows.link(tr!("主题配色…"), p.color_theme.name(), Cmd::Colors);
+                rows.toggle(tr!("深色主题"), p.dark, Cmd::Dark);
                 let width = match p.body_width {
                     Width::Percent(n) if n != 100 => format!("{n}%"),
                     value => Width::PRESETS
                         .iter()
                         .find(|(w, _)| *w == value)
-                        .map_or("", |(_, name)| *name)
+                        .map_or("", |(_, name)| tr!(*name))
                         .to_owned(),
                 };
-                rows.link("正文宽度…", &width, Cmd::BodyWidth);
-                rows.section("布局");
-                rows.toggle("显示侧栏", p.sidebar, Cmd::Sidebar);
-                rows.toggle("格式工具栏", p.toolbar, Cmd::Toolbar);
-                rows.toggle("源码行号", p.line_nums, Cmd::LineNumbers);
+                rows.link(tr!("正文宽度…"), &width, Cmd::BodyWidth);
+                rows.section(tr!("布局"));
+                rows.toggle(tr!("显示侧栏"), p.sidebar, Cmd::Sidebar);
+                rows.toggle(tr!("格式工具栏"), p.toolbar, Cmd::Toolbar);
+                rows.toggle(tr!("源码行号"), p.line_nums, Cmd::LineNumbers);
             }
             Self::Editing => {
-                rows.toggle("自动配对括号与引号", p.auto_pairs, Cmd::AutoPairs);
-                rows.toggle("空行输入 / 快速插入", p.slash, Cmd::QuickInsert);
-                rows.toggle("公式命令补全", p.math_help, Cmd::MathHelp);
+                rows.toggle(tr!("自动配对括号与引号"), p.auto_pairs, Cmd::AutoPairs);
+                rows.toggle(tr!("空行输入 / 快速插入"), p.slash, Cmd::QuickInsert);
+                rows.toggle(tr!("公式命令补全"), p.math_help, Cmd::MathHelp);
                 rows.toggle(
-                    SELECTION_TOOLS.title,
+                    SELECTION_TOOLS.title(),
                     p.selection_tools,
                     Cmd::SelectionTools,
                 );
-                rows.toggle("粘贴时保留网页格式", p.rich_paste, Cmd::RichPaste);
+                rows.toggle(tr!("粘贴时保留网页格式"), p.rich_paste, Cmd::RichPaste);
             }
             Self::Documents => {
                 let h = &p.history;
-                rows.toggle("暂存未保存的修改", p.recovery, Cmd::Recovery);
-                rows.toggle("启动时显示快速入门", p.guide, Cmd::StartupGuide);
-                rows.section("最近文件");
-                rows.toggle("记录最近的文件", h.record, Cmd::RecordRecent);
-                rows.dependent(POSITIONS.title, h.positions, h.record, Cmd::Positions);
-                rows.dependent(REOPEN_SESSION.title, h.reopen, h.record, Cmd::ReopenSession);
+                rows.toggle(tr!("暂存未保存的修改"), p.recovery, Cmd::Recovery);
+                rows.toggle(tr!("启动时显示快速入门"), p.guide, Cmd::StartupGuide);
+                rows.section(tr!("最近文件"));
+                rows.toggle(tr!("记录最近的文件"), h.record, Cmd::RecordRecent);
+                rows.dependent(POSITIONS.title(), h.positions, h.record, Cmd::Positions);
+                rows.dependent(
+                    REOPEN_SESSION.title(),
+                    h.reopen,
+                    h.record,
+                    Cmd::ReopenSession,
+                );
                 if h.record {
-                    rows.description(
-                        "关闭记录或清空历史会移除最近文件、阅读位置和上次的文稿列表。",
-                    );
-                    rows.button("清空最近记录", Cmd::ClearRecent, true);
+                    rows.description(tr!(
+                        "关闭记录或清空历史会移除最近文件、阅读位置和上次的文稿列表。"
+                    ));
+                    rows.button(tr!("清空最近记录"), Cmd::ClearRecent, true);
                 } else {
-                    rows.description("开启最近文件记录后，才能记住位置和恢复上次的文稿。");
+                    rows.description(tr!("开启最近文件记录后，才能记住位置和恢复上次的文稿。"));
                 }
             }
             Self::Images => {
-                rows.toggle(REMOTE_IMAGES.title, p.remote_images, Cmd::RemoteImages);
-                rows.description("按需加载可见图片时，图片网站会收到网络请求。");
-                rows.section("当前文稿");
+                rows.toggle(REMOTE_IMAGES.title(), p.remote_images, Cmd::RemoteImages);
+                rows.description(tr!("按需加载可见图片时，图片网站会收到网络请求。"));
+                rows.section(tr!("当前文稿"));
                 let title = if p.remote_images {
-                    "暂停此文稿的远程图片"
+                    tr!("暂停此文稿的远程图片")
                 } else {
-                    "仅在此文稿按需加载"
+                    tr!("仅在此文稿按需加载")
                 };
                 rows.toggle(
                     title,
                     app.tab().remote_images.is_some(),
                     Cmd::RemoteDocument,
                 );
-                rows.description("关闭文稿后恢复默认设置。");
-                rows.button(REFRESH.title, Cmd::Refresh, false);
+                rows.description(tr!("关闭文稿后恢复默认设置。"));
+                rows.button(REFRESH.title(), Cmd::Refresh, false);
             }
             Self::Application => {
                 rows.product(app.logo.id());
                 rows.link(
-                    "检查更新…",
-                    if app.update_dot() { "有新版本" } else { "" },
+                    tr!("检查更新…"),
+                    if app.update_dot() {
+                        tr!("有新版本")
+                    } else {
+                        ""
+                    },
                     Cmd::Updates,
                 );
-                rows.toggle("每天自动检查更新", p.check_updates, Cmd::AutoUpdates);
-                rows.section("系统");
-                rows.link("设置默认 Markdown 编辑器…", "", Cmd::DefaultEditor);
-                rows.link("键盘快捷键", Cmd::Help.shortcut(), Cmd::Help);
+                rows.toggle(tr!("每天自动检查更新"), p.check_updates, Cmd::AutoUpdates);
+                rows.section(tr!("系统"));
+                rows.link(tr!("设置默认 Markdown 编辑器…"), "", Cmd::DefaultEditor);
+                rows.link(tr!("键盘快捷键"), Cmd::Help.shortcut(), Cmd::Help);
             }
         }
     }
@@ -150,7 +160,7 @@ impl Rabbit {
                 let (header, _) = ui.allocate_exact_size(vec2(size.x, 58.), Sense::hover());
                 let title = ui
                     .painter()
-                    .layout_no_wrap("偏好设置".into(), bold(19.), t.ink);
+                    .layout_no_wrap(tr!("偏好设置").into(), bold(19.), t.ink);
                 let start = header.left() + 42. + title.size().x;
                 ui.painter().galley(
                     header.left_center() + vec2(22., -title.size().y * 0.5),
@@ -183,7 +193,7 @@ impl Rabbit {
                     "close-settings",
                     Rect::from_center_size(header.right_center() - vec2(30., 0.), vec2(32., 32.)),
                     ph::X,
-                    "关闭  Esc",
+                    tr!("关闭  Esc"),
                     false,
                 );
                 ui.painter()

@@ -17,16 +17,17 @@ pub(super) fn show(ui: &Ui, t: Palette, area: Rect, line_y: f32, tab: &mut Tab) 
         w + 8.,
         (area.bottom() - line_y - 109.).max(10.),
     );
-    label(
+    short(
         p,
         pos2(left + 4., line_y + 26.),
         if tab.edit.syntax.truncated && tab.edit.indexed_full {
-            "文档大纲 · 部分"
+            tr!("文档大纲 · 部分")
         } else {
-            "文档大纲"
+            tr!("文档大纲")
         },
         bold(12.5),
         t.muted,
+        w - 38.,
     );
     if icon_button(
         ui,
@@ -34,7 +35,7 @@ pub(super) fn show(ui: &Ui, t: Palette, area: Rect, line_y: f32, tab: &mut Tab) 
         "outline-jump",
         bounds(right - 24., line_y + 13., 26., 26.),
         ph::LIST_DASHES,
-        &Cmd::Commands(true).tip("搜索标题"),
+        &Cmd::Commands(true).tip(tr!("搜索标题")),
         false,
     ) {
         cmd = Some(Cmd::Commands(true));
@@ -57,13 +58,13 @@ pub(super) fn show(ui: &Ui, t: Palette, area: Rect, line_y: f32, tab: &mut Tab) 
     tab.outline_scroll = tab.outline_scroll.clamp(0., max);
     let clip = p.with_clip_rect(outline);
     if heads.is_empty() {
-        label(
-            &clip,
-            pos2(left + 5., outline.top() + 12.),
-            "添加标题，生成大纲",
+        let hint = clip.layout(
+            tr!("添加标题，生成大纲").into(),
             font(13.),
             t.muted,
+            w - 10.,
         );
+        clip.galley(pos2(left + 5., outline.top() + 5.), hint, t.muted);
     }
     let first = (tab.outline_scroll / oh) as usize;
     let min_level = heads.iter().take(300).map(|h| h.level).min().unwrap_or(1);
@@ -86,7 +87,7 @@ pub(super) fn show(ui: &Ui, t: Palette, area: Rect, line_y: f32, tab: &mut Tab) 
                 Sense::click_and_drag(),
             )
             .on_hover_cursor(CursorIcon::Grab)
-            .on_hover_text(format!("{}\n点击跳转，拖到同级标题前后移动章节", h.label()));
+            .on_hover_text(msg!("{0}\n点击跳转，拖到同级标题前后移动章节", h.label()));
         if hit.drag_started() {
             tab.outline_drag = Some((h.at, tab.edit.revision));
         }
@@ -102,7 +103,7 @@ pub(super) fn show(ui: &Ui, t: Palette, area: Rect, line_y: f32, tab: &mut Tab) 
             clip.circle_filled(pos2(left + 9., rect.center().y), 1.8, t.border);
         }
         let title = if h.label().is_empty() {
-            "未命名标题"
+            tr!("未命名标题")
         } else {
             h.label()
         };

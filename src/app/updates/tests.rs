@@ -147,3 +147,27 @@ fn a_background_update_waits_for_active_file_tasks_and_protected_drafts() {
     app.updates.cancel();
     assert!(!app.updates.restart && !app.exit);
 }
+
+#[test]
+fn waiting_for_drafts_only_offers_cancellation() {
+    use eframe::egui::Shape;
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    app.updates.sample("9.9.9");
+    let finish = app.updates.sample_transfer();
+    app.updates.restart = true;
+    finish();
+    app.apply(Cmd::Updates);
+    let mut out = ctx.run_ui(Default::default(), |ui| app.frame(ui));
+    for _ in 0..2 {
+        out = ctx.run_ui(Default::default(), |ui| app.frame(ui));
+    }
+    assert!(app.updates.awaiting_drafts());
+    let visible = |text: &str| {
+        out.shapes
+            .iter()
+            .any(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == text))
+    };
+    assert!(visible("取消更新"));
+    assert!(!visible("忽略这个版本") && !visible("安装并重启"));
+}

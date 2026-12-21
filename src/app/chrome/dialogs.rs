@@ -30,78 +30,94 @@ fn keyboard_help(ui: &mut Ui, t: Palette, height: f32) {
     use crate::app::commands::catalog::*;
 
     let shortcuts = [
-        ("新建 / 打开或导入", group(&[NEW.cmd, OPEN.cmd])),
-        ("保存 / 另存为", group(&[SAVE.cmd, SAVE_AS.cmd])),
-        ("重开已关闭文稿", REOPEN_CLOSED.cmd.shortcut().into()),
-        ("比较磁盘版本", COMPARE.cmd.shortcut().into()),
-        ("按页导入 PDF", PDF_IMPORT.cmd.shortcut().into()),
-        ("源码与排版分栏", SPLIT.cmd.shortcut().into()),
-        ("分栏时切换输入焦点", "F6".into()),
+        (tr!("新建 / 打开或导入"), group(&[NEW.cmd, OPEN.cmd])),
+        (tr!("保存 / 另存为"), group(&[SAVE.cmd, SAVE_AS.cmd])),
+        (tr!("重开已关闭文稿"), REOPEN_CLOSED.cmd.shortcut().into()),
+        (tr!("比较磁盘版本"), COMPARE.cmd.shortcut().into()),
+        (tr!("按页导入 PDF"), PDF_IMPORT.cmd.shortcut().into()),
+        (tr!("源码与排版分栏"), SPLIT.cmd.shortcut().into()),
+        (tr!("分栏时切换输入焦点"), "F6".into()),
         (
-            "搜索命令 / 文档标题",
+            tr!("搜索命令 / 文档标题"),
             group(&[Cmd::Commands(false), HEADINGS.cmd]),
         ),
-        ("快速插入标题、表格、公式等", "在空行输入 /".into()),
         (
-            "快速打开 / 跨文件搜索",
+            tr!("快速插入标题、表格、公式等"),
+            tr!("在空行输入 /").into(),
+        ),
+        (
+            tr!("快速打开 / 跨文件搜索"),
             group(&[QUICK_OPEN.cmd, WORKSPACE_SEARCH.cmd]),
         ),
-        ("返回 / 前进", group(&[BACK.cmd, FORWARD.cmd])),
+        (tr!("返回 / 前进"), group(&[BACK.cmd, FORWARD.cmd])),
         (
-            "选择行 / 复制到下一行",
+            tr!("选择行 / 复制到下一行"),
             group(&[SELECT_LINE.cmd, DUPLICATE_LINE.cmd]),
         ),
         (
-            "带格式复制 / 粘贴纯文本",
+            tr!("带格式复制 / 粘贴纯文本"),
             group(&[COPY_FORMATTED.cmd, PASTE_PLAIN.cmd]),
         ),
-        ("上下移动行", group(&[LINE_UP.cmd, LINE_DOWN.cmd])),
-        ("上下移动章节", group(&[CHAPTER_UP.cmd, CHAPTER_DOWN.cmd])),
-        ("提升 / 降低章节级别", group(&[PROMOTE.cmd, DEMOTE.cmd])),
+        (tr!("上下移动行"), group(&[LINE_UP.cmd, LINE_DOWN.cmd])),
         (
-            "折叠或展开章节 / 展开全部",
+            tr!("上下移动章节"),
+            group(&[CHAPTER_UP.cmd, CHAPTER_DOWN.cmd]),
+        ),
+        (
+            tr!("提升 / 降低章节级别"),
+            group(&[PROMOTE.cmd, DEMOTE.cmd]),
+        ),
+        (
+            tr!("折叠或展开章节 / 展开全部"),
             group(&[FOLD.cmd, EXPAND_ALL.cmd]),
         ),
-        ("预览与导出 PDF", PDF.cmd.shortcut().into()),
-        ("编辑与源码切换", SOURCE.cmd.shortcut().into()),
+        (tr!("预览与导出 PDF"), PDF.cmd.shortcut().into()),
+        (tr!("编辑与源码切换"), SOURCE.cmd.shortcut().into()),
         (
-            "上一个 / 下一个文档",
+            tr!("上一个 / 下一个文档"),
             "Ctrl + Shift + Tab / Ctrl + Tab".into(),
         ),
         (
-            "查找 / 替换 / 跳转到行",
+            tr!("查找 / 替换 / 跳转到行"),
             group(&[FIND.cmd, REPLACE.cmd, GOTO.cmd]),
         ),
-        ("撤销 / 重做", group(&[Cmd::Undo, Cmd::Redo])),
+        (tr!("撤销 / 重做"), group(&[Cmd::Undo, Cmd::Redo])),
         (
-            "粗体 / 斜体 / 下划线",
+            tr!("粗体 / 斜体 / 下划线"),
             group(&[BOLD.cmd, ITALIC.cmd, UNDERLINE.cmd]),
         ),
-        ("标题级别", "Ctrl + 1 … 6".into()),
+        (tr!("标题级别"), "Ctrl + 1 … 6".into()),
         (
-            "行内代码 / 手动分页",
+            tr!("行内代码 / 手动分页"),
             group(&[INLINE_CODE.cmd, PAGE_BREAK.cmd]),
         ),
-        ("链接 / 行内公式", group(&[LINK.cmd, INLINE_MATH.cmd])),
-        ("独立公式", MATH.cmd.shortcut().into()),
-        ("在表格单元格间移动", "Tab / Shift + Tab".into()),
-        ("在表格下方 / 上方插行", "Enter / Shift + Enter".into()),
-        ("公式模板 / 图表模板", group(&[EQUATION.cmd, DIAGRAM.cmd])),
-        ("上一个 / 下一个匹配项", "Shift + F3 / F3".into()),
-        ("结束公式或代码块编辑", "Ctrl + Enter / Esc".into()),
-        ("放大公式、图表或图片", "Ctrl + 点击".into()),
-        ("打开链接", "Ctrl + 点击".into()),
+        (tr!("链接 / 行内公式"), group(&[LINK.cmd, INLINE_MATH.cmd])),
+        (tr!("独立公式"), MATH.cmd.shortcut().into()),
+        (tr!("在表格单元格间移动"), "Tab / Shift + Tab".into()),
+        (tr!("在表格下方 / 上方插行"), "Enter / Shift + Enter".into()),
         (
-            "侧栏 / 专注 / 全屏",
+            tr!("公式模板 / 图表模板"),
+            group(&[EQUATION.cmd, DIAGRAM.cmd]),
+        ),
+        (tr!("上一个 / 下一个匹配项"), "Shift + F3 / F3".into()),
+        (tr!("结束公式或代码块编辑"), "Ctrl + Enter / Esc".into()),
+        (tr!("放大公式、图表或图片"), tr!("Ctrl + 点击").into()),
+        (tr!("打开链接"), tr!("Ctrl + 点击").into()),
+        (
+            tr!("侧栏 / 专注 / 全屏"),
             group(&[SIDEBAR.cmd, FOCUS.cmd, FULL.cmd]),
         ),
-        ("放大 / 缩小 / 还原", "Ctrl + 加号 / 减号 / 0".into()),
+        (
+            tr!("放大 / 缩小 / 还原"),
+            tr!("Ctrl + 加号 / 减号 / 0").into(),
+        ),
     ];
     ScrollArea::vertical()
         .max_height(height.max(135.))
         .show(ui, |ui| {
             Grid::new("shortcuts")
                 .num_columns(2)
+                .max_col_width(((ui.available_width() - 42.) / 2.).max(100.))
                 .spacing(vec2(32., 10.))
                 .show(ui, |ui| {
                     for (title, key) in shortcuts {
@@ -118,11 +134,11 @@ fn actions(ui: &mut Ui, t: Palette, dialog: &Dialog) -> Answer {
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if let Dialog::DefaultEditor(checked) = dialog {
             let label = if !checked {
-                "完成"
+                tr!("完成")
             } else if cfg!(windows) {
-                "打开系统设置"
+                tr!("打开系统设置")
             } else {
-                "确认设置"
+                tr!("确认设置")
             };
             if ui
                 .add_sized(
@@ -133,45 +149,48 @@ fn actions(ui: &mut Ui, t: Palette, dialog: &Dialog) -> Answer {
             {
                 answer = Answer::Confirm;
             }
-            if ui.add_sized([76., 32.], Button::new("取消")).clicked() {
+            if ui.add_sized([76., 32.], Button::new(tr!("取消"))).clicked() {
                 answer = Answer::Cancel;
             }
         } else if matches!(*dialog, Dialog::Reload(_)) {
             if ui
                 .add_sized(
                     [118., 32.],
-                    Button::new(RichText::new("放弃并重新加载").color(t.error)),
+                    Button::new(RichText::new(tr!("放弃并重新加载")).color(t.error)),
                 )
                 .clicked()
             {
                 answer = Answer::Confirm;
             }
-            if ui.add_sized([76., 32.], Button::new("取消")).clicked() {
+            if ui.add_sized([76., 32.], Button::new(tr!("取消"))).clicked() {
                 answer = Answer::Cancel;
             }
         } else if matches!(dialog, Dialog::Dirty(_)) {
             if ui
                 .add_sized(
                     [76., 32.],
-                    Button::new(RichText::new("保存").color(Color32::WHITE)).fill(t.button),
+                    Button::new(RichText::new(tr!("保存")).color(Color32::WHITE)).fill(t.button),
                 )
                 .clicked()
             {
                 answer = Answer::Confirm;
             }
-            if ui.add_sized([76., 32.], Button::new("取消")).clicked() {
+            if ui.add_sized([76., 32.], Button::new(tr!("取消"))).clicked() {
                 answer = Answer::Cancel;
             }
             if ui
                 .add_sized(
                     [76., 32.],
-                    Button::new(RichText::new("不保存").color(t.error)),
+                    Button::new(RichText::new(tr!("不保存")).color(t.error)),
                 )
                 .clicked()
             {
                 answer = Answer::Discard;
             }
-        } else if ui.add_sized([82., 32.], Button::new("知道了")).clicked() {
+        } else if ui
+            .add_sized([82., 32.], Button::new(tr!("知道了")))
+            .clicked()
+        {
             answer = Answer::Cancel;
         }
     });
@@ -198,12 +217,12 @@ impl Rabbit {
                 self.show_review(t);
                 return;
             }
-            Dialog::Dirty(_) => "保存修改？",
-            Dialog::Reload(_) => "重新加载文档？",
-            Dialog::Error(_) => "无法完成操作",
-            Dialog::DefaultEditor(_) => "打开 Markdown 文稿",
-            Dialog::Help => "键盘快捷键",
-            Dialog::Reports => "转换记录",
+            Dialog::Dirty(_) => tr!("保存修改？"),
+            Dialog::Reload(_) => tr!("重新加载文档？"),
+            Dialog::Error(_) => tr!("无法完成操作"),
+            Dialog::DefaultEditor(_) => tr!("打开 Markdown 文稿"),
+            Dialog::Help => tr!("键盘快捷键"),
+            Dialog::Reports => tr!("转换记录"),
         };
         let mut retry = None;
         let response = Modal::new(Id::unique("confirm"))
@@ -227,7 +246,7 @@ impl Rabbit {
                     Dialog::DefaultEditor(checked) => {
                         ui.checkbox(
                             checked,
-                            RichText::new("将 Rabbit 设为默认 Markdown 编辑器")
+                            RichText::new(tr!("将 Rabbit 设为默认 Markdown 编辑器"))
                                 .font(bold(15.))
                                 .color(t.ink),
                         );
@@ -248,11 +267,13 @@ impl Rabbit {
                     }
                     Dialog::Dirty(id) => {
                         if let Some(tab) = self.session.tabs().iter().find(|tab| tab.id == *id) {
-                            ui.label(format!("“{}” 有未保存的修改。", tab.title));
+                            ui.label(msg!("“{0}” 有未保存的修改。", tab.title));
                         }
                     }
                     Dialog::Reload(_) => {
-                        ui.label("重新加载会丢失未保存的修改。要保留两份内容，请先另存为。");
+                        ui.label(tr!(
+                            "重新加载会丢失未保存的修改。要保留两份内容，请先另存为。"
+                        ));
                     }
                     Dialog::Error(e) => {
                         ScrollArea::vertical().max_height(225.).show(ui, |ui| {

@@ -75,7 +75,7 @@ impl Resolver for PublicDns {
         if addresses.iter().any(|addr| !public_address(addr.ip())) {
             return Err(Error::Io(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                PRIVATE,
+                tr!(PRIVATE),
             )));
         }
         Ok(addresses)
@@ -85,15 +85,15 @@ impl Resolver for PublicDns {
 fn checked(mut url: Url) -> Result<Url> {
     ensure!(
         is_web(url.as_str()) && url.as_str().len() <= 8192,
-        "图片地址无效或过长。"
+        tr!("图片地址无效或过长。")
     );
     ensure!(
         url.username().is_empty() && url.password().is_none(),
-        "请使用不带用户名或密码的图片地址。"
+        tr!("请使用不带用户名或密码的图片地址。")
     );
     ensure!(
         url.port().is_none(),
-        "远程图片只支持标准 HTTP 和 HTTPS 端口。"
+        tr!("远程图片只支持标准 HTTP 和 HTTPS 端口。")
     );
     let public = match url.host() {
         Some(Host::Domain(name)) => {
@@ -116,7 +116,7 @@ fn checked(mut url: Url) -> Result<Url> {
         Some(Host::Ipv6(ip)) => public_address(ip.into()),
         None => false,
     };
-    ensure!(public, PRIVATE);
+    ensure!(public, tr!(PRIVATE));
     url.set_fragment(None);
     Ok(url)
 }
@@ -127,16 +127,16 @@ pub(super) fn parse(raw: &str) -> Result<Url> {
             && is_web(raw)
             && !raw.contains('\\')
             && !raw.chars().any(char::is_control),
-        "图片地址无效或过长。"
+        tr!("图片地址无效或过长。")
     );
-    checked(Url::parse(raw).context("图片地址无效。")?)
+    checked(Url::parse(raw).context(tr!("图片地址无效。"))?)
 }
 
 fn redirect(url: &Url, location: &str) -> Result<Url> {
-    let next = checked(url.join(location).context("图片重定向地址无效。")?)?;
+    let next = checked(url.join(location).context(tr!("图片重定向地址无效。"))?)?;
     ensure!(
         url.scheme() != "https" || next.scheme() == "https",
-        "图片网站尝试降级为不安全的 HTTP 连接。"
+        tr!("图片网站尝试降级为不安全的 HTTP 连接。")
     );
     Ok(next)
 }
@@ -217,10 +217,10 @@ fn config(proxy: Option<Proxy>) -> Config {
 // Do not expose query strings, access tokens or verbose transport diagnostics.
 fn friendly(error: Error) -> anyhow::Error {
     anyhow::anyhow!(match error {
-        Error::Timeout(_) => "图片加载超时，请稍后重试。",
-        Error::Io(e) if e.kind() == io::ErrorKind::PermissionDenied => PRIVATE,
-        Error::Tls(_) | Error::Rustls(_) => "无法验证图片网站的安全连接。",
-        _ => "无法连接图片网站，请检查网络或图片地址。",
+        Error::Timeout(_) => tr!("图片加载超时，请稍后重试。"),
+        Error::Io(e) if e.kind() == io::ErrorKind::PermissionDenied => tr!(PRIVATE),
+        Error::Tls(_) | Error::Rustls(_) => tr!("无法验证图片网站的安全连接。"),
+        _ => tr!("无法连接图片网站，请检查网络或图片地址。"),
     })
 }
 
@@ -228,10 +228,10 @@ pub(super) fn fetch(client: &Client, raw: &str, cancelled: &AtomicBool) -> Resul
     let mut url = parse(raw)?;
     let start = Instant::now();
     for _ in 0..=REDIRECTS {
-        ensure!(!cancelled.load(Ordering::Relaxed), "已停止加载。");
+        ensure!(!cancelled.load(Ordering::Relaxed), tr!("已停止加载。"));
         let left = TOTAL
             .checked_sub(start.elapsed())
-            .context("图片加载超时。")?;
+            .context(tr!("图片加载超时。"))?;
         let mut response = client
             .agent(&url)
             .get(url.as_str())
@@ -250,11 +250,11 @@ pub(super) fn fetch(client: &Client, raw: &str, cancelled: &AtomicBool) -> Resul
                 .headers()
                 .get("location")
                 .and_then(|v| v.to_str().ok())
-                .context("图片网站没有提供新地址。")?;
+                .context(tr!("图片网站没有提供新地址。"))?;
             url = redirect(&url, location)?;
             continue;
         }
-        ensure!(status == 200, "图片网站返回 HTTP {status}。");
+        ensure!(status == 200, msg!("图片网站返回 HTTP {0}。", status));
         if let Some(content_type) = response.headers().get("content-type") {
             let mime = content_type
                 .to_str()
@@ -266,7 +266,7 @@ pub(super) fn fetch(client: &Client, raw: &str, cancelled: &AtomicBool) -> Resul
                 .to_ascii_lowercase();
             ensure!(
                 mime.starts_with("image/") || mime == "application/octet-stream",
-                "链接未返回图片，请检查是否需要登录。"
+                tr!("链接未返回图片，请检查是否需要登录。")
             );
         }
         if let Some(n) = response
@@ -275,25 +275,27 @@ pub(super) fn fetch(client: &Client, raw: &str, cancelled: &AtomicBool) -> Resul
             .and_then(|h| h.to_str().ok())
             .and_then(|s| s.parse::<u64>().ok())
         {
-            ensure!(n <= MAX_BYTES as u64, "远程图片超过 16 MiB。");
+            ensure!(n <= MAX_BYTES as u64, tr!("远程图片超过 16 MiB。"));
         }
         return read_body(response.body_mut().as_reader(), cancelled, start);
     }
-    bail!("图片重定向次数过多。")
+    bail!(tr!("图片重定向次数过多。"))
 }
 
 fn read_body(mut reader: impl Read, cancelled: &AtomicBool, start: Instant) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     let mut buf = [0; 32 * 1024];
     loop {
-        ensure!(!cancelled.load(Ordering::Relaxed), "已停止加载。");
-        ensure!(start.elapsed() < TOTAL, "图片加载超时。");
-        let len = reader.read(&mut buf).context("图片下载中断，请重试。")?;
+        ensure!(!cancelled.load(Ordering::Relaxed), tr!("已停止加载。"));
+        ensure!(start.elapsed() < TOTAL, tr!("图片加载超时。"));
+        let len = reader
+            .read(&mut buf)
+            .context(tr!("图片下载中断，请重试。"))?;
         if len == 0 {
-            ensure!(!data.is_empty(), "图片文件为空。");
+            ensure!(!data.is_empty(), tr!("图片文件为空。"));
             return Ok(data);
         }
-        ensure!(data.len() + len <= MAX_BYTES, "远程图片超过 16 MiB。");
+        ensure!(data.len() + len <= MAX_BYTES, tr!("远程图片超过 16 MiB。"));
         data.extend_from_slice(&buf[..len]);
     }
 }

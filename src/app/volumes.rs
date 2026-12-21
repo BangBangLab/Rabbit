@@ -59,7 +59,7 @@ impl Default for Panel {
             visible: false,
             source: None,
             name: String::new(),
-            scope: "全文",
+            scope: tr!("全文"),
             length: 0,
             settings: Settings::new(Format::Html),
             parent: None,
@@ -79,44 +79,45 @@ fn folder(parent: &Path, name: &str, format: Format) -> anyhow::Result<PathBuf> 
         .filter(|c| !c.is_control() && !r#"\/:*?"<>|"#.contains(*c))
         .take(60)
         .collect();
-    let stem = format!("{}-{}分卷", name.trim(), format.label());
+    let stem = msg!("{0}-{1}分卷", name.trim(), format.label());
     let mut path = parent.join(&stem);
     let mut num = 2;
     while path.try_exists()? {
         path = parent.join(format!("{stem}-{num}"));
         num += 1;
-        anyhow::ensure!(num <= 10000, "同名目录过多，请选择其他保存位置。");
+        anyhow::ensure!(num <= 10000, tr!("同名目录过多，请选择其他保存位置。"));
     }
     Ok(path)
 }
 impl Panel {
     pub fn menu(&self) -> &'static str {
         if self.running.is_some() {
-            "查看分卷进度…"
+            tr!("查看分卷进度…")
         } else if self.done.is_some() {
-            "分卷导出与结果…"
+            tr!("分卷导出与结果…")
         } else {
-            "分卷导出…"
+            tr!("分卷导出…")
         }
     }
     pub fn status(&self) -> Option<(String, f32)> {
         let stage = self.running.as_ref()?.stage();
         let pct = |n: usize, total: usize| n as f32 / total.max(1) as f32;
         Some(match stage {
-            Stage::Starting => ("准备分卷".into(), 0.),
+            Stage::Starting => (tr!("准备分卷").into(), 0.),
             Stage::Scanning(n, total) => (
-                format!("扫描长文 {:.0}%", pct(n, total) * 100.),
+                msg!("扫描长文 {0}%", format_args!("{:.0}", pct(n, total) * 100.)),
                 0.1 * pct(n, total),
             ),
-            Stage::Linking(n, total) => {
-                (format!("核对引用 {n}/{total}"), 0.1 + 0.1 * pct(n, total))
-            }
+            Stage::Linking(n, total) => (
+                msg!("核对引用 {0}/{1}", n, total),
+                0.1 + 0.1 * pct(n, total),
+            ),
             Stage::Writing(n, total) => (
-                format!("分卷导出 {n}/{total}"),
+                msg!("分卷导出 {0}/{1}", n, total),
                 0.2 + 0.79 * pct(n - 1, total),
             ),
-            Stage::Publishing => ("生成总目录".into(), 1.),
-            Stage::Cancelled => ("正在取消分卷…".into(), 0.),
+            Stage::Publishing => (tr!("生成总目录").into(), 1.),
+            Stage::Cancelled => (tr!("正在取消分卷…").into(), 0.),
         })
     }
     fn refresh(&mut self, ctx: &Context) {
@@ -140,12 +141,12 @@ impl Panel {
             let repaint = ctx.clone();
             let worker = std::thread::Builder::new()
                 .name("rabbit-volume-preview".into())
-                .spawn(move || {
+                .spawn(crate::app::i18n::worker(move || {
                     let data = guarded(|| volumes::plan(&buf, settings, &watcher));
                     if tx.send(data).is_ok() {
                         repaint.request_repaint();
                     }
-                });
+                }));
             if let Err(e) = worker {
                 self.options = Some(options);
                 self.planned = Some(Err(e.to_string()));
@@ -167,7 +168,7 @@ impl Panel {
                     return;
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.planned = Some(Err("预览已停止，请重新选择分卷设置。".into()))
+                    self.planned = Some(Err(tr!("预览已停止，请重新选择分卷设置。").into()))
                 }
             }
             self.preview = None;
@@ -191,18 +192,18 @@ impl Rabbit {
         }
         let tab = self.tab();
         if tab.reading.is_some() {
-            self.notice("请等全文读取完成再导出。");
+            self.notice(tr!("请等全文读取完成再导出。"));
             return;
         }
         if tab.edit.buf.is_empty() {
-            self.notice("先写一些内容，再试试分卷导出。");
+            self.notice(tr!("先写一些内容，再试试分卷导出。"));
             return;
         }
         let format = format.unwrap_or(self.volumes.settings.format);
         self.volumes_for(
             tab.edit.buf.clone(),
             tab.template(format.extension()),
-            "全文",
+            tr!("全文"),
             format,
         );
     }
@@ -299,14 +300,14 @@ impl Rabbit {
                 panel.done = Some(done);
                 panel.source = None;
                 if !panel.visible {
-                    self.notice(format!("已导出 {count} 卷，在「导出」中查看总目录。"));
+                    self.notice(msg!("已导出 {0} 卷，在「导出」中查看总目录。", count));
                 }
             }
             Err(_) if cancelled => {
                 if panel.visible {
-                    panel.error = Some("已取消导出，未创建分卷文件夹。".into());
+                    panel.error = Some(tr!("已取消导出，未创建分卷文件夹。").into());
                 } else {
-                    self.notice("已取消分卷导出。");
+                    self.notice(tr!("已取消分卷导出。"));
                 }
             }
             Err(e) => {

@@ -85,9 +85,9 @@ impl View {
                 &painter,
                 origin + vec2(3., 14. * z),
                 if self.source || !slash {
-                    "开始写作，或将文件拖到这里"
+                    tr!("开始写作，或将文件拖到这里")
                 } else {
-                    "开始写作，输入 / 插入内容，或将文件拖到这里"
+                    tr!("开始写作，输入 / 插入内容，或将文件拖到这里")
                 },
                 font(16. * z),
                 t.muted,

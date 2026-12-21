@@ -9,8 +9,14 @@ use rabbit_markdown::{
 pub struct Definition {
     pub cmd: Cmd,
     pub icon: &'static str,
-    pub title: &'static str,
+    title: &'static str,
     pub aliases: &'static str,
+}
+
+impl Definition {
+    pub fn title(&self) -> &'static str {
+        tr!(self.title)
+    }
 }
 
 const fn command(

@@ -28,7 +28,7 @@ pub(super) struct Progress {
 }
 impl Progress {
     pub fn active(&self) -> Result<()> {
-        ensure!(!self.cancel.load(Ordering::Acquire), "下载已取消。");
+        ensure!(!self.cancel.load(Ordering::Acquire), tr!("下载已取消。"));
         Ok(())
     }
 }
@@ -59,12 +59,12 @@ impl Ready {
         let meta = self
             .path
             .symlink_metadata()
-            .context("找不到安装包，请重新下载。")?;
+            .context(tr!("找不到安装包，请重新下载。"))?;
         ensure!(
             meta.is_file() && meta.len() == self.installer.size,
-            "本地安装包已变化，请重新下载。"
+            tr!("本地安装包已变化，请重新下载。")
         );
-        let file = File::open(&self.path).context("无法读取本地安装包。")?;
+        let file = File::open(&self.path).context(tr!("无法读取本地安装包。"))?;
         transfer::verify(file, &self.installer, progress)
     }
 }
@@ -76,7 +76,7 @@ fn stage(
     get: impl Fn(&Installer, Range<u64>) -> Result<Transfer> + Sync,
 ) -> Result<Ready> {
     progress.active()?;
-    fs::create_dir_all(root).context("无法创建 Rabbit 更新目录。")?;
+    fs::create_dir_all(root).context(tr!("无法创建 Rabbit 更新目录。"))?;
     let ready = Ready {
         path: root.join(&installer.name),
         installer,
@@ -84,7 +84,7 @@ fn stage(
     if ready.path.try_exists()? {
         ensure!(
             ready.path.symlink_metadata()?.is_file(),
-            "更新目录内的目标不是普通文件。"
+            tr!("更新目录内的目标不是普通文件。")
         );
         if ready.verify(progress).is_ok() {
             return Ok(ready);
@@ -92,18 +92,18 @@ fn stage(
         progress.active()?;
         progress.received.store(0, Ordering::Release);
     }
-    let mut temp = NamedTempFile::new_in(root).context("无法创建临时更新文件。")?;
+    let mut temp = NamedTempFile::new_in(root).context(tr!("无法创建临时更新文件。"))?;
     transfer::download(temp.as_file_mut(), &ready.installer, progress, &get)?;
     temp.as_file().sync_all()?;
     mark_origin(temp.path(), ready.installer.source)?;
     progress.active()?;
     temp.persist(&ready.path)
-        .context("无法保存更新，请检查下载目录后重试。")?;
+        .context(tr!("无法保存更新，请检查下载目录后重试。"))?;
     Ok(ready)
 }
 
 pub(super) fn fetch(expected: &Version, progress: &Progress) -> Result<Ready> {
-    ensure!(*expected > super::current(), "请重新检查更新。");
+    ensure!(*expected > super::current(), tr!("请重新检查更新。"));
     fetch_from(
         &cache_dir(),
         progress,
@@ -140,7 +140,7 @@ fn fetch_from(
             other.name == primary.name
                 && other.size == primary.size
                 && other.digest == primary.digest,
-            "两个来源的安装包不一致，请稍后重试。"
+            tr!("两个来源的安装包不一致，请稍后重试。")
         );
     }
     stage(dir, primary, progress, get)
@@ -158,7 +158,7 @@ fn mark_origin(path: &Path, source: Source) -> Result<()> {
             source.releases()
         ),
     )
-    .context("无法记录安装包的互联网来源。")
+    .context(tr!("无法记录安装包的互联网来源。"))
 }
 
 #[cfg(target_os = "macos")]
@@ -174,7 +174,7 @@ fn mark_origin(path: &Path, _: Source) -> Result<()> {
         ])
         .arg(path)
         .status()?;
-    ensure!(status.success(), "无法记录安装包的互联网来源。");
+    ensure!(status.success(), tr!("无法记录安装包的互联网来源。"));
     Ok(())
 }
 #[cfg(not(any(windows, target_os = "macos")))]

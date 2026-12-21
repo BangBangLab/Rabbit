@@ -21,7 +21,7 @@ impl Commands {
             t.accent,
         );
         let exit = bounds(top.right() - 36., top.top() + 7., 32., 32.);
-        let close = icon_button(ui, t, "quit-palette", exit, ph::X, "关闭  Esc", false);
+        let close = icon_button(ui, t, "quit-palette", exit, ph::X, tr!("关闭  Esc"), false);
         let field = bounds(top.left() + 42., top.top() + 4., top.width() - 84., 40.);
         let response = ui.put(
             field,
@@ -30,11 +30,11 @@ impl Commands {
                 .font(font(17.))
                 .frame(Frame::new().inner_margin(Margin::symmetric(3, 8)))
                 .hint_text(if self.language.is_some() {
-                    "搜索代码语言，或输入自定义标记"
+                    tr!("搜索代码语言，或输入自定义标记")
                 } else if self.heading {
-                    "搜索文档标题"
+                    tr!("搜索文档标题")
                 } else {
-                    "搜索操作，或输入 # 查找标题"
+                    tr!("搜索操作，或输入 # 查找标题")
                 })
                 .desired_width(field.width()),
         );
@@ -98,11 +98,11 @@ impl Commands {
                             ui.vertical_centered(|ui| {
                                 ui.label(
                                     RichText::new(if self.language.is_some() {
-                                        "试试 Python、Rust 或 js"
+                                        tr!("试试 Python、Rust 或 js")
                                     } else if self.heading {
-                                        "没有匹配的标题"
+                                        tr!("没有匹配的标题")
                                     } else {
-                                        "没有找到操作，试试“表格”或“导出”"
+                                        tr!("没有找到操作，试试“表格”或“导出”")
                                     })
                                     .color(t.muted),
                                 );
@@ -161,14 +161,14 @@ impl Commands {
                 label(
                     ui.painter(),
                     pos2(r.left() + 13., r.center().y + 3.),
-                    "↑ ↓  选择       Enter  执行       Esc  关闭",
+                    tr!("↑ ↓  选择       Enter  执行       Esc  关闭"),
                     font(12.),
                     t.muted,
                 );
                 ui.painter().text(
                     pos2(r.right() - 13., r.center().y + 3.),
                     Align2::RIGHT_CENTER,
-                    format!("{n}{} 项", if n >= 500 { "+" } else { "" }),
+                    msg!("{0}{1} 项", n, if n >= 500 { "+" } else { "" }),
                     font(12.),
                     t.muted,
                 );

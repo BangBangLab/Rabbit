@@ -241,7 +241,7 @@ impl Editor {
             .collect()
     }
 
-    pub(super) fn toggle_inline(&mut self, format: Format) {
+    pub(super) fn toggle_inline(&mut self, format: Format, text: super::Placeholder) {
         let selection = self.sel;
         let r = selection.range();
         if r.len() > 16 * 1024 * 1024 || !self.buf.writable() {
@@ -264,7 +264,7 @@ impl Editor {
                 return;
             }
             let (start, end, placeholder) = format.markers();
-            self.wrap(start, end, placeholder);
+            self.wrap(start, end, text(placeholder));
             return;
         }
 

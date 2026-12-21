@@ -98,3 +98,26 @@ fn leaving_the_viewport_cancels_requests_without_unbounded_replacements() {
     }
     assert!(loader.cache.is_empty());
 }
+
+#[test]
+fn failed_images_follow_language_switches_without_another_request() {
+    use crate::app::i18n::Language;
+    let mut loader = Loader::default();
+    let url: Address = "https://example.org/missing".into();
+    let stop = Arc::new(AtomicBool::new(false));
+    loader.active.insert(url.clone(), stop);
+    loader
+        .sender
+        .send(Reply {
+            url: url.clone(),
+            result: Err("图片网站返回 HTTP 404。".into()),
+        })
+        .unwrap();
+    assert!(loader.update(&Context::default()));
+    assert!(matches!(loader.status(&url), Status::Error(e) if &*e == "图片网站返回 HTTP 404。"));
+    let _lang = Language::En.enter();
+    assert!(
+        matches!(loader.status(&url), Status::Error(e) if &*e == "Image host returned HTTP 404.")
+    );
+    assert!(loader.idle());
+}

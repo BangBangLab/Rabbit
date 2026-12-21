@@ -37,18 +37,21 @@ impl Engine<'_> {
             let site = crate::app::remote::host(url);
             let (label, button, detail, color) = match status {
                 Status::Blocked => (
-                    "远程图片已暂停",
-                    "查看选项",
-                    "自动加载已关闭，可单独加载这张图片。".to_string(),
+                    tr!("远程图片已暂停"),
+                    tr!("查看选项"),
+                    tr!("自动加载已关闭，可单独加载这张图片。").to_string(),
                     t.minor,
                 ),
-                Status::Error(error) => {
-                    ("远程图片未能加载", "查看原因", error.to_string(), t.error)
-                }
+                Status::Error(error) => (
+                    tr!("远程图片未能加载"),
+                    tr!("查看原因"),
+                    error.to_string(),
+                    t.error,
+                ),
                 _ => (
-                    "正在加载图片…",
-                    "查看",
-                    "仅在图片进入视野时开始下载。".to_string(),
+                    tr!("正在加载图片…"),
+                    tr!("查看"),
+                    tr!("仅在图片进入视野时开始下载。").to_string(),
                     t.minor,
                 ),
             };
@@ -62,8 +65,9 @@ impl Engine<'_> {
             let y = start + h * 0.5;
             row.height += h;
             row.background(bounds(0., start + 2., self.width, h - 4.), 7, t.code_bg);
-            let btn = (self.width - 10. * z).min(86. * z);
-            if self.width > 150. * z {
+            let required = text_width(self.p, button, bold(13. * z)) + 17. * z;
+            let btn = (self.width - 10. * z).max(1.).min(required.max(86. * z));
+            if self.width > btn + 64. * z {
                 row.paint
                     .push(Paint::Icon(pos2(19. * z, y), ph::IMAGE, 18. * z, t.muted));
                 row.paint.push(Paint::Short(
@@ -79,7 +83,7 @@ impl Engine<'_> {
             row.paint.push(Paint::Label(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                if btn < 62. * z { "…" } else { button }.into(),
+                if btn < required { "…" } else { button }.into(),
                 bold(13. * z),
                 t.accent,
             ));
@@ -89,7 +93,7 @@ impl Engine<'_> {
                 row.target(
                     bounds(0., start, self.width, h),
                     Action::Media(at, key),
-                    format!("{detail}\n点击编辑源码，Ctrl + 点击查看选项"),
+                    msg!("{0}\n点击编辑源码，Ctrl + 点击查看选项", detail),
                 );
             }
             return;
@@ -104,9 +108,9 @@ impl Engine<'_> {
                 (
                     size.x + 16.,
                     if edit_at.is_some() {
-                        "点击编辑源码，Ctrl + 点击放大查看"
+                        tr!("点击编辑源码，Ctrl + 点击放大查看")
                     } else {
-                        "点击放大预览"
+                        tr!("点击放大预览")
                     }
                     .into(),
                 )
@@ -116,11 +120,11 @@ impl Engine<'_> {
                 row.paint.push(Paint::Label(
                     pos2(self.width * 0.5, start + 25. * z),
                     Align2::CENTER_CENTER,
-                    "正在排版…".into(),
+                    tr!("正在排版…").into(),
                     font(13. * z),
                     t.muted,
                 ));
-                (self.width, "正在排版…".into())
+                (self.width, tr!("正在排版…").into())
             }
             Status::Error(e) => {
                 if edit_at.is_none()

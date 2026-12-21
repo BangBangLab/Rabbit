@@ -133,7 +133,7 @@ impl Print {
         match std::thread::Builder::new()
             .name("rabbit-proof".into())
             .stack_size(24 * 1024 * 1024)
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let result = guarded(|| {
                     if let Some((path, source)) = input {
                         let source = match source {
@@ -159,9 +159,9 @@ impl Print {
                 if sender.send(result).is_ok() {
                     ctx.request_repaint();
                 }
-            }) {
+            })) {
             Ok(_) => self.pending = Some(Worker { options, receiver }),
-            Err(e) => self.error = Some(format!("无法启动预览：{e}")),
+            Err(e) => self.error = Some(msg!("无法启动预览：{0}", e)),
         }
     }
     fn poll(&mut self, ctx: &Context) {
@@ -174,7 +174,7 @@ impl Print {
                 ctx.request_repaint_after(Duration::from_millis(70));
                 return;
             }
-            Err(mpsc::TryRecvError::Disconnected) => Err("预览任务意外结束。".into()),
+            Err(mpsc::TryRecvError::Disconnected) => Err(tr!("预览任务意外结束。").into()),
         };
         let relevant = worker.options == self.options;
         self.pending = None;
@@ -196,9 +196,9 @@ impl Print {
                 match ready.preview {
                     Err(err) => {
                         self.error = Some(if self.input.is_some() {
-                            format!("暂时无法显示此页。{err}")
+                            msg!("暂时无法显示此页。{0}", err)
                         } else {
-                            format!("暂时无法显示预览，可保存 PDF 后查看。{err}")
+                            msg!("暂时无法显示预览，可保存 PDF 后查看。{0}", err)
                         })
                     }
                     Ok(page) => {
@@ -234,8 +234,8 @@ impl Print {
             return false;
         };
         let mut picker = rfd::FileDialog::new()
-            .set_title(format!("导出{}为 PDF", self.scope))
-            .add_filter("PDF 文档", &["pdf"])
+            .set_title(msg!("导出{0}为 PDF", self.scope))
+            .add_filter(tr!("PDF 文档"), &["pdf"])
             .set_file_name(&self.name);
         if let Some(path) = &self.dir {
             picker = picker.set_directory(path);
@@ -247,7 +247,7 @@ impl Print {
             path.set_extension("pdf");
         }
         if !rabbit_markdown::convert::ext(&path).eq_ignore_ascii_case("pdf") {
-            app.error("文件名需要以 .pdf 结尾。");
+            app.error(tr!("文件名需要以 .pdf 结尾。"));
             return false;
         }
         if app
@@ -258,7 +258,7 @@ impl Print {
             .flatten()
             .any(|original| super::links::same_path(original, &path))
         {
-            app.error("请选择其他文件名，避免覆盖已打开的原文档。");
+            app.error(tr!("请选择其他文件名，避免覆盖已打开的原文档。"));
             return false;
         }
         let expected = storage::Stamp::read(&path);

@@ -375,9 +375,9 @@ impl Engine<'_> {
                 rect,
                 Action::Fold(start),
                 if folded {
-                    "展开章节"
+                    tr!("展开章节")
                 } else {
-                    "折叠章节"
+                    tr!("折叠章节")
                 },
             );
             if folded {
@@ -391,7 +391,7 @@ impl Engine<'_> {
                     16.,
                     self.theme.accent,
                 ));
-                row.target(chip.expand(2.), Action::Fold(start), "展开章节");
+                row.target(chip.expand(2.), Action::Fold(start), tr!("展开章节"));
                 row.next = section.end;
                 row.last = row.next == self.edit.buf.len();
             }

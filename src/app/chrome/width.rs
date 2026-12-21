@@ -5,7 +5,16 @@ use eframe::egui::*;
 impl Rabbit {
     pub(in crate::app::chrome) fn width_popup(&mut self, ui: &Ui, t: Palette, menu: OpenMenu) {
         let screen = ui.max_rect();
-        let x = (menu.at.x.min(screen.right() - 142.) - 326.).max(screen.left() + 8.);
+        let choices = Width::PRESETS.map(|(value, name)| {
+            let label = tr!(name);
+            (
+                value,
+                label,
+                (text_width(ui.painter(), label, font(13.)) + 16.).max(68.),
+            )
+        });
+        let panel_width = choices.iter().map(|item| item.2).sum::<f32>() + 20.;
+        let x = (menu.at.x.min(screen.right() - 142.) - panel_width - 34.).max(screen.left() + 8.);
         let y = (menu.at.y.min(screen.bottom()) - 178.).max(screen.top() + 8.);
         let width = self.prefs.body_width;
         let mut next = width;
@@ -29,23 +38,23 @@ impl Rabbit {
                     .fill(t.panel)
                     .stroke(Stroke::new(1., t.border))
                     .show(ui, |ui| {
-                        ui.set_width(292.);
+                        ui.set_width(panel_width);
                         ui.spacing_mut().item_spacing = vec2(6., 12.);
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("正文宽度").font(bold(15.)).color(t.ink));
+                            ui.label(RichText::new(tr!("正文宽度")).font(bold(15.)).color(t.ink));
                             ui.label(
                                 RichText::new(format!("{percent}%"))
                                     .font(bold(14.))
                                     .color(t.accent),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if ui.link("恢复默认").clicked() {
+                                if ui.link(tr!("恢复默认")).clicked() {
                                     next = Width::Auto;
                                 }
                             });
                         });
                         ui.horizontal(|ui| {
-                            for (value, name) in Width::PRESETS {
+                            for (value, name, w) in choices {
                                 let active = width == value;
                                 let button = Button::new(
                                     RichText::new(name).font(font(13.)).color(if active {
@@ -57,7 +66,7 @@ impl Rabbit {
                                 .fill(if active { t.selected } else { t.code_bg })
                                 .stroke(Stroke::NONE)
                                 .corner_radius(6);
-                                if ui.add_sized([68., 31.], button).clicked() {
+                                if ui.add_sized([w, 31.], button).clicked() {
                                     next = value;
                                 }
                             }
@@ -66,12 +75,12 @@ impl Rabbit {
                             let old = percent;
                             if ui
                                 .add_sized([28., 26.], Button::new("−"))
-                                .on_hover_text("收窄 5%")
+                                .on_hover_text(tr!("收窄 5%"))
                                 .clicked()
                             {
                                 percent = percent.saturating_sub(5).max(Width::MIN);
                             }
-                            ui.spacing_mut().slider_width = 222.;
+                            ui.spacing_mut().slider_width = panel_width - 70.;
                             ui.visuals_mut().selection.bg_fill = t.accent;
                             ui.add(
                                 Slider::new(&mut percent, Width::MIN..=100)
@@ -80,7 +89,7 @@ impl Rabbit {
                             );
                             if ui
                                 .add_sized([28., 26.], Button::new("+"))
-                                .on_hover_text("加宽 5%")
+                                .on_hover_text(tr!("加宽 5%"))
                                 .clicked()
                             {
                                 percent = (percent + 5).min(100);

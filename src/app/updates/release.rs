@@ -122,11 +122,11 @@ pub(super) fn installer(source: Source, expected: &Version) -> Result<Installer>
     };
     ensure!(
         release.version == *expected && *expected > current(),
-        "版本已变化，请重新检查更新。"
+        tr!("版本已变化，请重新检查更新。")
     );
     release
         .installer
-        .ok_or_else(|| anyhow::anyhow!("未找到适合此设备的安装包，请查看发行说明。"))
+        .ok_or_else(|| anyhow::anyhow!(tr!("未找到适合此设备的安装包，请查看发行说明。")))
 }
 
 #[cfg(test)]

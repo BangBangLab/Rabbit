@@ -31,7 +31,7 @@ fn send(out: &mut impl Write, data: &impl Serialize) -> Result<()> {
     let packet = serde_json::to_vec(data)?;
     ensure!(
         packet.len() <= MAX_MESSAGE,
-        "工作区过大，请关闭部分文稿后重试。"
+        tr!("工作区过大，请关闭部分文稿后重试。")
     );
     out.write_all(&(packet.len() as u32).to_le_bytes())?;
     out.write_all(&packet)?;
@@ -43,7 +43,7 @@ pub(super) fn read<T: DeserializeOwned>(input: &mut impl Read) -> Result<T> {
     let mut size = [0; 4];
     input.read_exact(&mut size)?;
     let size = u32::from_le_bytes(size) as usize;
-    ensure!(size > 0 && size <= MAX_MESSAGE, "无法读取工作区。");
+    ensure!(size > 0 && size <= MAX_MESSAGE, tr!("无法读取工作区。"));
     let mut bytes = vec![0; size];
     input.read_exact(&mut bytes)?;
     Ok(serde_json::from_slice(&bytes)?)
@@ -56,25 +56,25 @@ pub(super) fn launch(executable: &Path, phase: &str, data: &impl Serialize) -> R
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .context("无法启动 Rabbit 更新进程。")?;
-    let mut input = child.stdin.take().context("无法传递工作区。")?;
+        .context(tr!("无法启动 Rabbit 更新进程。"))?;
+    let mut input = child.stdin.take().context(tr!("无法传递工作区。"))?;
     send(&mut input, data)?;
-    let mut output = child.stdout.take().context("无法读取更新进程状态。")?;
+    let mut output = child.stdout.take().context(tr!("无法读取更新进程状态。"))?;
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     std::thread::Builder::new()
         .name("rabbit-restart-ack".into())
-        .spawn(move || {
+        .spawn(crate::app::i18n::worker(move || {
             let mut ack = [0; 4];
             if output.read_exact(&mut ack).is_ok() {
                 let _ = sender.send(ack);
             }
             drop(output);
             let _ = child.wait();
-        })?;
+        }))?;
     let ack = receiver
         .recv_timeout(std::time::Duration::from_secs(45))
-        .context("更新进程没有就绪，文稿仍然打开。")?;
-    ensure!(&ack == READY, "无法传递工作区。");
+        .context(tr!("更新进程没有就绪，文稿仍然打开。"))?;
+    ensure!(&ack == READY, tr!("无法传递工作区。"));
     Ok(input)
 }
 

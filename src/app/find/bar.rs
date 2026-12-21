@@ -52,7 +52,7 @@ impl Find {
             } else {
                 ph::CARET_RIGHT
             },
-            "展开或收起替换",
+            tr!("展开或收起替换"),
             false,
         ) {
             self.replace = !self.replace;
@@ -65,9 +65,9 @@ impl Find {
             bounds(left + 34., y, field_width, 32.),
             &mut self.query,
             if self.options.regex {
-                "逐行正则表达式"
+                tr!("逐行正则表达式")
             } else {
-                "查找文档"
+                tr!("查找文档")
             },
         );
         if self.focus {
@@ -87,7 +87,7 @@ impl Find {
             "case",
             bounds(right - 312., y, 32., 30.),
             ph::TEXT_AA,
-            "区分大小写",
+            tr!("区分大小写"),
             self.options.case_sensitive,
         ) {
             self.options.case_sensitive = !self.options.case_sensitive;
@@ -110,10 +110,15 @@ impl Find {
             }
             hit.clicked()
         };
-        if option(277., "ab", "仅匹配完整单词", self.options.word) {
+        if option(277., "ab", tr!("仅匹配完整单词"), self.options.word) {
             self.options.word = !self.options.word;
         }
-        if option(242., ".*", "使用正则表达式（逐行匹配）", self.options.regex) {
+        if option(
+            242.,
+            ".*",
+            tr!("使用正则表达式（逐行匹配）"),
+            self.options.regex,
+        ) {
             self.options.regex = !self.options.regex;
         }
 
@@ -130,42 +135,40 @@ impl Find {
     ) {
         let left = row.left();
         let right = row.right();
-        let width = row.width();
         let y = row.top();
+        let all_label = if self.replacing {
+            tr!("取消替换")
+        } else {
+            tr!("全部替换")
+        };
+        let single_w = (text_width(ui.painter(), tr!("替换"), font(13.)) + 18.).max(66.);
+        let all_w = (text_width(ui.painter(), all_label, font(13.)) + 18.).max(105.);
+        let single_x = right - all_w - 8. - single_w;
         let edit = field(
             ui,
             t,
             "replacement",
-            bounds(left + 34., y + 41., width - 222., 32.),
+            bounds(left + 34., y + 41., single_x - left - 43., 32.),
             &mut self.replacement,
             if self.options.regex {
-                "替换为   可用 $1、${name}、\\n、\\t"
+                tr!("替换为   可用 $1、${name}、\\n、\\t")
             } else {
-                "替换为"
+                tr!("替换为")
             },
         );
         if edit.changed() && self.replacing {
             self.cancel();
         }
-        let single = button(ui, t, "替换", bounds(right - 179., y + 41., 66., 31.));
-        let all = button(
-            ui,
-            t,
-            if self.replacing {
-                "取消替换"
-            } else {
-                "全部替换"
-            },
-            bounds(right - 105., y + 41., 105., 31.),
-        );
+        let single = button(ui, t, tr!("替换"), bounds(single_x, y + 41., single_w, 31.));
+        let all = button(ui, t, all_label, bounds(right - all_w, y + 41., all_w, 31.));
         if self.replacing {
             if all {
                 self.cancel();
-                self.notice = Some("已取消替换".into());
+                self.notice = Some(tr!("已取消替换").into());
             }
         } else if !self.results.ranges.is_empty() && (single || all) {
             if !tab.edit.buf.writable() {
-                self.notice = Some("此文档只读，不能替换。".into());
+                self.notice = Some(tr!("此文档只读，不能替换。").into());
             } else if all {
                 self.replace_all(ui.ctx(), tab, sender);
             } else {
@@ -183,7 +186,7 @@ impl Find {
                         self.results = Matches::default();
                         ui.ctx().request_repaint();
                     }
-                    Err(e) => self.notice = Some(e.to_string()),
+                    Err(e) => self.notice = Some(crate::app::i18n::error_chain(e)),
                 }
             }
         }
@@ -214,30 +217,31 @@ impl Find {
             "find-close",
             bounds(right - 30., y, 30., 30.),
             ph::X,
-            "关闭  Esc",
+            tr!("关闭  Esc"),
             false,
         );
         if self.line {
-            label(&p, pos2(left, y + 15.), "跳至行", font(14.), t.text);
+            label(&p, pos2(left, y + 15.), tr!("跳至行"), font(14.), t.text);
             let hint = tab
                 .edit
                 .buf
                 .line_count()
                 .map(|c| format!("1 – {c}"))
-                .unwrap_or_else(|| "正在索引".into());
+                .unwrap_or_else(|| tr!("正在索引").into());
+            let indent = text_width(&p, tr!("跳至行"), font(14.)) + 16.;
             let r = field(
                 &mut ui,
                 t,
                 "go-num",
-                bounds(left + 60., y, width - 197., 32.),
+                bounds(left + indent, y, width - indent - 137., 32.),
                 &mut self.number,
-                "输入行号",
+                tr!("输入行号"),
             );
             if self.focus {
                 r.request_focus();
                 self.focus = false;
             }
-            if button(&ui, t, "跳转", bounds(right - 127., y, 85., 31.)) || key {
+            if button(&ui, t, tr!("跳转"), bounds(right - 127., y, 85., 31.)) || key {
                 if let Some(at) = self
                     .number
                     .trim()
@@ -249,7 +253,7 @@ impl Find {
                     tab.view.navigate(&mut tab.edit, at);
                     self.dismiss();
                 } else {
-                    self.notice = Some(format!("请输入有效行号  {hint}"));
+                    self.notice = Some(msg!("请输入有效行号  {0}", hint));
                 }
             }
         } else {
@@ -259,11 +263,11 @@ impl Find {
             self.schedule(ui.ctx(), tab, sender);
             let n = self.results.ranges.len();
             let counter = if self.error.is_some() {
-                "查看错误".into()
+                tr!("查看错误").into()
             } else if self.replacing {
-                "正在替换".into()
+                tr!("正在替换").into()
             } else if self.running.is_some() {
-                "查找中".into()
+                tr!("查找中").into()
             } else if n == 0 {
                 "0 / 0".into()
             } else {
@@ -296,7 +300,7 @@ impl Find {
                 "find-prev",
                 bounds(right - 107., y, 32., 30.),
                 ph::ARROW_UP,
-                "上一个  Shift + Enter",
+                tr!("上一个  Shift + Enter"),
                 false,
             );
             let down = icon_button(
@@ -305,7 +309,7 @@ impl Find {
                 "find-next",
                 bounds(right - 72., y, 32., 30.),
                 ph::ARROW_DOWN,
-                "下一个  Enter",
+                tr!("下一个  Enter"),
                 false,
             );
             let key = key || !resuming && ui.input(|i| i.key_pressed(Key::F3));

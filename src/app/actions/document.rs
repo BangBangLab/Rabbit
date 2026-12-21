@@ -12,7 +12,7 @@ impl Rabbit {
             && let Some(path) = self
                 .workspace
                 .picker()
-                .set_title("打开文稿文件夹")
+                .set_title(tr!("打开文稿文件夹"))
                 .pick_folder()
         {
             self.open_folder(path);
@@ -39,9 +39,9 @@ impl Rabbit {
         self.find.dismiss();
         if !self.travel(forward) {
             self.notice(if forward {
-                "已经是最新位置"
+                tr!("已经是最新位置")
             } else {
-                "没有更早的跳转位置"
+                tr!("没有更早的跳转位置")
             });
         }
     }

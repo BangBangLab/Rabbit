@@ -15,7 +15,7 @@ required-features = ["desktop"]
 [features]
 default = ["desktop"]
 desktop = [
-    "dep:eframe", "dep:egui-phosphor", "dep:arboard", "dep:rfd",
+    "dep:eframe", "dep:egui-phosphor", "dep:sys-locale", "dep:arboard", "dep:rfd",
     "dep:clipboard-win", "dep:rabbit-macos", "dep:rabbit-windows",
     "dep:ureq", "dep:rustls", "dep:url", "dep:chrono", "dep:semver", "dep:sha2",
 ]
@@ -61,6 +61,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = { version = "0.10", optional = true }
 simdutf8 = "0.1"
+sys-locale = { version = "0.3.2", optional = true }
 tempfile = "3"
 tiff = { version = "0.11.3", default-features = false, features = ["deflate","lzw","jpeg","fax"] }
 ttf-parser = "0.25"

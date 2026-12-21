@@ -26,12 +26,12 @@ pub(super) struct Reports(VecDeque<Report>);
 
 pub(super) fn describe(stage: PdfStage) -> String {
     match stage {
-        PdfStage::Opening => "正在打开 PDF".into(),
-        PdfStage::Preparing(n, total) => format!("准备页面 {n}/{total}"),
-        PdfStage::Reading(n, total) => format!("读取文字 {n}/{total}"),
-        PdfStage::Recognizing(page) => format!("识别第 {page} 页"),
-        PdfStage::Finishing => "整理文稿和配图".into(),
-        PdfStage::Cancelled => "正在取消…".into(),
+        PdfStage::Opening => tr!("正在打开 PDF").into(),
+        PdfStage::Preparing(n, total) => msg!("准备页面 {0}/{1}", n, total),
+        PdfStage::Reading(n, total) => msg!("读取文字 {0}/{1}", n, total),
+        PdfStage::Recognizing(page) => msg!("识别第 {0} 页", page),
+        PdfStage::Finishing => tr!("整理文稿和配图").into(),
+        PdfStage::Cancelled => tr!("正在取消…").into(),
     }
 }
 
@@ -55,7 +55,7 @@ impl Reports {
         if let Ok(all) = result
             && all.len() > notes.len()
         {
-            notes.push(format!("另有 {} 条提示。", all.len() - notes.len()));
+            notes.push(msg!("另有 {0} 条提示。", all.len() - notes.len()));
         }
         for s in &mut notes {
             if s.len() > 4096 {
@@ -94,15 +94,15 @@ impl Rabbit {
             .filter_map(|job| Some((&job.path, job.pdf.as_ref()?)));
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("仅保留本次运行的单篇转换记录")
+                RichText::new(tr!("仅保留本次运行的单篇转换记录"))
                     .font(font(13.))
                     .color(t.minor),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.reports.available()
                     && ui
-                        .link("清除记录")
-                        .on_hover_text("保留文稿与文件")
+                        .link(tr!("清除记录"))
+                        .on_hover_text(tr!("保留文稿与文件"))
                         .clicked()
                 {
                     self.reports.0.clear();
@@ -130,7 +130,8 @@ impl Rabbit {
                                     .font(font(13.)),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if stage != PdfStage::Cancelled && ui.link("取消导入").clicked()
+                                if stage != PdfStage::Cancelled
+                                    && ui.link(tr!("取消导入")).clicked()
                                 {
                                     progress.cancel();
                                 }
@@ -148,18 +149,18 @@ impl Rabbit {
                     )
                     .on_hover_text(report.path.to_string_lossy());
                     let (name, col) = match report.outcome {
-                        Outcome::Done if report.input => ("已导入", t.ok),
-                        Outcome::Done => ("已导出", t.ok),
-                        Outcome::Cancelled => ("已取消", t.minor),
-                        Outcome::Failed => ("未完成", t.error),
+                        Outcome::Done if report.input => (tr!("已导入"), t.ok),
+                        Outcome::Done => (tr!("已导出"), t.ok),
+                        Outcome::Cancelled => (tr!("已取消"), t.minor),
+                        Outcome::Failed => (tr!("未完成"), t.error),
                     };
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(name).font(font(13.)).color(col));
                         if report.input && ext(&report.path) == "pdf" {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if ui
-                                    .link("重新选页…")
-                                    .on_hover_text("重新读取原 PDF，在新文稿中导入")
+                                    .link(tr!("重新选页…"))
+                                    .on_hover_text(tr!("重新读取原 PDF，在新文稿中导入"))
                                     .clicked()
                                 {
                                     retry = Some(report.path.clone());
@@ -168,14 +169,18 @@ impl Rabbit {
                         }
                     });
                     for note in &report.notes {
-                        ui.label(RichText::new(note).font(font(13.)).color(t.text));
+                        ui.label(
+                            RichText::new(crate::app::i18n::diagnostic(note))
+                                .font(font(13.))
+                                .color(t.text),
+                        );
                     }
                     ui.add_space(4.);
                 }
                 if empty {
                     ui.add_space(24.);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("还没有转换记录").color(t.muted));
+                        ui.label(RichText::new(tr!("还没有转换记录")).color(t.muted));
                     });
                     ui.add_space(24.);
                 }

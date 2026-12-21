@@ -32,7 +32,15 @@ impl Rabbit {
     // Keep exactly one settings button (and update indicator) visible when
     // the sidebar collapses, without adding another row of controls.
     fn settings_button(&self, ui: &Ui, t: Palette, rect: Rect, in_header: bool) -> Option<Cmd> {
-        let clicked = icon_button(ui, t, "settings", rect, ph::GEAR_SIX, "偏好设置", false);
+        let clicked = icon_button(
+            ui,
+            t,
+            "settings",
+            rect,
+            ph::GEAR_SIX,
+            tr!("偏好设置"),
+            false,
+        );
         if self.update_dot() {
             let center = rect.right_top() + vec2(-5., 5.);
             ui.painter()
@@ -57,19 +65,20 @@ impl Rabbit {
             0,
             t.accent,
         );
-        let cancel = bounds(r.right() - 81., r.top() + 5., 70., 29.);
+        let width = (text_width(p, tr!("取消读取"), font(13.)) + 15.).max(70.);
+        let cancel = bounds(r.right() - width - 11., r.top() + 5., width, 29.);
         let detail = if reading.cancelled() {
-            "正在停止读取…".to_owned()
+            tr!("正在停止读取…").to_owned()
         } else if area.width() >= 630. {
-            format!(
-                "正在读取 {}  ·  {:.0}%      可先编辑开头，读完后即可保存全文",
+            msg!(
+                "正在读取 {0}  ·  {1}%      可先编辑开头，读完后即可保存全文",
                 model::size(stamp.len as usize),
-                fraction * 100.
+                format_args!("{:.0}", fraction * 100.)
             )
         } else {
-            format!(
-                "读取 {:.0}%   ·   可先编辑开头，读完后再保存",
-                fraction * 100.
+            msg!(
+                "读取 {0}%   ·   可先编辑开头，读完后再保存",
+                format_args!("{:.0}", fraction * 100.)
             )
         };
         glyph(
@@ -85,13 +94,13 @@ impl Rabbit {
             &detail,
             font(13.),
             t.ink,
-            r.width() - 132.,
+            r.width() - width - 62.,
         );
         let response = hover(
             ui,
             "stop-reading",
             cancel,
-            "停止读取，已修改的开头将保留为独立摘录",
+            tr!("停止读取，已修改的开头将保留为独立摘录"),
         );
         if response.hovered() {
             p.rect_filled(cancel, 6, t.panel);
@@ -99,7 +108,7 @@ impl Rabbit {
         p.text(
             cancel.center(),
             Align2::CENTER_CENTER,
-            "取消读取",
+            tr!("取消读取"),
             font(13.),
             t.accent,
         );
@@ -115,9 +124,9 @@ impl Rabbit {
         p.rect_filled(r, 0, t.selected);
         let removed = self.tab().external == Some(None);
         let msg = if removed {
-            "文件已移动或暂时无法访问"
+            tr!("文件已移动或暂时无法访问")
         } else {
-            "磁盘上的文档已更改"
+            tr!("磁盘上的文档已更改")
         };
         glyph(
             p,
@@ -126,37 +135,56 @@ impl Rabbit {
             18.,
             t.accent,
         );
-        label(p, pos2(r.left() + 43., r.center().y), msg, font(14.), t.ink);
+
         let mut right = r.right() - 15.;
         for (label, action) in [
-            ("暂时忽略", Cmd::Keep),
-            ("另存为…", Cmd::SaveAs),
-            ("重新加载", Cmd::Reload),
-            ("比较合并", Cmd::Compare),
+            (tr!("暂时忽略"), Cmd::Keep),
+            (tr!("另存为…"), Cmd::SaveAs),
+            (tr!("重新加载"), Cmd::Reload),
+            (tr!("比较合并"), Cmd::Compare),
         ] {
             if removed && matches!(action, Cmd::Reload | Cmd::Compare) {
                 continue;
             }
-            let rect = bounds(right - 83., r.top() + 7., 83., 30.);
-            right -= 90.;
-            let response = hover(ui, ("file-change", label), rect, "");
+            let width = (text_width(p, label, font(13.)) + 18.).clamp(65., (r.width() - 150.) / 4.);
+            let rect = bounds(right - width, r.top() + 7., width, 30.);
+            right -= width + 6.;
+            let response = hover(ui, ("file-change", label), rect, label);
             let primary = matches!(action, Cmd::Compare);
             if primary {
                 p.rect_filled(rect, 6, t.button);
             } else if response.hovered() {
                 p.rect_filled(rect, 6, t.panel);
             }
-            p.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
+            let color = if primary { Color32::WHITE } else { t.accent };
+            let offset = ((rect.width() - text_width(p, label, font(13.))) * 0.5).max(6.);
+            short(
+                p,
+                rect.left_center() + vec2(offset, 0.),
                 label,
                 font(13.),
-                if primary { Color32::WHITE } else { t.accent },
+                color,
+                rect.width() - 12.,
             );
             if response.clicked() {
                 return Some(action);
             }
         }
+        let notice = bounds(r.left() + 43., r.top(), right - r.left() - 45., r.height());
+        ui.interact(
+            notice,
+            ui.scope_id().with("external-change"),
+            Sense::hover(),
+        )
+        .on_hover_text(msg);
+        short(
+            p,
+            notice.left_center(),
+            msg,
+            font(14.),
+            t.ink,
+            notice.width(),
+        );
         None
     }
     pub(super) fn sidebar_visible(&self, screen: Rect) -> bool {
@@ -225,7 +253,7 @@ impl Rabbit {
                 "exit-focus",
                 r,
                 ph::CORNERS_IN,
-                &Cmd::Focus.tip("退出专注模式"),
+                &Cmd::Focus.tip(tr!("退出专注模式")),
                 false,
             ) {
                 cmd = Some(Cmd::Focus);

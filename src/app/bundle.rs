@@ -32,7 +32,7 @@ impl Progress {
     }
     fn set(&self, step: Step) -> Result<()> {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        ensure!(state.is_some(), "已取消打包。");
+        ensure!(state.is_some(), tr!("已取消打包。"));
         *state = Some(step);
         Ok(())
     }
@@ -44,13 +44,16 @@ impl Progress {
     }
     pub(super) fn label(&self) -> String {
         match self.state() {
-            Some(Step::Scanning(_, _)) => "正在查找配图…".into(),
-            Some(Step::Checking(i, n)) => format!("核对配图 {i}/{n}"),
+            Some(Step::Scanning(_, _)) => tr!("正在查找配图…").into(),
+            Some(Step::Checking(i, n)) => msg!("核对配图 {0}/{1}", i, n),
             Some(Step::Writing(n, total)) => {
-                format!("打包 {:.0}%", 100. * n as f64 / total.max(1) as f64)
+                msg!(
+                    "打包 {0}%",
+                    format_args!("{:.0}", 100. * n as f64 / total.max(1) as f64)
+                )
             }
-            Some(Step::Publishing) => "正在写入 ZIP…".into(),
-            None => "正在取消…".into(),
+            Some(Step::Publishing) => tr!("正在写入 ZIP…").into(),
+            None => tr!("正在取消…").into(),
         }
     }
 }
@@ -78,8 +81,8 @@ impl Panel {
     fn choose_path(&self) -> Option<PathBuf> {
         let name = PathBuf::from(self.plan.as_ref()?.document()).with_extension("zip");
         let mut dialog = rfd::FileDialog::new()
-            .set_title("打包 Markdown 与配图")
-            .add_filter("ZIP 压缩文件", &["zip"])
+            .set_title(tr!("打包 Markdown 与配图"))
+            .add_filter(tr!("ZIP 压缩文件"), &["zip"])
             .set_file_name(name.to_string_lossy().as_ref());
         if let Some(dir) = &self.directory {
             dialog = dialog.set_directory(dir);
@@ -94,12 +97,12 @@ impl Panel {
 impl Rabbit {
     pub(super) fn open_bundle(&mut self) {
         if self.packing.is_some() {
-            self.notice("正在打包，可从底栏查看进度或取消。");
+            self.notice(tr!("正在打包，可从底栏查看进度或取消。"));
             return;
         }
         let tab = self.tab();
         if tab.reading.is_some() || !tab.edit.buf.writable() {
-            self.notice("请在文稿完整读取后再打包。");
+            self.notice(tr!("请在文稿完整读取后再打包。"));
             return;
         }
         let (buf, images, name) = (tab.edit.buf.clone(), tab.images.clone(), tab.template("md"));
@@ -111,13 +114,13 @@ impl Rabbit {
         match std::thread::Builder::new()
             .name("rabbit-pictures".into())
             .stack_size(8 * 1024 * 1024)
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let result =
                     guarded(|| Plan::inspect(buf, images, &name, |step| observer.set(step)));
                 if send.send(result).is_ok() {
                     ctx.request_repaint();
                 }
-            }) {
+            })) {
             Ok(_) => {
                 self.find.dismiss();
                 self.overlays.dialog = Some(Dialog::Bundle(Box::new(Panel {
@@ -127,7 +130,7 @@ impl Rabbit {
                     directory,
                 })));
             }
-            Err(e) => self.error(format!("无法启动配图检查。{e}")),
+            Err(e) => self.error(msg!("无法启动配图检查。{0}", e)),
         }
     }
     pub(super) fn show_bundle(&mut self, mut panel: Box<Panel>, t: Palette) {
@@ -139,7 +142,7 @@ impl Rabbit {
                     return;
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.error("配图检查中断，请重新打包。");
+                    self.error(tr!("配图检查中断，请重新打包。"));
                     return;
                 }
                 Err(mpsc::TryRecvError::Empty) => {
@@ -168,9 +171,9 @@ impl Rabbit {
             let result = guarded(|| {
                 plan.write(&path, expected, |step| task.set(step))?;
                 let left = plan.items().len() - plan.count();
-                let mut notes = vec![format!("已包含 {} 张配图", plan.count())];
+                let mut notes = vec![msg!("已包含 {0} 张配图", plan.count())];
                 if left != 0 {
-                    notes.push(format!("{left} 个地址仅保留在原文中。"));
+                    notes.push(msg!("{0} 个地址仅保留在原文中。", left));
                 }
                 Ok(notes)
             });
@@ -182,7 +185,7 @@ impl Rabbit {
     pub(super) fn bundle_finished(&mut self, path: PathBuf, result: Outcome<Vec<String>>) {
         let cancelled = self.packing.take().is_some_and(|p| p.state().is_none());
         if cancelled && result.is_err() {
-            self.notice("已取消打包，原文件保持不变。");
+            self.notice(tr!("已取消打包，原文件保持不变。"));
         } else {
             self.export_finished(path, result);
         }

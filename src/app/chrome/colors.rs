@@ -38,7 +38,14 @@ fn swatch(ui: &mut Ui, t: Palette, theme: ColorTheme, width: f32) -> bool {
     line(0., 0.74, sample.marker);
     line(7., 0.48, sample.accent);
     let base = card.bottom() - 20.;
-    label(p, pos2(x, base), theme.name(), font(13.5), sample.text);
+    short(
+        p,
+        pos2(x, base),
+        theme.name(),
+        font(13.5),
+        sample.text,
+        width - 44.,
+    );
     let dot = pos2(card.right() - 19., base);
     p.circle_filled(dot, if selected { 9. } else { 5.5 }, sample.button);
     if selected {
@@ -50,7 +57,11 @@ fn swatch(ui: &mut Ui, t: Palette, theme: ColorTheme, width: f32) -> bool {
 impl Rabbit {
     pub(in crate::app::chrome) fn colors_popup(&mut self, ui: &Ui, t: Palette) {
         let screen = ui.max_rect();
-        let width = 342f32.min(screen.width() - 50.);
+        let card_width = ColorTheme::ALL
+            .iter()
+            .map(|theme| text_width(ui.painter(), theme.name(), font(13.5)) + 46.)
+            .fold(108., f32::max);
+        let width = (card_width * COLUMNS as f32 + 18.).min(screen.width() - 50.);
         let size = vec2(width + 34., 260.);
         let (anchor, offset) = if self.sidebar_visible(screen) {
             (Align2::LEFT_BOTTOM, vec2(14., -55.))
@@ -75,13 +86,21 @@ impl Rabbit {
                         ui.set_width(width);
                         ui.spacing_mut().item_spacing = vec2(9., 10.);
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("主题配色").font(bold(16.)).color(t.ink));
+                            ui.label(RichText::new(tr!("主题配色")).font(bold(16.)).color(t.ink));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let (rect, _) =
                                     ui.allocate_exact_size(vec2(28., 28.), Sense::hover());
-                                close =
-                                    icon_button(ui, t, "close-colors", rect, ph::X, "关闭", false);
-                                for (night, name) in [(true, "深色"), (false, "浅色")] {
+                                close = icon_button(
+                                    ui,
+                                    t,
+                                    "close-colors",
+                                    rect,
+                                    ph::X,
+                                    tr!("关闭"),
+                                    false,
+                                );
+                                for (night, name) in [(true, tr!("深色")), (false, tr!("浅色"))]
+                                {
                                     let active = t.dark == night;
                                     let button = Button::new(
                                         RichText::new(name).font(font(13.5)).color(if active {

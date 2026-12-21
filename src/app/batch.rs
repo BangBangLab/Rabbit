@@ -20,9 +20,17 @@ use std::{
     },
 };
 
+fn localized_notes(notes: &[String], separator: &str) -> String {
+    notes
+        .iter()
+        .map(|s| crate::app::i18n::diagnostic(s))
+        .collect::<Vec<_>>()
+        .join(separator)
+}
+
 pub(super) struct Item {
     pub path: PathBuf,
-    pub result: Outcome<Vec<String>>,
+    pub result: Result<Vec<String>, crate::app::i18n::ErrorChain>,
 }
 pub(super) struct Batch {
     pub visible: bool,
@@ -60,11 +68,11 @@ impl Batch {
         self.error = None;
         for path in paths {
             if !convert::needs_import(&path) && Format::from_path(&path).is_err() {
-                self.error = Some("已跳过不支持的格式。".into());
+                self.error = Some(tr!("已跳过不支持的格式。").into());
                 continue;
             }
             if self.folder.is_none() && !model::installed_guide(&path) {
-                self.folder = Some(storage::parent(&path).join("Rabbit 导出"));
+                self.folder = Some(storage::parent(&path).join(tr!("Rabbit 导出")));
             }
             if !self.sources.contains(&path) {
                 self.sources.push(path);
@@ -74,12 +82,12 @@ impl Batch {
     pub fn summary(&self) -> String {
         let n = self.reports.len();
         let failed = self.reports.iter().filter(|r| r.result.is_err()).count();
-        let mut msg = format!("成功 {} 份", n - failed);
+        let mut msg = msg!("成功 {0} 份", n - failed);
         if failed != 0 {
-            msg.push_str(&format!("，失败 {failed} 份"));
+            msg.push_str(&msg!("，失败 {0} 份", failed));
         }
         if n < self.sources.len() {
-            msg.push_str(&format!("，未处理 {} 份", self.sources.len() - n));
+            msg.push_str(&msg!("，未处理 {0} 份", self.sources.len() - n));
         }
         msg
     }
@@ -105,7 +113,7 @@ impl Batch {
                 ui.painter().text(
                     pos2(rect.center().x, y + 6.),
                     Align2::CENTER_CENTER,
-                    "将文档拖到这里，也可以点上方的「添加文件」",
+                    tr!("将文档拖到这里，也可以点上方的「添加文件」"),
                     font(14.),
                     t.text,
                 );
@@ -113,7 +121,7 @@ impl Batch {
                     ui.painter().text(
                         pos2(rect.center().x, y + 29.),
                         Align2::CENTER_CENTER,
-                        "文档、网页、电子书、演示文稿、表格与扫描件",
+                        tr!("文档、网页、电子书、演示文稿、表格与扫描件"),
                         font(12.),
                         t.muted,
                     );
@@ -141,30 +149,37 @@ impl Batch {
                                     Ok(notes) => {
                                         info.push_str(&format!("\n→ {}", item.path.display()));
                                         if !notes.is_empty() {
-                                            info.push_str(&format!("\n{}", notes.join("\n")));
+                                            info.push_str(&format!(
+                                                "\n{}",
+                                                localized_notes(notes, "\n")
+                                            ));
                                         }
                                         if notes.is_empty() {
                                             (ph::CHECK_CIRCLE, t.ok, model::file_name(&item.path))
                                         } else {
-                                            (ph::WARNING_CIRCLE, t.accent, "已完成，含提示".into())
+                                            (
+                                                ph::WARNING_CIRCLE,
+                                                t.accent,
+                                                tr!("已完成，含提示").into(),
+                                            )
                                         }
                                     }
                                     Err(reason) => {
                                         info.push_str(&format!("\n{reason}"));
-                                        (ph::WARNING_CIRCLE, t.error, "转换失败".into())
+                                        (ph::WARNING_CIRCLE, t.error, tr!("转换失败").into())
                                     }
                                 },
                                 None if self.running.is_some() && i < self.started => {
-                                    (ph::CLOCK, t.accent, "正在转换…".into())
+                                    (ph::CLOCK, t.accent, tr!("正在转换…").into())
                                 }
                                 None if self.finished => {
-                                    (ph::MINUS_CIRCLE, t.muted, "未处理".into())
+                                    (ph::MINUS_CIRCLE, t.muted, tr!("未处理").into())
                                 }
                                 None => (
                                     ph::FILE_TEXT,
                                     t.muted,
                                     if locked {
-                                        "等待中".into()
+                                        tr!("等待中").into()
                                     } else {
                                         String::new()
                                     },
@@ -200,7 +215,7 @@ impl Batch {
                                 ("remove-batch", i),
                                 bounds(rect.right() - 34., y - 14., 28., 28.),
                                 ph::X,
-                                "移除",
+                                tr!("移除"),
                                 false,
                             ) {
                                 remove = Some(i);
@@ -238,9 +253,9 @@ impl Batch {
                 ui.spacing_mut().item_spacing = vec2(9., 11.);
                 let width = ui.available_width();
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("批量转换").font(bold(20.)).color(t.ink));
+                    ui.label(RichText::new(tr!("批量转换")).font(bold(20.)).color(t.ink));
                     ui.label(
-                        RichText::new(format!("{} 份文档", self.sources.len()))
+                        RichText::new(msg!("{0} 份文档", self.sources.len()))
                             .font(font(13.))
                             .color(t.muted),
                     );
@@ -248,26 +263,28 @@ impl Batch {
                         if locked {
                             if ui
                                 .button(if self.finished {
-                                    "关闭"
+                                    tr!("关闭")
                                 } else {
-                                    "后台运行"
+                                    tr!("后台运行")
                                 })
                                 .clicked()
                             {
                                 close = true;
                             }
                         } else {
-                            if ui.add_sized([90., 30.], Button::new("添加文件")).clicked()
+                            if ui
+                                .add_sized([90., 30.], Button::new(tr!("添加文件")))
+                                .clicked()
                                 && interactive
                                 && let Some(files) = workspace
                                     .picker()
-                                    .set_title("选择要转换的文档")
-                                    .add_filter("支持的文档", &convert::all_inputs())
+                                    .set_title(tr!("选择要转换的文档"))
+                                    .add_filter(tr!("支持的文档"), &convert::all_inputs())
                                     .pick_files()
                             {
                                 self.add(files);
                             }
-                            if !self.sources.is_empty() && ui.button("清空").clicked() {
+                            if !self.sources.is_empty() && ui.button(tr!("清空")).clicked() {
                                 self.sources.clear();
                             }
                         }
@@ -275,7 +292,7 @@ impl Batch {
                 });
                 self.list(ui, t, locked, (screen.height() - 341.).clamp(72., 214.));
                 if !locked {
-                    ui.label(RichText::new("转换为").font(bold(13.)).color(t.minor));
+                    ui.label(RichText::new(tr!("转换为")).font(bold(13.)).color(t.minor));
                     ui.horizontal(|ui| {
                         let w = (width - ui.spacing().item_spacing.x * 4.) / 5.;
                         for f in [
@@ -301,13 +318,21 @@ impl Batch {
                     });
                 }
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("保存到").font(bold(13.)).color(t.minor));
+                    ui.label(RichText::new(tr!("保存到")).font(bold(13.)).color(t.minor));
                     let path = self
                         .folder
                         .as_ref()
                         .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| "请选择输出文件夹".to_owned());
-                    let (rect, r) = ui.allocate_exact_size(vec2(width - 151., 30.), Sense::hover());
+                        .unwrap_or_else(|| tr!("请选择输出文件夹").to_owned());
+                    let action = if locked {
+                        tr!("复制路径")
+                    } else {
+                        tr!("选择…")
+                    };
+                    let button_width = (text_width(ui.painter(), action, font(14.)) + 20.).max(76.);
+                    let path_width =
+                        ui.available_width() - button_width - ui.spacing().item_spacing.x;
+                    let (rect, r) = ui.allocate_exact_size(vec2(path_width, 30.), Sense::hover());
                     short(
                         ui.painter(),
                         rect.left_center(),
@@ -318,13 +343,18 @@ impl Batch {
                     );
                     r.on_hover_text(path.clone());
                     if locked {
-                        if ui.add_sized([76., 30.], Button::new("复制路径")).clicked() {
+                        if ui
+                            .add_sized([button_width, 30.], Button::new(action))
+                            .clicked()
+                        {
                             ctx.copy_text(path);
                         }
-                    } else if ui.add_sized([76., 30.], Button::new("选择…")).clicked()
+                    } else if ui
+                        .add_sized([button_width, 30.], Button::new(action))
+                        .clicked()
                         && interactive
                         && let Some(folder) = rfd::FileDialog::new()
-                            .set_title("选择输出文件夹")
+                            .set_title(tr!("选择输出文件夹"))
                             .pick_folder()
                     {
                         self.folder = Some(folder);
@@ -337,8 +367,8 @@ impl Batch {
                     let fraction = self.reports.len() as f32 / self.sources.len().max(1) as f32;
                     ui.add(ProgressBar::new(fraction).fill(t.button).show_percentage());
                     ui.horizontal(|ui| {
-                        ui.label(format!(
-                            "正在转换为 {}    {} / {}",
+                        ui.label(msg!(
+                            "正在转换为 {0}    {1} / {2}",
                             self.format.label(),
                             self.reports.len(),
                             self.sources.len()
@@ -349,9 +379,9 @@ impl Batch {
                                 .add_enabled(
                                     !stopping,
                                     Button::new(if stopping {
-                                        "当前任务完成后停止"
+                                        tr!("当前任务完成后停止")
                                     } else {
-                                        "停止转换"
+                                        tr!("停止转换")
                                     }),
                                 )
                                 .clicked()
@@ -367,8 +397,10 @@ impl Batch {
                             if ui
                                 .add_sized(
                                     [100., 34.],
-                                    Button::new(RichText::new("再转一批").color(Color32::WHITE))
-                                        .fill(t.button),
+                                    Button::new(
+                                        RichText::new(tr!("再转一批")).color(Color32::WHITE),
+                                    )
+                                    .fill(t.button),
                                 )
                                 .clicked()
                             {
@@ -378,14 +410,18 @@ impl Batch {
                                     ..Default::default()
                                 };
                             }
-                            if ui.button("复制结果").clicked() {
+                            if ui.button(tr!("复制结果")).clicked() {
                                 let mut report = String::new();
                                 for (source, item) in self.sources.iter().zip(&self.reports) {
                                     let out = match &item.result {
                                         Ok(notes) => {
-                                            format!("{} {}", item.path.display(), notes.join(" "))
+                                            format!(
+                                                "{} {}",
+                                                item.path.display(),
+                                                localized_notes(notes, " ")
+                                            )
                                         }
-                                        Err(err) => err.to_owned(),
+                                        Err(err) => err.to_string(),
                                     };
                                     report.push_str(&format!("{} → {out}\n", source.display()));
                                 }
@@ -397,28 +433,29 @@ impl Batch {
                     ui.horizontal(|ui| {
                         ui.checkbox(
                             &mut self.serial,
-                            RichText::new("节省内存").font(font(13.)).color(t.text),
+                            RichText::new(tr!("节省内存")).font(font(13.)).color(t.text),
                         )
-                        .on_hover_text("一次只转换一个文件。关闭时可同时转换多份小文稿。");
-                        if ui.available_width() > 379. {
-                            let caption = if self.format == Format::Pdf {
-                                "沿用最近的 PDF 页面设置"
-                            } else {
-                                "使用已保存的文件，重名自动编号"
-                            };
-                            ui.label(RichText::new(caption).font(font(12.5)).color(t.muted));
-                        }
+                        .on_hover_text(tr!("一次只转换一个文件。关闭时可同时转换多份小文稿。"));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let enabled = !self.sources.is_empty() && self.folder.is_some();
                             let button =
-                                Button::new(RichText::new("开始转换").color(Color32::WHITE))
+                                Button::new(RichText::new(tr!("开始转换")).color(Color32::WHITE))
                                     .fill(t.button)
                                     .min_size(vec2(100., 35.));
                             if ui.add_enabled(enabled, button).clicked() {
                                 start = true;
                             }
-                            if ui.add_sized([68., 35.], Button::new("取消")).clicked() {
+                            if ui.add_sized([68., 35.], Button::new(tr!("取消"))).clicked() {
                                 close = true;
+                            }
+                            let caption = if self.format == Format::Pdf {
+                                tr!("沿用最近的 PDF 页面设置")
+                            } else {
+                                tr!("使用已保存的文件，重名自动编号")
+                            };
+                            if text_width(ui.painter(), caption, font(12.5)) <= ui.available_width()
+                            {
+                                ui.label(RichText::new(caption).font(font(12.5)).color(t.muted));
                             }
                         });
                     });
@@ -471,7 +508,7 @@ impl Rabbit {
                         job::BatchEvent::Started(i) => Message::BatchStarted(i + 1),
                         job::BatchEvent::Finished(job, result) => Message::BatchItem(Item {
                             path: job.target.clone(),
-                            result: result.map_err(|e| format!("{e:#}")),
+                            result: result.map_err(Into::into),
                         }),
                     };
                     if sender.send(msg).is_err() {
@@ -494,8 +531,8 @@ impl Rabbit {
         }
         self.batch.finished = true;
         if !self.batch.visible {
-            self.notice(format!(
-                "批量转换结束，{}。在「导出」中查看结果。",
+            self.notice(msg!(
+                "批量转换结束，{0}。在「导出」中查看结果。",
                 self.batch.summary()
             ));
         }

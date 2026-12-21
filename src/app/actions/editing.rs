@@ -12,9 +12,12 @@ impl Rabbit {
     pub(super) fn set_language(&mut self, id: u64, revision: u64, tag: &str) {
         let tab = self.tab_mut();
         if id != tab.id || revision != tab.edit.revision {
-            self.notice("文稿已经改变，请重新选择代码语言。");
-        } else if let Err(error) = tab.edit.set_code_language(tag) {
-            self.notice(error);
+            self.notice(tr!("文稿已经改变，请重新选择代码语言。"));
+        } else if let Err(error) = tab
+            .edit
+            .set_code_language_with_placeholders(tag, crate::app::i18n::tr)
+        {
+            self.notice(tr!(error));
         } else {
             tab.view.focused = true;
             tab.view.caret_changed();
@@ -25,14 +28,14 @@ impl Rabbit {
         self.find.dismiss();
         match gallery::Gallery::open(kind, self.tab()) {
             Ok(dialog) => self.overlays.gallery = Some(dialog),
-            Err(e) => self.notice(e),
+            Err(e) => self.notice(tr!(e)),
         }
     }
 
     pub(super) fn edit_lines(&mut self, line: LineCommand) {
         let tab = self.tab_mut();
         if let Err(e) = tab.edit.lines(line) {
-            self.notice(e);
+            self.notice(tr!(e));
         } else {
             tab.view.caret_changed();
         }
@@ -43,13 +46,13 @@ impl Rabbit {
         let head = edit.sel.head;
         if let Some(target) = edit.adjacent_section(head, down) {
             if let Err(e) = edit.move_section(head, target, down) {
-                self.notice(e);
+                self.notice(tr!(e));
             }
         } else {
             self.notice(if down {
-                "下方没有同级章节。"
+                tr!("下方没有同级章节。")
             } else {
-                "上方没有同级章节。"
+                tr!("上方没有同级章节。")
             });
         }
     }
@@ -57,14 +60,14 @@ impl Rabbit {
     pub(super) fn change_depth(&mut self, deeper: bool) {
         let edit = &mut self.tab_mut().edit;
         if let Err(error) = edit.change_section_depth(edit.sel.head, deeper) {
-            self.notice(error);
+            self.notice(tr!(error));
         }
     }
 
     pub(super) fn drop_chapter(&mut self, from: usize, target: usize, after: bool) {
         let tab = self.tab_mut();
         match tab.edit.move_section(from, target, after) {
-            Err(e) => self.notice(e),
+            Err(e) => self.notice(tr!(e)),
             Ok(new) => {
                 tab.edit.mov(new, false);
                 tab.view.jump(new);
@@ -76,20 +79,20 @@ impl Rabbit {
         self.find.dismiss();
         match links::Panel::new(self.tab()) {
             Ok(panel) => self.overlays.link = Some(panel),
-            Err(error) => self.notice(error),
+            Err(error) => self.notice(tr!(error)),
         }
     }
 
     pub(super) fn apply_format(&mut self, format: Format) {
         let tab = self.tab_mut();
         if let Err(message) = tab.view.apply_format(&mut tab.edit, format) {
-            self.notice(message);
+            self.notice(tr!(message));
         }
     }
 
     pub(super) fn edit_table(&mut self, action: TableAction) {
         if let Err(e) = self.tab_mut().edit.table_action(action) {
-            self.notice(e);
+            self.notice(tr!(e));
         }
     }
 
@@ -129,7 +132,7 @@ impl Rabbit {
         tab.view.reveal = false;
         tab.view.invalidate();
         if !ok {
-            self.notice("请将光标放在包含正文的 Markdown 章节内。");
+            self.notice(tr!("请将光标放在包含正文的 Markdown 章节内。"));
         }
     }
 }

@@ -33,7 +33,7 @@ impl Record {
     fn report(&self, error: Option<String>) -> Report {
         Report {
             version: self.version.as_deref().and_then(release::stable),
-            error: error.or_else(|| (!self.success).then(|| "请检查网络后重试。".into())),
+            error: error.or_else(|| (!self.success).then(|| tr!("请检查网络后重试。").into())),
         }
     }
 }
@@ -90,7 +90,7 @@ fn run(
     record.success = false;
     let stored = file.as_mut().is_some_and(|f| record.save(f).is_ok());
     if !stored && !forced {
-        return record.report(Some("无法记录检查日期，请手动检查更新。".into()));
+        return record.report(Some(tr!("无法记录检查日期，请手动检查更新。").into()));
     }
     let known = record.version.as_deref().and_then(release::stable);
     match check(check_primary, known.as_ref()) {

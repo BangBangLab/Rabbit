@@ -10,14 +10,14 @@ pub(super) fn preflight() -> Result<()> {
     #[cfg(not(any(windows, target_os = "macos")))]
     anyhow::ensure!(
         Path::new("/usr/bin/pkexec").is_file() && Path::new("/usr/bin/dpkg").is_file(),
-        "自动安装需要 pkexec 和 dpkg，请从发行说明下载适合此系统的软件包。"
+        tr!("自动安装需要 pkexec 和 dpkg，请从发行说明下载适合此系统的软件包。")
     );
     Ok(())
 }
 
 #[cfg(windows)]
 pub(super) fn install(package: &Path) -> Result<Status> {
-    let code = rabbit_windows::install_msi(package).context("无法启动 Windows Installer。")?;
+    let code = rabbit_windows::install_msi(package).context(tr!("无法启动 Windows Installer。"))?;
     Ok(match code {
         0 => Status::Installed,
         3010 => Status::RestartSystem,
@@ -43,7 +43,7 @@ pub(super) fn install(package: &Path) -> Result<Status> {
         .args(["-e", action])
         .arg(package)
         .output()
-        .context("无法打开 macOS 授权窗口。")?;
+        .context(tr!("无法打开 macOS 授权窗口。"))?;
     Ok(
         match (
             result.status.success(),
@@ -62,7 +62,7 @@ pub(super) fn install(package: &Path) -> Result<Status> {
         .args(["--disable-internal-agent", "/usr/bin/dpkg", "--install"])
         .arg(package)
         .status()
-        .context("无法启动系统授权，请检查是否已安装 PolicyKit。")?;
+        .context(tr!("无法启动系统授权，请检查是否已安装 PolicyKit。"))?;
     Ok(match result.code() {
         Some(0) => Status::Installed,
         Some(126) => Status::Cancelled,

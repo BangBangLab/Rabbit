@@ -27,12 +27,12 @@ impl ColorTheme {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Classic => "默认紫",
-            Self::Mist => "雾蓝",
-            Self::Leaf => "浅绿",
-            Self::Almond => "杏茶",
-            Self::Rose => "蔷薇",
-            Self::Graphite => "石墨",
+            Self::Classic => tr!("默认紫"),
+            Self::Mist => tr!("雾蓝"),
+            Self::Leaf => tr!("浅绿"),
+            Self::Almond => tr!("杏茶"),
+            Self::Rose => tr!("蔷薇"),
+            Self::Graphite => tr!("石墨"),
         }
     }
 

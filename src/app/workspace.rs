@@ -146,17 +146,17 @@ impl Workspace {
         let ctx = ctx.clone();
         let job = std::thread::Builder::new()
             .name("rabbit-folder".into())
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let notify = |message| {
                     let _ = tx.send(message);
                     ctx.request_repaint();
                 };
                 if let Err(e) = index::run(request, &stop, &notify) {
-                    notify(Update::Error(format!("{e:#}")));
+                    notify(Update::Error(crate::app::i18n::error_chain(e)));
                 }
-            });
+            }));
         if let Err(e) = job {
-            self.error = Some(format!("无法开始搜索。{e}"));
+            self.error = Some(msg!("无法开始搜索。{0}", e));
         } else {
             self.worker = Some(Worker { cancel, rx });
         }
@@ -189,7 +189,7 @@ impl Workspace {
                         break;
                     }
                     Err(mpsc::TryRecvError::Disconnected) => {
-                        self.error = Some("文件夹搜索中断，请刷新重试。".into());
+                        self.error = Some(tr!("文件夹搜索中断，请刷新重试。").into());
                         self.worker = None;
                         break;
                     }
@@ -206,22 +206,22 @@ impl Workspace {
         let active = self.worker.is_some() || self.due.is_some();
         let matches = self.content && !self.query[1].is_empty();
         let mut status = if matches {
-            format!(
-                "{}{} 行 · {} 份文稿",
+            msg!(
+                "{0}{1} 行 · {2} 份文稿",
                 s.hits,
                 if s.capped { "+" } else { "" },
                 s.files
             )
         } else {
-            format!("{} 份文稿", s.hits)
+            msg!("{0} 份文稿", s.hits)
         };
         if active {
-            status.push_str("  正在搜索…");
+            status.push_str(tr!("  正在搜索…"));
         } else if s.truncated || s.capped {
-            status.push_str("  仅列出部分");
+            status.push_str(tr!("  仅列出部分"));
         }
         if s.skipped > 0 {
-            status.push_str(&format!("  跳过 {}", s.skipped));
+            status.push_str(&msg!("  跳过 {0}", s.skipped));
         }
         status
     }
@@ -256,7 +256,7 @@ impl Rabbit {
                     self.switch(i);
                     self.arrive(route);
                 } else {
-                    self.notice("这份文稿已关闭，请重新搜索。");
+                    self.notice(tr!("这份文稿已关闭，请重新搜索。"));
                 }
             }
             Source::Disk(path, _) => self.open_at(path, Some(route)),

@@ -81,8 +81,8 @@ pub enum Message {
 }
 pub fn guarded<T>(f: impl FnOnce() -> Result<T>) -> Outcome<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
-        .map_err(|_| "处理文件时出现异常，原文档没有改变。".to_string())
-        .and_then(|r| r.map_err(|e| format!("{e:#}")))
+        .map_err(|_| tr!("处理文件时出现异常，原文档没有改变。").to_string())
+        .and_then(|r| r.map_err(crate::app::i18n::error_chain))
 }
 
 /// Own the queue and account for workers at its two boundaries. Drafts run
@@ -131,10 +131,10 @@ impl Jobs {
         std::thread::Builder::new()
             .name("rabbit-file".into())
             .stack_size(24 * 1024 * 1024)
-            .spawn(move || {
+            .spawn(crate::app::i18n::worker(move || {
                 let _ = sender.send(Message::Done(task()));
                 ctx.request_repaint();
-            })?;
+            }))?;
         Ok(())
     }
 
@@ -192,7 +192,7 @@ impl Rabbit {
         match self.jobs.start_file(&self.ctx, task) {
             Ok(()) => true,
             Err(e) => {
-                self.error(format!("无法启动后台任务。{e}"));
+                self.error(msg!("无法启动后台任务。{0}", e));
                 false
             }
         }
@@ -208,7 +208,7 @@ impl Rabbit {
             Completion::CopiedImage(result) => match result {
                 Ok(image) => {
                     self.ctx.copy_image(image);
-                    self.notice("已复制图片");
+                    self.notice(tr!("已复制图片"));
                 }
                 Err(e) => self.error(e),
             },

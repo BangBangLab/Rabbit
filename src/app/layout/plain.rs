@@ -104,11 +104,11 @@ impl Engine<'_> {
                 .filter(|l| !l.tag.is_empty())
                 .map_or(
                     if lang.is_empty() {
-                        "代码语言"
+                        tr!("代码语言")
                     } else {
                         lang
                     },
-                    |l| l.name,
+                    |l| tr!(l.name),
                 );
             let mut name = name.chars().take(18).collect::<String>();
             let available = (self.width - 90. * z).max(10.);
@@ -138,28 +138,28 @@ impl Engine<'_> {
             row.target(
                 bounds(6. * z, 0., split - 6. * z, row.height),
                 Action::Language(b.start),
-                crate::app::Cmd::Language.tip("选择代码语言"),
+                crate::app::Cmd::Language.tip(tr!("选择代码语言")),
             );
             row.target(
                 bounds(split, 0., end - split, row.height),
                 Action::FoldCode(b.start),
                 if folded {
-                    "展开代码块"
+                    tr!("展开代码块")
                 } else {
-                    "折叠代码块"
+                    tr!("折叠代码块")
                 },
             );
             row.target(
                 bounds(end, 0., self.width - 42. * z - end, row.height),
                 Action::Edit(b.start),
-                "编辑代码块",
+                tr!("编辑代码块"),
             );
         } else if last && !opened {
             row.height = 12. * z;
             row.target(
                 bounds(0., 0., self.width, row.height),
                 Action::Edit(l.start),
-                "编辑代码块",
+                tr!("编辑代码块"),
             );
         } else {
             self.raw(l, row, false, Some(b));
@@ -199,13 +199,13 @@ impl Engine<'_> {
                 row.target(
                     area,
                     Action::Language(b.start),
-                    crate::app::Cmd::Language.tip("选择代码语言"),
+                    crate::app::Cmd::Language.tip(tr!("选择代码语言")),
                 );
             }
             let copy = bounds(self.width - 37. * z, (h - 28. * z) * 0.5, 32. * z, 28. * z);
             row.paint
                 .push(Paint::Icon(copy.center(), ph::COPY, 16. * z, t.muted));
-            row.target(copy, Action::Copy(b.body.clone()), "复制代码");
+            row.target(copy, Action::Copy(b.body.clone()), tr!("复制代码"));
         }
         if last || folded {
             row.height += 5. * z;

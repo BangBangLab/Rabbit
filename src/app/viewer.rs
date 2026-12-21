@@ -41,7 +41,7 @@ impl ZoomInput {
             "zoom-out-image",
             bounds(mid - 96., y - 15., 30., 30.),
             ph::MINUS,
-            "缩小",
+            tr!("缩小"),
             false,
         ) {
             self.factor = 0.8;
@@ -52,7 +52,7 @@ impl ZoomInput {
             "zoom-in-image",
             bounds(mid + 10., y - 15., 30., 30.),
             ph::PLUS,
-            "放大",
+            tr!("放大"),
             false,
         ) {
             self.factor = 1.25;
@@ -63,7 +63,7 @@ impl ZoomInput {
             "fit-image",
             bounds(mid + 52., y - 15., 30., 30.),
             ph::CORNERS_OUT,
-            "适应窗口  0",
+            tr!("适应窗口  0"),
             false,
         ) {
             self.fit = true;
@@ -72,7 +72,7 @@ impl ZoomInput {
             ui,
             "actual-size",
             bounds(mid - 66., y - 15., 74., 30.),
-            "原始大小  1",
+            tr!("原始大小  1"),
         )
         .clicked()
         {
@@ -91,10 +91,10 @@ impl Viewer {
     }
     fn title(&self) -> &'static str {
         match &*self.key {
-            ArtKey::Math(..) => "LaTeX 公式",
-            ArtKey::Diagram(..) => "Mermaid 图表",
-            ArtKey::Picture(..) | ArtKey::Thumbnail(_) => "图片预览",
-            ArtKey::Remote(_) => "远程图片",
+            ArtKey::Math(..) => tr!("LaTeX 公式"),
+            ArtKey::Diagram(..) => tr!("Mermaid 图表"),
+            ArtKey::Picture(..) | ArtKey::Thumbnail(_) => tr!("图片预览"),
+            ArtKey::Remote(_) => tr!("远程图片"),
         }
     }
 
@@ -137,7 +137,7 @@ impl Viewer {
             "exit-viewer",
             bounds(x - 31., mid - 15., 30., 30.),
             ph::X,
-            "关闭  Esc",
+            tr!("关闭  Esc"),
             false,
         ) {
             action = Some(Action::Close);
@@ -146,8 +146,8 @@ impl Viewer {
         if (!remote || ready)
             && btn(
                 bounds(x - 127., mid - 15., 86., 30.),
-                "保存 PNG",
-                "另存为 PNG",
+                tr!("保存 PNG"),
+                tr!("另存为 PNG"),
             )
         {
             action = Some(Action::Save(false));
@@ -155,15 +155,15 @@ impl Viewer {
         if !matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
             if btn(
                 bounds(x - 220., mid - 15., 86., 30.),
-                "保存 SVG",
-                "保存为矢量图",
+                tr!("保存 SVG"),
+                tr!("保存为矢量图"),
             ) {
                 action = Some(Action::Save(true));
             }
             if btn(
                 bounds(x - 391., mid - 15., 78., 30.),
-                "复制源码",
-                "复制 Markdown 源码",
+                tr!("复制源码"),
+                tr!("复制 Markdown 源码"),
             ) && let Some(src) = self.key.source()
             {
                 ui.ctx().copy_text(src);
@@ -184,8 +184,8 @@ impl Viewer {
                 && self.image_at.is_some()
                 && btn(
                     bounds(x - 323., mid - 15., 104., 30.),
-                    "转为本地图片",
-                    "只替换此处的图片地址。保存文稿时将当前画面存为 PNG",
+                    tr!("转为本地图片"),
+                    tr!("只替换此处的图片地址。保存文稿时将当前画面存为 PNG"),
                 )
             {
                 action = Some(Action::Localize);
@@ -196,7 +196,7 @@ impl Viewer {
                 "image-link",
                 bounds(x - if ready { 360. } else { 68. }, mid - 15., 30., 30.),
                 ph::LINK,
-                "复制图片链接",
+                tr!("复制图片链接"),
                 false,
             ) {
                 ui.ctx().copy_text(url.to_string());
@@ -210,8 +210,8 @@ impl Viewer {
         if (!remote || ready)
             && btn(
                 bounds(x - dx, mid - 15., 78., 30.),
-                "复制图片",
-                "复制到剪贴板  Ctrl + C",
+                tr!("复制图片"),
+                tr!("复制到剪贴板  Ctrl + C"),
             )
         {
             action = Some(Action::Copy);
@@ -298,7 +298,7 @@ impl Viewer {
         ui.painter().text(
             pos2(tools.right() - 6., y),
             Align2::RIGHT_CENTER,
-            "滚轮缩放，拖动查看",
+            tr!("滚轮缩放，拖动查看"),
             font(12.),
             t.muted,
         );
@@ -373,9 +373,9 @@ impl Viewer {
                             area.center(),
                             Align2::CENTER_CENTER,
                             if matches!(&*self.key, ArtKey::Remote(_)) {
-                                "正在加载图片…"
+                                tr!("正在加载图片…")
                             } else {
-                                "正在排版…"
+                                tr!("正在排版…")
                             },
                             font(15.),
                             t.muted,
@@ -418,10 +418,10 @@ fn remote_prompt(
     error: Option<&str>,
 ) -> Option<Action> {
     let (message, label) = match error {
-        Some(e) => (e, "重新加载"),
+        Some(e) => (e, tr!("重新加载")),
         None => (
-            "自动加载已关闭。加载时，图片网站可获知你的 IP 地址。",
-            "仅加载这张图",
+            tr!("自动加载已关闭。加载时，图片网站可获知你的 IP 地址。"),
+            tr!("仅加载这张图"),
         ),
     };
     let r = Rect::from_center_size(
@@ -452,8 +452,8 @@ fn remote_prompt(
             }
             if error.is_none()
                 && ui
-                    .link("仅在此文稿按需加载")
-                    .on_hover_text("仅对当前标签页生效，关闭文稿后恢复默认设置")
+                    .link(tr!("仅在此文稿按需加载"))
+                    .on_hover_text(tr!("仅对当前标签页生效，关闭文稿后恢复默认设置"))
                     .clicked()
             {
                 return Some(Action::EnableDocument);
@@ -525,7 +525,7 @@ impl Rabbit {
                 }
                 let ext = if svg { "svg" } else { "png" };
                 let Some(mut dest) = rfd::FileDialog::new()
-                    .set_title("保存图片")
+                    .set_title(tr!("保存图片"))
                     .set_file_name(format!("{title}.{ext}"))
                     .add_filter(ext.to_uppercase(), &[ext])
                     .save_file()
@@ -539,7 +539,7 @@ impl Rabbit {
                     .extension()
                     .is_some_and(|s| s.eq_ignore_ascii_case(ext))
                 {
-                    self.error(format!("请选择 .{ext} 格式的文件名。"));
+                    self.error(msg!("请选择 .{0} 格式的文件名。", ext));
                     return;
                 }
                 let expected = Stamp::read(&dest);

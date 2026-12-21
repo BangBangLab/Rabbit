@@ -70,12 +70,16 @@ impl Engine<'_> {
                         }
                         if let ArtKey::Remote(url) = &key {
                             let hint = match status {
-                                Status::Blocked => "已暂停",
-                                Status::Error(_) => "加载失败",
-                                _ => "加载中…",
+                                Status::Blocked => tr!("已暂停"),
+                                Status::Error(_) => tr!("加载失败"),
+                                _ => tr!("加载中…"),
                             };
                             let alt = content[m.inner.clone()].trim();
-                            let title = if alt.is_empty() { "远程图片" } else { alt };
+                            let title = if alt.is_empty() {
+                                tr!("远程图片")
+                            } else {
+                                alt
+                            };
                             let title = format!(
                                 "〔{} · {hint}〕",
                                 title.chars().take(48).collect::<String>()
@@ -89,8 +93,8 @@ impl Engine<'_> {
                             // Map the entire chip to the original image span, including
                             // the first glyph, even if the Markdown has empty alt text.
                             stops.extend(std::iter::repeat_n(whole.end, n));
-                            let tip = format!(
-                                "{}\n点击编辑源码，Ctrl + 点击查看选项",
+                            let tip = msg!(
+                                "{0}\n点击编辑源码，Ctrl + 点击查看选项",
                                 crate::app::remote::host(url)
                             );
                             links.push((
@@ -150,7 +154,7 @@ impl Engine<'_> {
                             links.push((
                                 offset + m.inner.start..offset + m.inner.end,
                                 Action::Jump(*at),
-                                format!("{note}\nCtrl + 点击跳至脚注"),
+                                msg!("{0}\nCtrl + 点击跳至脚注", note),
                             ));
                         }
                     }
@@ -161,7 +165,7 @@ impl Engine<'_> {
                             links.push((
                                 offset + m.inner.start..offset + m.inner.end,
                                 Action::Link(url.clone()),
-                                format!("Ctrl + 点击打开  {url}"),
+                                msg!("Ctrl + 点击打开  {0}", url),
                             ));
                         }
                     }
@@ -244,7 +248,7 @@ impl Engine<'_> {
             row.target(
                 r.expand(3.),
                 Action::Media(byte, Arc::new(key)),
-                "点击编辑源码，Ctrl + 点击放大查看",
+                tr!("点击编辑源码，Ctrl + 点击放大查看"),
             );
         }
         for (range, action, tip) in links {

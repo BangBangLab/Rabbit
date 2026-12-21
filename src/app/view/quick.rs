@@ -266,8 +266,8 @@ impl Quick {
         self.items.clear();
         for (i, entry) in ITEMS.iter().enumerate() {
             if q.is_empty()
-                || entry.title.to_lowercase().contains(&q)
-                || entry.hint.to_lowercase().contains(&q)
+                || tr!(entry.title).to_lowercase().contains(&q)
+                || tr!(entry.hint).to_lowercase().contains(&q)
                 || entry
                     .aliases
                     .split_whitespace()
@@ -297,21 +297,23 @@ impl Quick {
     }
     pub fn insert(self, editor: &mut Editor) {
         if let Some(menu) = self.math {
-            editor.accept_math(&menu, self.current);
+            editor.accept_math_with_placeholders(&menu, self.current, crate::app::i18n::tr);
             return;
         }
         if editor.revision != self.revision || editor.sel.head != self.at + 1 + self.query.len() {
             return;
         }
         let item = &ITEMS[self.items[self.current]];
-        let snippet = item.snippet.replace('\n', editor.newline);
-        let offset = if item.field.is_empty() {
-            snippet.len()
-        } else {
-            snippet.find(item.field).unwrap()
-        };
+        let snippet = tr!(item.snippet).replace('\n', editor.newline);
+        let field = tr!(item.field);
+        let selection = (!field.is_empty())
+            .then(|| snippet.find(field))
+            .flatten()
+            .map_or(snippet.len()..snippet.len(), |start| {
+                start..start + field.len()
+            });
         editor.replace(self.at..editor.sel.head, &snippet);
-        editor.select(self.at + offset, self.at + offset + item.field.len());
+        editor.select(self.at + selection.start, self.at + selection.end);
     }
     pub fn show(
         &mut self,
@@ -326,7 +328,7 @@ impl Quick {
             .clamp(2, 8)
             .min(self.items.len());
         let h = visible as f32 * 35. + 52.;
-        let w = 284f32.min(area.width() - 8.).max(1.);
+        let w = 342f32.min(area.width() - 8.).max(1.);
         let x = (caret.left() - 5.)
             .max(area.left() + 4.)
             .min(area.right() - w - 4.);
@@ -348,9 +350,9 @@ impl Quick {
             p,
             pos2(x + 16., y + 18.),
             if self.is_math() {
-                "Tab  补全"
+                tr!("Tab  补全")
             } else {
-                "回车插入"
+                tr!("回车插入")
             },
             bold(13.),
             theme.minor,
@@ -358,7 +360,7 @@ impl Quick {
         p.text(
             pos2(x + w - 14., y + 18.),
             Align2::RIGHT_CENTER,
-            format!("{} / {}    Esc  关闭", self.current + 1, self.items.len()),
+            msg!("{0} / {1}    Esc  关闭", self.current + 1, self.items.len()),
             font(11.5),
             theme.muted,
         );
@@ -408,9 +410,11 @@ impl Quick {
             if let Some(menu) = &self.math {
                 let cmd = &menu.choices[i];
                 let icon = bounds(r.left() + 5., r.top() + 2., 36., 30.);
-                if let crate::app::art::Status::Ready(tex) =
-                    media.get(ArtKey::Math(cmd.example(), false, theme.dark))
-                {
+                if let crate::app::art::Status::Ready(tex) = media.get(ArtKey::Math(
+                    cmd.example_with_placeholders(crate::app::i18n::tr),
+                    false,
+                    theme.dark,
+                )) {
                     p.image(
                         tex.handle.id(),
                         Rect::from_center_size(icon.center(), tex.fit(1., icon.size())),
@@ -418,7 +422,7 @@ impl Quick {
                         Color32::WHITE,
                     );
                 }
-                let hint = if r.width() < 242. { 73. } else { 86. };
+                let hint = text_width(p, tr!(cmd.label), font(12.)).min(r.width() * 0.52) + 20.;
                 short(
                     p,
                     pos2(r.left() + 46., r.center().y),
@@ -427,12 +431,13 @@ impl Quick {
                     color,
                     r.width() - 46. - hint,
                 );
-                p.text(
-                    pos2(r.right() - 12., r.center().y),
-                    Align2::RIGHT_CENTER,
-                    cmd.label,
+                short(
+                    p,
+                    pos2(r.right() - hint + 8., r.center().y),
+                    tr!(cmd.label),
                     font(12.),
                     theme.minor,
+                    hint - 18.,
                 );
             } else {
                 let entry = &ITEMS[self.items[i]];
@@ -443,19 +448,22 @@ impl Quick {
                     18.,
                     color,
                 );
-                label(
+                let hint = text_width(p, tr!(entry.hint), font(12.)).min(r.width() * 0.38);
+                short(
                     p,
                     pos2(r.left() + 39., r.center().y),
-                    entry.title,
+                    tr!(entry.title),
                     font(14.),
                     color,
+                    r.width() - hint - 65.,
                 );
-                p.text(
-                    pos2(r.right() - 12., r.center().y),
-                    Align2::RIGHT_CENTER,
-                    entry.hint,
+                short(
+                    p,
+                    pos2(r.right() - hint - 12., r.center().y),
+                    tr!(entry.hint),
                     font(12.),
                     theme.minor,
+                    hint + 1.,
                 );
             }
             if hot && down {
@@ -478,5 +486,38 @@ impl Quick {
             );
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::i18n::Language;
+    #[test]
+    fn formula_examples_and_selected_text_use_the_same_language() {
+        for lang in Language::ALL {
+            let _language = lang.enter();
+            let mut editor = Editor::text(r"$\tex$");
+            editor.mov(5, false);
+            let menu = Quick::formula(&editor).unwrap();
+            let command = menu.math.as_ref().unwrap().choices[0];
+            let example = command.example_with_placeholders(crate::app::i18n::tr);
+            assert_eq!(example, format!(r"\text{{{}}}", tr!("文字")));
+            menu.insert(&mut editor);
+            assert_eq!(editor.buf.full_text().unwrap(), format!("${example}$"));
+            assert_eq!(editor.buf.text(editor.sel.range()), tr!("文字"));
+        }
+    }
+
+    #[test]
+    fn localized_snippets_keep_selectable_placeholders() {
+        for lang in Language::ALL {
+            let _language = lang.enter();
+            for item in ITEMS {
+                let text = tr!(item.snippet);
+                assert!(text.contains(tr!(item.field)), "{lang:?}: {text}");
+                assert_eq!(text.lines().count(), item.snippet.lines().count());
+            }
+        }
     }
 }

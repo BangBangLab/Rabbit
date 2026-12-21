@@ -9,6 +9,7 @@ use std::path::PathBuf;
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub language: super::i18n::Language,
     pub dark: bool,
     pub color_theme: super::theme::ColorTheme,
     pub sidebar: bool,
@@ -36,6 +37,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            language: Default::default(),
             dark: false,
             color_theme: Default::default(),
             sidebar: true,
@@ -73,7 +75,10 @@ impl Preferences {
         let mut prefs: Self = std::fs::read(Self::path())
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+            .unwrap_or_else(|| Self {
+                language: super::i18n::Language::system(),
+                ..Self::default()
+            });
         prefs.zoom = prefs.zoom.clamp(70, 220);
         prefs.sidebar_width = prefs.sidebar_width.clamp(186., 385.);
         prefs.recent.truncate(16);

@@ -39,14 +39,23 @@ pub(super) fn segments(ui: &mut Ui, t: Palette, id: &str, items: &[&str], value:
 }
 fn number(ui: &mut Ui, t: Palette, name: &str, unit: &str, n: &mut u8, min: u8, max: u8) {
     let row = space(ui, 40.);
-    let w = 116f32.min(row.width() - 57.);
+    let w = 116f32
+        .min(row.width() - text_width(ui.painter(), name, font(14.)) - 6.)
+        .max(94.);
     let box_rect = bounds(row.right() - w, row.center().y - 16., w, 32.);
-    label(ui.painter(), row.left_center(), name, font(14.), t.text);
+    short(
+        ui.painter(),
+        row.left_center(),
+        name,
+        font(14.),
+        t.text,
+        row.width() - w - 4.,
+    );
     let p = ui.painter();
     stroke(p, box_rect, 7, t.border);
     for (icon, x, dir, tip) in [
-        (ph::MINUS, box_rect.left() + 2., -1i8, "减小"),
-        (ph::PLUS, box_rect.right() - 28., 1, "增大"),
+        (ph::MINUS, box_rect.left() + 2., -1i8, tr!("减小")),
+        (ph::PLUS, box_rect.right() - 28., 1, tr!("增大")),
     ] {
         let rect = bounds(x, box_rect.top() + 3., 26., 26.);
         let resp = hover(ui, (name, dir), rect, tip);
@@ -87,7 +96,14 @@ fn check(ui: &mut Ui, t: Palette, s: &str, on: &mut bool, tip: &str) {
     } else {
         stroke(p, b, 4, if resp.hovered() { t.accent } else { t.muted });
     }
-    label(p, r.left_center() + vec2(26., 0.), s, font(13.5), t.text);
+    short(
+        p,
+        r.left_center() + vec2(26., 0.),
+        s,
+        font(13.5),
+        t.text,
+        r.width() - 26.,
+    );
 }
 impl Print {
     fn controls(&mut self, ui: &mut Ui, t: Palette, r: Rect) {
@@ -102,7 +118,7 @@ impl Print {
             .auto_shrink([false, false])
             .show(&mut field, |ui| {
                 ui.add_space(7.);
-                caption(ui, t, "纸张大小");
+                caption(ui, t, tr!("纸张大小"));
                 let width = ui.available_width();
                 ui.spacing_mut().interact_size.y = 33.;
                 let visuals = &mut ui.visuals_mut().widgets;
@@ -132,17 +148,17 @@ impl Print {
                         }
                     });
                 ui.add_space(12.);
-                caption(ui, t, "页面方向");
+                caption(ui, t, tr!("页面方向"));
                 self.options.landscape = segments(
                     ui,
                     t,
                     "orientation",
-                    &["纵向", "横向"],
+                    &[tr!("纵向"), tr!("横向")],
                     usize::from(self.options.landscape),
                 ) == 1;
                 ui.add_space(16.);
-                number(ui, t, "页边距", "mm", &mut self.options.margin_mm, 8, 34);
-                number(ui, t, "正文字号", "pt", &mut self.options.font_pt, 9, 16);
+                number(ui, t, tr!("页边距"), "mm", &mut self.options.margin_mm, 8, 34);
+                number(ui, t, tr!("正文字号"), "pt", &mut self.options.font_pt, 9, 16);
                 ui.add_space(9.);
                 let d = space(ui, 14.);
                 ui.painter()
@@ -150,35 +166,35 @@ impl Print {
                 check(
                     ui,
                     t,
-                    "显示页码",
+                    tr!("显示页码"),
                     &mut self.options.numbers,
-                    "多页文稿显示页码和总页数",
+                    tr!("多页文稿显示页码和总页数"),
                 );
                 check(
                     ui,
                     t,
-                    "页眉显示标题",
+                    tr!("页眉显示标题"),
                     &mut self.options.header,
-                    "取文档中第一个标题作为页眉",
+                    tr!("取文档中第一个标题作为页眉"),
                 );
                 check(
                     ui,
                     t,
-                    "一级标题另起一页",
+                    tr!("一级标题另起一页"),
                     &mut self.options.chapters,
-                    "让每章从新的一页开始",
+                    tr!("让每章从新的一页开始"),
                 );
                 check(
                     ui,
                     t,
-                    "任务框可勾选",
+                    tr!("任务框可勾选"),
                     &mut self.options.interactive_tasks,
-                    "在支持表单的阅读器中勾选和保存。关闭后把当前状态固定在页面上，适合印刷与归档。",
+                    tr!("在支持表单的阅读器中勾选和保存。关闭后把当前状态固定在页面上，适合印刷与归档。"),
                 );
                 ui.add_space(12.);
                 let row = space(ui, 32.);
                 let btn = bounds(row.left(), row.top(), 96., 31.);
-                let reset = hover(ui, "reset-page", btn, "恢复默认的 A4 纵向排版");
+                let reset = hover(ui, "reset-page", btn, tr!("恢复默认的 A4 纵向排版"));
                 if reset.hovered() {
                     ui.painter().rect_filled(btn, 6, t.hover);
                 }
@@ -192,7 +208,7 @@ impl Print {
                 label(
                     ui.painter(),
                     btn.left_center() + vec2(26., 0.),
-                    "恢复默认",
+                    tr!("恢复默认"),
                     font(13.),
                     t.minor,
                 );
@@ -205,7 +221,7 @@ impl Print {
                 {
                     ui.spacing_mut().item_spacing = vec2(6., 5.);
                     for message in doc.notes.iter().take(6) {
-                        ui.label(RichText::new(message).font(font(12.5)).color(t.minor));
+                        ui.label(RichText::new(crate::app::i18n::diagnostic(message)).font(font(12.5)).color(t.minor));
                     }
                 }
             });
@@ -227,7 +243,7 @@ impl Print {
             "next-page",
             bounds(x + 116. + extra, m - 14., 28., 28.),
             ph::CARET_RIGHT,
-            "下一页  Page Down",
+            tr!("下一页  Page Down"),
             false,
         );
         let prev = icon_button(
@@ -236,7 +252,7 @@ impl Print {
             "previous-page",
             bounds(x, m - 14., 28., 28.),
             ph::CARET_LEFT,
-            "上一页  Page Up",
+            tr!("上一页  Page Up"),
             false,
         );
         let mut number = self.index + 1;
@@ -290,7 +306,7 @@ impl Print {
             "shrink-proof",
             bounds(right - 124., m - 14., 28., 28.),
             ph::MINUS,
-            "缩小预览",
+            tr!("缩小预览"),
             false,
         ) {
             zoom /= 1.25;
@@ -301,7 +317,7 @@ impl Print {
             "enlarge-proof",
             bounds(right - 64., m - 14., 28., 28.),
             ph::PLUS,
-            "放大预览",
+            tr!("放大预览"),
             false,
         ) {
             zoom *= 1.25;
@@ -312,7 +328,7 @@ impl Print {
             "fit-proof",
             bounds(right - 28., m - 14., 28., 28.),
             ph::CORNERS_OUT,
-            "适应窗口",
+            tr!("适应窗口"),
             false,
         );
         let interaction = ui.interact(
@@ -366,11 +382,13 @@ impl Print {
                 t.minor,
             );
         }
-        if tools.width() > 510. && self.total > 0 {
+        if self.total > 0
+            && tools.width() > 335. + text_width(p, tr!("滚轮翻页，双击放大"), font(12.))
+        {
             p.text(
                 tools.center(),
                 Align2::CENTER_CENTER,
-                "滚轮翻页，双击放大",
+                tr!("滚轮翻页，双击放大"),
                 font(12.),
                 t.muted,
             );
@@ -427,9 +445,9 @@ impl Print {
                 canvas.center(),
                 Align2::CENTER_CENTER,
                 if self.doc.is_none() && self.input.is_none() {
-                    "正在排版…"
+                    tr!("正在排版…")
                 } else {
-                    "正在读入页面…"
+                    tr!("正在读入页面…")
                 },
                 font(13.),
                 rgb(0x75788a),
@@ -475,24 +493,21 @@ impl Print {
                     23.,
                     t.accent,
                 );
-                label(
-                    &p,
-                    pos2(r.left() + pad + 32., m),
-                    if self.input.is_some() {
-                        "导入 PDF"
-                    } else {
-                        "导出 PDF"
-                    },
-                    bold(17.),
-                    t.ink,
-                );
+                let title = if self.input.is_some() {
+                    tr!("导入 PDF")
+                } else {
+                    tr!("导出 PDF")
+                };
+                let title_x = r.left() + pad + 32.;
+                label(&p, pos2(title_x, m), title, bold(17.), t.ink);
+                let name_x = title_x + text_width(&p, title, bold(17.)) + 16.;
                 short(
                     &p,
-                    pos2(r.left() + pad + 132., m),
+                    pos2(name_x, m),
                     &format!("{}   ·   {}", self.name, self.scope),
                     font(13.),
                     t.minor,
-                    size.x - 233.,
+                    r.right() - pad - 42. - name_x,
                 );
                 if icon_button(
                     ui,
@@ -500,7 +515,7 @@ impl Print {
                     "exit-pdf",
                     bounds(r.right() - pad - 29., m - 15., 30., 30.),
                     ph::X,
-                    "关闭  Esc",
+                    tr!("关闭  Esc"),
                     false,
                 ) {
                     result = Action::Cancel;
@@ -516,9 +531,13 @@ impl Print {
                 p.hline(r.x_range(), bottom, Stroke::new(1., t.border));
                 p.vline(split, top..=bottom, Stroke::new(1., t.border));
                 let y = bottom + foot * 0.5;
-                let save = bounds(r.right() - pad - 104., y - 16., 104., 32.);
-                let cancel = bounds(save.left() - 83., y - 16., 73., 32.);
-                if button(ui, t, "cancel-pdf", cancel, "取消", false, true) {
+                let action = if self.input.is_some() {
+                    tr!("导入文稿")
+                } else {
+                    tr!("保存 PDF")
+                };
+                let (cancel, save) = dialog_buttons(&p, pos2(r.right() - pad, y), action);
+                if button(ui, t, "cancel-pdf", cancel, tr!("取消"), false, true) {
                     result = Action::Cancel;
                 }
                 let valid = self.doc.is_some()
@@ -526,19 +545,8 @@ impl Print {
                         .input
                         .as_ref()
                         .is_some_and(|i| self.pending.is_none() && i.count(self.index).is_ok());
-                if button(
-                    ui,
-                    t,
-                    "save-pdf",
-                    save,
-                    if self.input.is_some() {
-                        "导入文稿"
-                    } else {
-                        "保存 PDF"
-                    },
-                    true,
-                    valid,
-                ) || valid && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter))
+                if button(ui, t, "save-pdf", save, action, true, valid)
+                    || valid && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter))
                 {
                     result = Action::Save;
                 }
@@ -547,21 +555,22 @@ impl Print {
                 } else if let Some(doc) = &self.doc {
                     let length = model::size(doc.bytes.len());
                     if doc.notes.is_empty() {
-                        (format!("共 {} 页    ·    {length}", self.total), t.minor)
+                        (msg!("共 {0} 页    ·    {1}", self.total, length), t.minor)
                     } else {
                         (
-                            format!(
-                                "{} 页   ·   {length}   ·   {} 条提示",
+                            msg!(
+                                "{0} 页   ·   {1}   ·   {2} 条提示",
                                 self.total,
+                                length,
                                 doc.notes.len()
                             ),
                             t.error,
                         )
                     }
                 } else if self.error.is_some() {
-                    ("无法排版".into(), t.error)
+                    (tr!("无法排版").into(), t.error)
                 } else {
-                    ("正在生成 PDF…".into(), t.muted)
+                    (tr!("正在生成 PDF…").into(), t.muted)
                 };
                 short(
                     &p,

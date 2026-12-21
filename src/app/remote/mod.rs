@@ -4,7 +4,7 @@ mod http;
 #[cfg(test)]
 mod tests;
 
-use super::art::{Status, Texture};
+use super::art::{Cached, Status, Texture};
 use anyhow::Result;
 use eframe::egui::Context;
 use lru::LruCache;
@@ -25,7 +25,7 @@ pub(super) fn host(url: &str) -> String {
     http::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
-        .unwrap_or_else(|| "地址不可用".into())
+        .unwrap_or_else(|| tr!("地址不可用").into())
 }
 const SETTLE: f64 = 0.14;
 const CONCURRENT: usize = 2;
@@ -38,7 +38,7 @@ struct Reply {
     result: Result<(Artwork, Vec<u8>), String>,
 }
 struct Entry {
-    state: Status,
+    state: Cached,
     data: Option<Arc<[u8]>>,
 }
 impl Entry {
@@ -131,9 +131,9 @@ impl Loader {
 
     pub(super) fn status(&self, url: &Address) -> Status {
         if let Some(hit) = self.cache.peek(url) {
-            hit.state.clone()
+            hit.state.status()
         } else if self.automatic && self.completed.contains(url) {
-            Status::Error("为节省内存，这张图片已从缓存中移除。".into())
+            Status::Error(tr!("为节省内存，这张图片已从缓存中移除。").into())
         } else if self.automatic
             || self.manual.as_ref() == Some(url)
             || self
@@ -240,15 +240,18 @@ impl Loader {
         let job = std::thread::Builder::new()
             .name("rabbit-remote-image".into())
             .stack_size(8 * 1024 * 1024)
+            // Cache only the safe, original top-level message. The UI
+            // translates it on demand without fetching the image again.
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let bytes = fetch(&url, &stop)?;
-                    anyhow::ensure!(!stop.load(Ordering::Acquire), "已停止加载。");
-                    let art = media::decode_picture(&bytes)
-                        .map_err(|_| anyhow::anyhow!("图片格式不支持、文件损坏或尺寸过大。"))?;
+                    anyhow::ensure!(!stop.load(Ordering::Acquire), tr!("已停止加载。"));
+                    let art = media::decode_picture(&bytes).map_err(|_| {
+                        anyhow::anyhow!(tr!("图片格式不支持、文件损坏或尺寸过大。"))
+                    })?;
                     Ok::<_, anyhow::Error>((art, bytes))
                 }))
-                .unwrap_or_else(|_| Err(anyhow::anyhow!("无法读取此图片。")))
+                .unwrap_or_else(|_| Err(anyhow::anyhow!(tr!("无法读取此图片。"))))
                 .map_err(|err| err.to_string());
                 if sender.send(Reply { url, result }).is_ok() {
                     paint.request_repaint();
@@ -275,11 +278,11 @@ impl Loader {
             changed = true;
             let entry = match result {
                 Ok((art, bytes)) => Entry {
-                    state: Status::Ready(Texture::upload(ctx, art)),
+                    state: Cached::Ready(Texture::upload(ctx, art)),
                     data: Some(bytes.into()),
                 },
                 Err(error) => Entry {
-                    state: Status::Error(error.into()),
+                    state: Cached::Error(error.into()),
                     data: None,
                 },
             };

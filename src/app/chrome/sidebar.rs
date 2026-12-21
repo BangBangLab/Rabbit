@@ -35,9 +35,7 @@ fn item_button(
     if !primary {
         stroke(p, r, 7, t.border);
     }
-    let left = r.center().x - 24.;
-    glyph(p, pos2(left + 6., r.center().y), symbol, 18., color);
-    label(p, pos2(left + 21., r.center().y), name, font(14.), color);
+    caption(p, r, symbol, name, font(14.), color);
     response.clicked()
 }
 
@@ -67,7 +65,7 @@ fn header(
         "side-toggle",
         bounds(right - 27., y + 16., 30., 30.),
         ph::SIDEBAR_SIMPLE,
-        &Cmd::Sidebar.tip("收起侧栏"),
+        &Cmd::Sidebar.tip(tr!("收起侧栏")),
         false,
     ) {
         cmd = Some(Cmd::Sidebar);
@@ -77,9 +75,9 @@ fn header(
         ui,
         t,
         bounds(left, y + 67., half, 35.),
-        "新建",
+        tr!("新建"),
         ph::PLUS,
-        &Cmd::New.tip("新建文档"),
+        &Cmd::New.tip(tr!("新建文档")),
         true,
     ) {
         cmd = Some(Cmd::New);
@@ -88,9 +86,9 @@ fn header(
         ui,
         t,
         bounds(left + half + 9., y + 67., half, 35.),
-        "打开",
+        tr!("打开"),
         ph::FOLDER_OPEN,
-        &Cmd::Open.tip("打开文档或导入文件"),
+        &Cmd::Open.tip(tr!("打开文档或导入文件")),
         false,
     ) {
         cmd = Some(Cmd::Open);
@@ -104,7 +102,7 @@ fn header(
             &format!(
                 "{}\n{}",
                 root.display(),
-                Cmd::Workspace(false).tip("快速打开文稿")
+                Cmd::Workspace(false).tip(tr!("快速打开文稿"))
             ),
         );
         if resp.hovered() {
@@ -157,9 +155,9 @@ impl Rabbit {
             bounds(left - 3., fy - 15., 30., 30.),
             if t.dark { ph::SUN } else { ph::MOON },
             if t.dark {
-                "切换浅色主题"
+                tr!("切换浅色主题")
             } else {
-                "切换深色主题"
+                tr!("切换深色主题")
             },
             false,
         ) {
@@ -171,7 +169,7 @@ impl Rabbit {
             "help",
             bounds(left + 34., fy - 15., 30., 30.),
             ph::QUESTION,
-            &Cmd::Help.tip("帮助与快捷键"),
+            &Cmd::Help.tip(tr!("帮助与快捷键")),
             false,
         ) {
             cmd = Some(Cmd::Help);
