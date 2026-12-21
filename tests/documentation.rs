@@ -18,6 +18,7 @@ fn guide_links_images_and_examples_exist() -> Result<()> {
     let mut sources = vec![
         root.join("README.md"),
         root.join("README.en.md"),
+        root.join("README.zh-CN.md"),
         root.join("licenses/README.md"),
         root.join("models/README.md"),
     ];
@@ -59,10 +60,10 @@ fn downloads(text: &str) -> BTreeSet<String> {
 fn readme_downloads_match_the_published_release_notes() -> Result<()> {
     // The advertised release may differ from the current development version.
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let zh = fs::read_to_string(root.join("README.md"))?;
-    let en = fs::read_to_string(root.join("README.en.md"))?;
-    assert!(links(&zh).any(|link| &*link == "README.en.md"));
-    assert!(links(&en).any(|link| &*link == "README.md"));
+    let zh = fs::read_to_string(root.join("README.zh-CN.md"))?;
+    let en = fs::read_to_string(root.join("README.md"))?;
+    assert!(links(&zh).any(|link| &*link == "README.md"));
+    assert!(links(&en).any(|link| &*link == "README.zh-CN.md"));
     let files = downloads(&zh);
     assert_eq!(files.len(), 23);
     assert_eq!(files, downloads(&en));

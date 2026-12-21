@@ -1,104 +1,112 @@
-# Rabbit Markdown
+# Rabbit Markdown — Offline WYSIWYG Markdown editor
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md)
 
-**像写普通文档一样编辑 Markdown。** Rabbit 是一款开源免费的跨平台 Markdown 编辑器，用纯 Rust 编写。直接在排好版的正文里输入，点一下公式或图表就能改源码。写完可以发给使用 Word 的同事、导出可打印的 PDF，或把文稿和配图一起打包。
+Rabbit Markdown is a free, open-source Markdown editor for **Windows, macOS and Linux**. Write directly in the formatted document, edit the Markdown source or work in both views side by side.
 
-[**下载最新正式版**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee 安装包](https://gitee.com/anbang_wang/Rabbit/releases) · [按系统选择安装包](#下载与启动) · [使用指南](docs/使用指南.md) · [快捷键](docs/快捷键.md) · [示例文稿](docs/examples/研究笔记.md) · [源码编译](#从源码编译) · [![跨平台测试](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml)
+Click a LaTeX equation or Mermaid diagram to edit its source. Export Markdown to Word (DOCX), PDF or HTML, or turn scanned PDFs into Markdown with local OCR. Editing and conversion work offline. Rabbit is written in Rust.
 
-![Rabbit 中可直接编辑的清单、Mermaid 流程图和数学公式](docs/screenshots/editor.png)
+[**Download the latest release**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee installers](https://gitee.com/anbang_wang/Rabbit/releases) · [Choose a package](#download-and-install) · [Keyboard shortcuts](#editing-and-navigation) · [Build from source](#build-from-source) · [![Cross-platform tests](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml)
 
-## 在同一份文稿里写作、排版和改源码
+![Rabbit Markdown editor showing a research note with a checklist, an equation and a code block](assets/screenshots/editor-en.png)
 
-- **选择界面语言**　在 1.0.4 中，点齿轮打开[偏好设置弹窗](assets/screenshots/settings.png)，在 **外观 → 界面语言** 中选择简体中文、英语、日语、韩语、法语、德语、意大利语或乌克兰语。切换后立即生效，内置指南和示例保留中文。
-- **直接编辑**　选中文字就能加粗、插入链接或改成标题。在空行输入 `/`，搜“表格”“目录”或“图表”就能插入。也可以用拼音和英文搜索。
-- **源码和分栏**　按 `Ctrl + /` 切到源码，按 `Ctrl + Shift + /` 左右对照。两栏都能输入，滚动位置同步，共用同一份撤销历史。
-- **切换主题色**　在 **偏好设置 → 外观 → 主题配色** 选择默认紫、雾蓝、浅绿、杏茶、蔷薇或石墨。每款都能切换深浅模式，正文背景保持一致。[查看配色面板](docs/screenshots/colors-mist.png) · [查看深色分栏](docs/screenshots/colors-split.png)
-- **调整正文宽度**　高分屏全屏时自动加宽正文。点底栏 **↔ 正文宽度** 拖动滑杆，或选自适应、阅读、宽幅、铺满。[查看宽度面板](docs/screenshots/width-panel.png)
-- **整理长文**　拖动大纲标题就能移动整个章节。插入 `[TOC]` 生成目录，改标题后自动更新。用文件夹搜索跨文稿找内容。
-- **编辑表格和代码**　从电子表格粘贴多行多列，在单元格间用 Tab 跳转。代码块支持语法高亮和缩进。点击语言名称切换语言，点右侧箭头[折叠或展开当前代码块](assets/screenshots/code-folded.png)。源码视图始终显示完整代码。
+## Getting started
 
-![源文与排版结果可以同时编辑](docs/screenshots/split.png)
+On a fresh installation of Rabbit 1.0.4, the editor opens its own guides folder. Open a document with `Ctrl + O` and save with `Ctrl + S`. When you edit a bundled example, Rabbit prompts you to save a copy. You can also drag a folder onto the window to work with your own files.
 
-## 按需查看远程图片
+In 1.0.4, use the gear button and select **Preferences → Appearance → Interface language** to switch between English, Simplified Chinese, Japanese, Korean, French, German, Italian and Ukrainian. The change takes effect immediately. The bundled [quick start](assets/guide.md), [user guide](docs/使用指南.md), [shortcut reference](docs/快捷键.md) and sample documents remain in Chinese.
 
-文稿里的远程图片**默认不加载**。点「查看选项」可以只看一张，或只允许这份文稿加载。常读带图的笔记或 GitHub 项目说明时，可开启 **偏好设置 → 图片 → 按需加载远程图片**。图片进入视野并短暂停留后才会加载，快速滚过会跳过。
+[View the preferences dialog](assets/screenshots/settings-en.png)
 
-想把配图留在文稿里，按住 `Ctrl` 点击已加载的图片，选择 **转为本地图片**，再保存。之后断网也能看，导出和打包也能带上它。[查看操作和隐私说明](docs/使用指南.md#查看远程图片)
+## Editing and navigation
 
-## 写公式、画图表
+Use `⌘` in place of `Ctrl` for most shortcuts on macOS.
 
-支持行内公式 `$x^2$`、`\(x^2\)` 和独立公式 `$$x^2$$`、`\[x^2\]`，也能识别双反斜杠定界符。在公式中输入 `\fr`，按 Tab 插入分式，再用 Tab 依次填写分子、分母。中文标注可写成 `\text{平均速度}`。
-
-用 Mermaid 绘制流程图、时序图、思维导图和甘特图。可以直接改源码，也可以用[图表模板](docs/screenshots/gallery.png)从几行文字开始。公式和图表支持放大查看、复制和另存为 SVG。
-
-![输入公式时的命令补全和排版预览](docs/screenshots/complete-math.png)
-
-## 在 Markdown 和常用文档之间转换
-
-| 想做的事 | Rabbit 可以帮你做什么 |
+| To | Action |
 | --- | --- |
-| 与同事协作 | 导出 DOCX，保留表格、配图、链接、任务复选框，支持的公式可在 Word 中继续编辑。 |
-| 打印或分享 | 预览 PDF，调整纸张、页边距、页眉和页码。导出带书签、可搜索文字和矢量图表的 PDF，或生成独立 HTML。 |
-| 准备论文 | 导出适合 XeLaTeX 的 LaTeX 文档，保留数学表达式，长表格可跨页。 |
-| 整理已有资料 | 将 PDF、Word、LaTeX、HTML、EPUB、ODT、电子表格、演示文稿等导入为 Markdown。 |
-| 摘录扫描件 | 预览并选择 PDF 页码，识别扫描页、照片和多页 TIFF，保留原图用于核对。 |
-| 一次处理多份文稿 | 批量转换，按章节或大小分卷，或把 Markdown 与引用的本地配图一起打包成 ZIP。 |
+| Insert a table, diagram or table of contents | Type `/` on an empty line and search by name. |
+| Find a command | Press `Ctrl + Shift + P` and type part of its name. |
+| Edit the Markdown source | Press `Ctrl + /` to switch views or `Ctrl + Shift + /` to show both. Both panes support editing and share scrolling and undo history. |
+| Reorganize a document | Drag headings in the outline to move entire sections. Insert `[TOC]` to create a table of contents that follows your headings. |
+| Edit a table | Paste cells from a spreadsheet and use `Tab` to move between cells. |
+| Work with code | Click the language name to change highlighting. Click the arrow next to it to collapse or expand just that block. Source view always shows the code. |
+| Adjust the page | Open **Text width** in the status bar. Drag the slider or choose Auto, Reading, Wide or Full. Choose one of six accent colors under **Preferences → Appearance**. |
 
-![预览 PDF 并选择需要导入的页](docs/screenshots/import-pdf.png)
+![Rendered Markdown and editable source side by side](assets/screenshots/split-en.png)
 
-试读同一篇研究笔记的 [Markdown](docs/examples/研究笔记.md)、[Word](docs/examples/研究笔记.docx)、[PDF](docs/examples/研究笔记.pdf)、[LaTeX](docs/examples/研究笔记.tex) 和 [HTML](docs/examples/研究笔记.html)。复杂多栏、公式识别、Word 修订和自定义宏需要人工核对。详见[格式与验证结果](docs/格式转换验证.md)。
+## LaTeX math and Mermaid diagrams
 
-## 巨型文件和本地隐私
+Write inline math with `$x^2$` or `\(x^2\)` and display math with `$$x^2$$` or `\[x^2\]`. In a formula, type `\fr` and press `Tab` to insert a fraction. Press `Tab` again to move between its arguments.
 
-Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立索引。对超长内容可[按章节分卷导出](docs/分卷测试.md)。遇到磁盘文件被其他应用修改，可[并排核对差异](docs/screenshots/review.png)再决定如何合并。
+Choose a Mermaid template for a flowchart, sequence diagram, mind map or Gantt chart, then edit its source. You can zoom in on diagrams and equations, copy them or save them as SVG.
 
-在 Ryzen 7 8845HS、32 GiB 内存的 Windows 电脑上，使用 1.0.1 版和发行包字体打开 **8 GiB** 测试文稿时，预热后的首屏离屏排版单栏用时 **6.82 毫秒**、分栏 **7.85 毫秒**。两种视图的滚动和输入帧 p95 均低于 0.7 毫秒。首屏计时不含进程冷启动、显卡绘制和全文索引时间。[查看计时范围与复测方法](docs/性能测试.md)
+## Convert Markdown to Word, PDF, HTML and LaTeX
 
-桌面端和命令行均用 Rust 编写。正文、图表、格式转换与 OCR 在本机处理，无需浏览器、Node.js、Office、Pandoc 或在线识别服务。最近记录、阅读位置和草稿可在 **偏好设置 → 文件与恢复** 中关闭。[了解保存与隐私](docs/使用指南.md#继续上次写作与隐私)
+| Task | What Rabbit does |
+| --- | --- |
+| Collaborate in Word | Export DOCX with tables, images, links and task checkboxes. Supported equations remain editable in Word. |
+| Print or share | Preview paper size, margins, headers and page numbers. Export a PDF with bookmarks, searchable text and vector diagrams, or a standalone HTML file. |
+| Prepare a paper | Export LaTeX for XeLaTeX with math and multipage tables. |
+| Process a collection | Convert files in batches, split a long document by section or size, or bundle Markdown and linked local images into a ZIP. |
 
-## 下载与启动
+Compare the same sample in [Markdown](docs/examples/研究笔记.md), [Word](docs/examples/研究笔记.docx), [PDF](docs/examples/研究笔记.pdf), [LaTeX](docs/examples/研究笔记.tex) and [HTML](docs/examples/研究笔记.html).
 
-可从 [Gitee 镜像](https://gitee.com/anbang_wang/Rabbit/releases) 下载 MSI、PKG 和 DEB。[GitHub 主仓库](https://github.com/BangBangLab/Rabbit-Markdown) 提供全部安装包和便携版。下表列出 [v1.0.4](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.4) 的安装版和免安装压缩包，选择一个即可。多数 Intel 和 AMD 电脑选择 **AMD64**，Apple M 系列和骁龙电脑选择 **ARM64**。只有需要 32 位兼容时才选 **x86**。打开数 GiB 的文件请用 64 位版。
+## Import Word documents and PDFs as Markdown
 
-| 系统 | 处理器 | 安装版 | 免安装压缩包 |
+Open a DOCX file or select pages from a PDF to convert them to Markdown. For scanned PDFs, photos and multipage TIFFs, run OCR locally and compare the text with the original images. Rabbit also imports LaTeX, HTML, EPUB, ODT, spreadsheets and presentations.
+
+Check complex columns, OCR, equations, tracked changes and custom macros after conversion. [Conversion tests in Chinese](docs/格式转换验证.md)
+
+## Editing large Markdown files offline
+
+Rabbit reads large UTF-8 documents in pages, lays out the visible text first and builds an index in the background. If another application changes the file, review the differences side by side before merging.
+
+In a [published benchmark](docs/性能测试.md) on Windows with a Ryzen 7 8845HS and 32 GiB RAM, Rabbit 1.0.1 laid out the first screen of an **8 GiB** test file in **6.82 ms** in single view and **7.85 ms** in split view. These warm, offscreen timings exclude process startup, GPU drawing and full indexing.
+
+Editing, conversion, diagrams and OCR run locally without a browser, Node.js, Office, Pandoc or a cloud OCR service. Manage recent files, reading positions and draft recovery in **Preferences → Files & recovery**.
+
+**Remote images are off by default.** Choose **View options** to load one image or allow images for the current document. **Preferences → Images → Load remote images on demand** requests images from their hosts after they stay in view briefly. To keep an offline copy, hold `Ctrl`, click a loaded image, choose **Make local** and save the document.
+
+## Download and install
+
+[GitHub](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.4) hosts every installer and portable archive for v1.0.4. The [Gitee mirror](https://gitee.com/anbang_wang/Rabbit/releases) carries the latest MSI, PKG and DEB files. Choose one file for your computer. Most Intel and AMD PCs use **AMD64**. Apple Silicon and Snapdragon PCs use **ARM64**. Choose **x86** for 32-bit systems only. Use a 64-bit build for multi-gigabyte files.
+
+| System | Processor | Installer | Portable archive |
 | --- | --- | --- | --- |
-| Windows | AMD64（Intel / AMD 64 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.zip) |
-| Windows | x86（32 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.zip) |
-| Windows | ARM64 | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.zip) |
-| macOS | Apple Silicon（M 系列） | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.zip) |
-| macOS | Intel | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.zip) |
-| Linux | AMD64（Intel / AMD 64 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.tar.gz) |
-| Linux | ARM64 | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.tar.gz) |
-| Linux | x86（32 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.tar.gz) |
+| Windows | AMD64 (64-bit Intel / AMD) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.zip) |
+| Windows | x86 (32-bit) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.zip) |
+| Windows | ARM64 | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.zip) |
+| macOS | Apple Silicon (M series) | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.zip) |
+| macOS | Intel | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.zip) |
+| Linux | AMD64 (64-bit Intel / AMD) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.tar.gz) |
+| Linux | ARM64 | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.tar.gz) |
+| Linux | x86 (32-bit) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.tar.gz) |
 
-- **Windows**　双击 EXE 或 MSI 安装。使用便携版时，完整解压 ZIP 后双击 `Rabbit.exe`。
-- **macOS**　打开 DMG，把 Rabbit 拖到“应用程序”，也可以双击 PKG 安装。建议使用 macOS 12 或更新版本。
-- **Linux**　在 Ubuntu 24.04 或兼容系统安装 DEB，从应用菜单启动。也可解压 TAR.GZ，进入 `Rabbit` 目录，执行 `./rabbit`。
+- **Windows** — Run the EXE or MSI. For the portable edition, extract the entire ZIP and open `Rabbit.exe`.
+- **macOS** — Open the DMG and drag Rabbit to Applications, or run the PKG. macOS 12 or later is recommended.
+- **Linux** — Install the DEB on Ubuntu 24.04 or a compatible system with glibc 2.39 and the desktop libraries. For a portable install, extract the TAR.GZ, enter the `Rabbit` directory and run `./rabbit`.
 
-**默认编辑器可选。** Windows 安装完成页、macOS 与 Linux 安装版首次单独启动时，默认勾选“将 Rabbit 设为默认 Markdown 编辑器”。取消勾选即可保持当前打开方式。Windows 需要在系统设置中确认，macOS 可能再询问一次。以后可在偏好设置中重新选择。[查看设置方法](docs/发行说明.md#默认-markdown-编辑器)
+Keep the included fonts and OCR models with the application. The Windows downloads are unsigned. The macOS app is signed locally and has not been notarized by Apple. Your operating system may show a security warning. Verify the source and compare your download with [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/SHA256SUMS.txt) using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux.
 
-请保留随包的字体与离线识字模型。Windows 版未做商业代码签名，macOS 版使用本地签名，未经 Apple 公证，系统可能提示验证开发者。下载时可以用 [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/SHA256SUMS.txt) 核对文件。[查看系统要求及校验方法](docs/发行说明.md)
+**Default editor** — The Windows installer and the first standalone launch of the installed macOS and Linux editions offer to make Rabbit the default Markdown editor. Clear the checkbox to keep your current choice. Windows asks for confirmation in Default apps. You can revisit this under **Preferences → App & updates**.
 
-**应用内升级**　打开 **偏好设置 → 应用与更新 → 检查更新**，选择 **更新并重启**，按系统提示授权。重启后可以继续上次的工作，也可选择 **仅下载**。从 1.0.3 开始优先走 Gitee。GitHub 仓库更名后，1.0.3 需通过 Gitee 更新，1.0.4 起可在镜像不可用时回退到新的 GitHub 地址。使用 1.0.2 或更早版本，或检查更新失败时，请保存文稿、退出旧版并手动安装。[查看升级步骤](docs/使用指南.md#检查更新)
+**Updates** — Open **Preferences → App & updates → Check for updates**. Choose **Update and restart** and follow your system’s prompts, or choose **Download only**. Starting with 1.0.3, Rabbit tries Gitee first. After the GitHub repository was renamed, 1.0.3 needs Gitee for in-app updates. From 1.0.4 onward, Rabbit can fall back to the new GitHub address. For versions up to 1.0.2, save your work, quit Rabbit and install the latest package manually. You can also follow these steps if the update check fails.
 
-从 1.0.4 起，首次启动默认打开 Rabbit 的内置文档目录。编辑随包示例后，保存时会提示另存副本。可以直接试写[快速入门](assets/guide.md)。按 `Ctrl + O` 打开或导入，按 `Ctrl + S` 保存。找不到功能时按 `Ctrl + Shift + P` 搜索命令。macOS 上通常用 `⌘` 代替 `Ctrl`。
+## Command line
 
-## 命令行
-
-以下示例在便携包的解压目录运行。Windows 可将 `./rabbit-cli` 写成 `.\rabbit-cli.exe`，macOS 使用 `./Rabbit.app/Contents/MacOS/rabbit-cli`。
+Use `rabbit-cli` to convert Markdown to PDF, extract a PDF page as Markdown or split a document into HTML files by heading. Run these examples from the extracted portable directory. Use `.\rabbit-cli.exe` on Windows or `./Rabbit.app/Contents/MacOS/rabbit-cli` on macOS.
 
 ```sh
-./rabbit-cli convert "docs/examples/研究笔记.md" "阅读版.pdf"
-./rabbit-cli convert "阅读版.pdf" "第二页.md" --pages 2 --pdf-mode text
-./rabbit-cli split "docs/examples/城市里的自然观察.md" "观察手记" html --level 2
+./rabbit-cli convert "docs/examples/研究笔记.md" "notes.pdf"
+./rabbit-cli convert "notes.pdf" "page-two.md" --pages 2 --pdf-mode text
+./rabbit-cli split "docs/examples/城市里的自然观察.md" "field-notes" html --level 2
 ```
 
-更多用法见[转换、打包、批处理与性能测试命令](docs/使用指南.md#命令行)。
+See the [CLI reference in Chinese](docs/使用指南.md#命令行) for batch conversion, packaging and performance tests.
 
-## 从源码编译
+## Build from source
 
-可以下载 [v1.0.4 源码 ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-source.zip)，或用下面的 Git 命令获取最新代码。安装 [Rust](https://rustup.rs/) 1.100 或更高版本和本机链接工具。Windows 推荐 Visual Studio C++ Build Tools 与 Windows SDK，macOS 使用 Xcode Command Line Tools，Linux 使用 GCC 和桌面运行库。源码包含离线模型。未安装中文字体的机器请参照[开发指南](docs/开发指南.md)准备本地字体。
+Download the [v1.0.4 source ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-source.zip) or clone the repository. Install [Rust](https://rustup.rs/) 1.100 or later and the platform toolchain. Use Visual Studio C++ Build Tools and the Windows SDK on Windows, Xcode Command Line Tools on macOS, or GCC and the desktop libraries on Linux. The repository includes the OCR models. See the [development guide in Chinese](docs/开发指南.md) for font setup and tests.
 
 ```sh
 git clone https://github.com/BangBangLab/Rabbit-Markdown.git
@@ -107,8 +115,8 @@ cargo build --release --locked --bins
 cargo run --release --locked --bin rabbit
 ```
 
-只需要转换工具，可执行 `cargo build --release --locked --no-default-features --bin rabbit-cli`。模块分工和测试见[开发指南](docs/开发指南.md)，跨平台打包见[发行说明](docs/发行说明.md)。
+To build just the converter, run `cargo build --release --locked --no-default-features --bin rabbit-cli`. See the [packaging guide in Chinese](docs/发行说明.md) for platform requirements.
 
-## 开源许可
+## License
 
-Rabbit 自有代码采用 [MIT 许可证](LICENSE)，允许免费使用、修改、分发和商用。分发软件副本或其中的实质部分时，请保留版权与许可声明。第三方组件、字体和识字模型各自遵循原有许可，详见[第三方许可](licenses/README.md)和[模型说明](models/README.md)。
+Rabbit is available under the [MIT License](LICENSE). You may use, modify, distribute and sell copies. Retain the copyright and permission notices when distributing copies or substantial portions of the software. [Third-party components and fonts](licenses/README.md) and [OCR models](models/README.md) retain their own licenses.

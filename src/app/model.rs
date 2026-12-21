@@ -88,6 +88,7 @@ pub(super) fn in_guides(path: &Path, docs: &Path) -> bool {
             [
                 "README.md",
                 "README.en.md",
+                "README.zh-CN.md",
                 "assets/guide.md",
                 "models/README.md",
                 "licenses/README.md",

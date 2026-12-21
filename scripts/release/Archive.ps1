@@ -33,7 +33,7 @@ if ($system -eq 'macos') {
 foreach ($dir in $resources, $programs, "$base/assets", $OutputDirectory) {
     [void][IO.Directory]::CreateDirectory($dir)
 }
-foreach ($name in 'README.md', 'README.en.md', 'LICENSE', 'docs', 'licenses') {
+foreach ($name in 'README.md', 'README.zh-CN.md', 'LICENSE', 'docs', 'licenses') {
     Copy-Item -LiteralPath "$root/$name" -Destination $base -Recurse
 }
 foreach ($name in 'guide.md', 'screenshots') {
@@ -60,7 +60,7 @@ if ($system -eq 'windows') {
         # A DMG or PKG installs the application by itself. Carry all notices
         # inside the signed bundle as well as beside it in the portable ZIP.
         # The bundled guides use relative links to the README and quick start.
-        foreach ($name in 'docs', 'README.md', 'README.en.md', 'assets') {
+        foreach ($name in 'docs', 'README.md', 'README.zh-CN.md', 'assets') {
             Copy-Item -LiteralPath "$base/$name" -Destination $resources -Recurse
         }
         Copy-Item -LiteralPath "$base/licenses" -Destination $resources -Recurse

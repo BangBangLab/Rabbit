@@ -33,7 +33,7 @@ if ($names.Count -ne $expected.Count) {throw 'Incomplete manifest.'}
 $base=Join-Path $work 'Rabbit-Windows-x64/Rabbit'
 $source=Join-Path $work 'Rabbit-source/Rabbit'
 foreach ($dir in @($base,$source)) {
-    foreach($file in @('README.md','README.en.md','LICENSE','assets/screenshots/editor-en.png','docs/开发指南.md','docs/examples/研究笔记.md','docs/examples/城市里的自然观察.md',
+    foreach($file in @('README.md','README.zh-CN.md','LICENSE','assets/screenshots/editor-en.png','docs/开发指南.md','docs/examples/研究笔记.md','docs/examples/城市里的自然观察.md',
                         'docs/screenshots/contents.png','docs/screenshots/editor.png','docs/screenshots/workspace.png',
                         'docs/screenshots/grid.png','docs/screenshots/review.png','docs/screenshots/bundle.png','assets/guide.md','licenses/THIRD-PARTY.txt',
                         'models/small/rec.onnx')) {

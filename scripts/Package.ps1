@@ -53,7 +53,7 @@ try {
         [IO.File]::Move($tmp,$file,$true)
         "$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())  $name"
     }
-    $shared=@(Get-RabbitFiles @('README.md','README.en.md','LICENSE','docs','models','licenses','assets/guide.md','assets/screenshots'))
+    $shared=@(Get-RabbitFiles @('README.md','README.zh-CN.md','LICENSE','docs','models','licenses','assets/guide.md','assets/screenshots'))
     foreach($file in $shared) {
         $to=Join-Path $install $file
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
@@ -69,7 +69,7 @@ try {
             [IO.File]::Copy($built,$to,$true)
         }
     }
-    $sources=@(Get-RabbitFiles @('Cargo.toml','Cargo.lock','build.rs','.gitignore','.gitattributes','.github','README.md','README.en.md','LICENSE','src','platform','vendor','examples','tests','assets','models','docs','licenses','scripts'))
+    $sources=@(Get-RabbitFiles @('Cargo.toml','Cargo.lock','build.rs','.gitignore','.gitattributes','.github','README.md','README.zh-CN.md','README.en.md','LICENSE','src','platform','vendor','examples','tests','assets','models','docs','licenses','scripts'))
     $hashes=@(
         New-RabbitArchive 'Rabbit-Windows-x64.zip' $install 'Rabbit' ($binaries+$shared)
         New-RabbitArchive 'Rabbit-source.zip' $root 'Rabbit' $sources

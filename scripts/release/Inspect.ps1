@@ -50,7 +50,13 @@ $resources = $Base
 $programs = $Base
 $gui = 'rabbit'
 $cli = 'rabbit-cli'
-$required = @('README.md', 'README.en.md', 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE',
+# The published 1.0.4 archives used Chinese as the default. Store.ps1
+# must still be able to validate those ZIPs after the README switch.
+$translation = 'README.zh-CN.md'
+if ($Version -eq '1.0.4' -and (Select-String -LiteralPath "$Base/README.md" -SimpleMatch '](README.en.md)' -Quiet)) {
+    $translation = 'README.en.md'
+}
+$required = @('README.md', $translation, 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE',
     'docs/使用指南.md', 'docs/examples/研究笔记.md', 'docs/examples/城市里的自然观察.md',
     'docs/screenshots/editor.png', 'assets/guide.md', 'licenses/THIRD-PARTY.txt', 'licenses/README.md')
 switch ($system) {
@@ -58,7 +64,7 @@ switch ($system) {
         $programs = Join-Path $Base 'Rabbit.app/Contents/MacOS'
         $resources = Join-Path $Base 'Rabbit.app/Contents/Resources'
         $required += 'Rabbit.app/Contents/Resources/Rabbit.icns', 'Rabbit.app/Contents/_CodeSignature/CodeResources',
-            'Rabbit.app/Contents/Resources/README.md', 'Rabbit.app/Contents/Resources/README.en.md',
+            'Rabbit.app/Contents/Resources/README.md', "Rabbit.app/Contents/Resources/$translation",
             'Rabbit.app/Contents/Resources/assets/guide.md', 'Rabbit.app/Contents/Resources/assets/screenshots/editor-en.png',
             'Rabbit.app/Contents/Resources/docs/使用指南.md', 'Rabbit.app/Contents/Resources/docs/examples/研究笔记.md',
             'Rabbit.app/Contents/Resources/licenses/THIRD-PARTY.txt'

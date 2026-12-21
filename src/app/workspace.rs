@@ -307,6 +307,7 @@ mod tests {
             for name in [
                 "README.md",
                 "README.en.md",
+                "README.zh-CN.md",
                 "assets/guide.md",
                 "models/README.md",
                 "licenses/README.md",

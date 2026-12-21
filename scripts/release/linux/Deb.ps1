@@ -22,7 +22,7 @@ foreach ($dir in "$root/DEBIAN", "$root/usr/bin", $lib, $doc, $icons, $apps) {
 foreach ($name in 'fonts', 'models', 'rabbit', 'rabbit-cli') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $lib -Recurse
 }
-foreach ($name in 'README.md', 'README.en.md', 'LICENSE', 'docs', 'assets', 'licenses') {
+foreach ($name in 'README.md', 'README.zh-CN.md', 'LICENSE', 'docs', 'assets', 'licenses') {
     Copy-Item -LiteralPath "$Base/$name" -Destination $doc -Recurse
 }
 Copy-RabbitModelNotes "$Base/models" "$doc/models"
@@ -65,7 +65,7 @@ foreach ($name in 'rabbit', 'rabbit-cli') {
         throw "Debian package failed binary readback: $name"
     }
 }
-foreach ($name in 'README.en.md', 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE') {
+foreach ($name in 'README.zh-CN.md', 'assets/screenshots/editor-en.png', 'models/README.md', 'models/LICENSE-APACHE') {
     if (!(Test-Path -LiteralPath "$Work/deb-readback/usr/share/doc/rabbit-markdown/$name" -PathType Leaf)) {
         throw "Missing installed documentation: $name"
     }
