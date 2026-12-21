@@ -131,7 +131,7 @@ impl Rabbit {
         } else {
             134.
         };
-        let recent = self.show_recent;
+        let recent = self.window.show_recent;
         label(
             &p,
             pos2(left + 4., dy),
@@ -156,8 +156,8 @@ impl Rabbit {
             },
             recent,
         ) {
-            self.show_recent = !recent;
-            self.tab_scroll = 0.;
+            self.window.show_recent = !recent;
+            self.window.tab_scroll = 0.;
         }
         if icon_button(
             ui,
@@ -184,14 +184,15 @@ impl Rabbit {
         let count = if recent {
             self.prefs.recent.len()
         } else {
-            self.tabs.len()
+            self.session.tabs().len()
         };
         let height = (count.max(1) as f32 * 37.).min((r.height() * 0.26).max(74.));
         let list = bounds(left - 4., dy + 19., w + 8., height);
         if ui.rect_contains_pointer(list) {
-            self.tab_scroll -= ui.input(|i| i.smooth_scroll_delta.y);
+            self.window.tab_scroll -= ui.input(|i| i.smooth_scroll_delta.y);
         }
-        self.tab_scroll = self
+        self.window.tab_scroll = self
+            .window
             .tab_scroll
             .clamp(0., (count as f32 * 37. - height).max(0.));
         let lp = p.with_clip_rect(list);
@@ -207,19 +208,19 @@ impl Rabbit {
         for i in 0..count {
             let rect = bounds(
                 list.left(),
-                list.top() + i as f32 * 37. - self.tab_scroll,
+                list.top() + i as f32 * 37. - self.window.tab_scroll,
                 list.width(),
                 35.,
             );
             if !list.intersects(rect) {
                 continue;
             }
-            let current = !recent && self.active == i;
+            let current = !recent && self.session.active_index() == i;
             let (title, tip, changed) = if recent {
                 let path = &self.prefs.recent[i];
                 (model::file_name(path), path.display().to_string(), false)
             } else {
-                let tab = &self.tabs[i];
+                let tab = &self.session.tabs()[i];
                 (tab.title.clone(), tab.info(), tab.edit.dirty())
             };
             let close =
@@ -442,16 +443,16 @@ impl Rabbit {
             divider(&p, r.right(), r.top(), r.height(), t.accent);
         }
         if resize.drag_started() {
-            self.resize_start = Some(r.width());
+            self.window.resize_start = Some(r.width());
         }
         if resize.dragged()
-            && let Some(start) = self.resize_start
+            && let Some(start) = self.window.resize_start
         {
             self.prefs.sidebar_width =
                 (start + resize.total_drag_delta().unwrap_or_default().x).clamp(186., 385.);
         }
         if resize.drag_stopped() {
-            self.resize_start = None;
+            self.window.resize_start = None;
             self.persist();
         }
         cmd

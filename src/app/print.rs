@@ -255,7 +255,8 @@ impl Print {
             return false;
         }
         if app
-            .tabs
+            .session
+            .tabs()
             .iter()
             .flat_map(|tab| [tab.original.as_ref(), tab.file.as_ref()])
             .flatten()
@@ -286,17 +287,14 @@ enum Action {
 }
 impl Rabbit {
     pub(super) fn show_print(&mut self, ui: &Ui, t: Palette) {
-        if self.dialog.is_some() {
-            return;
-        }
-        let Some(mut print) = self.print.take() else {
+        let Some(mut print) = self.overlays.print.take() else {
             return;
         };
         let action = print.show(ui, t);
         if action == Action::Cancel || action == Action::Save && print.save(self) {
             self.ctx.request_repaint();
         } else {
-            self.print = Some(print);
+            self.overlays.print = Some(print);
         }
     }
 }

@@ -119,7 +119,7 @@ fn session_serialization_keeps_order_active_file_and_encoding_not_text() {
             h.app.open(path.clone());
         }
         h.drain();
-        assert!(h.app.dialog.is_none());
+        assert!(h.app.overlays.dialog.is_none());
         h.key(Key::End, CTRL);
         assert_eq!(h.editor().sel.head, h.editor().buf.len());
     }
@@ -136,16 +136,16 @@ fn session_serialization_keeps_order_active_file_and_encoding_not_text() {
     assert_eq!(next.app.loading.len(), 1);
     assert_eq!(next.app.loading[0].path, paths[1]);
     next.drain();
-    assert_eq!(next.app.tabs.len(), 3);
-    for (tab, path) in next.app.tabs.iter().zip(&paths) {
+    assert_eq!(next.app.session.tabs().len(), 3);
+    for (tab, path) in next.app.session.tabs().iter().zip(&paths) {
         assert_eq!(tab.file.as_ref(), Some(path));
         assert_eq!(tab.edit.sel.head, tab.edit.buf.len());
     }
-    assert_eq!(next.app.active, 1);
+    assert_eq!(next.app.session.active_index(), 1);
     assert_eq!(next.app.tab().encoding, Encoding::Gb18030);
     assert!(next.text().ends_with(body));
     assert!(next.editor().buf.writable());
-    assert!(next.app.dialog.is_none());
+    assert!(next.app.overlays.dialog.is_none());
     next.app.apply(Cmd::RecordRecent);
     next.app.finish_session();
     let data = serde_json::to_string(&next.app.prefs).unwrap();
@@ -184,10 +184,10 @@ fn resume_draft_wins_missing_files_are_skipped_and_explicit_route_wins() {
         )))))
         .unwrap();
     next.drain();
-    assert_eq!(next.app.tabs.len(), 2);
+    assert_eq!(next.app.session.tabs().len(), 2);
     assert_eq!(next.app.tab().file.as_ref(), Some(&paths[0]));
     assert_eq!(next.editor().sel.head, "开篇".len());
-    assert!(next.app.dialog.is_none());
+    assert!(next.app.overlays.dialog.is_none());
     next.app.close(1);
     let route = Route {
         origin: next.app.tab().id,

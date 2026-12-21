@@ -11,7 +11,7 @@ impl Rabbit {
     pub(super) fn toggle_pairs(&mut self) {
         self.prefs.auto_pairs = !self.prefs.auto_pairs;
         if !self.prefs.auto_pairs {
-            for t in &mut self.tabs {
+            for t in self.session.tabs_mut() {
                 t.edit.forget_pairs();
             }
         }
@@ -20,7 +20,7 @@ impl Rabbit {
 
     pub(super) fn toggle_remote_images(&mut self) {
         self.prefs.remote_images = !self.prefs.remote_images;
-        for tab in &mut self.tabs {
+        for tab in self.session.tabs_mut() {
             tab.remote_images = None;
         }
         self.sync_image_loading();

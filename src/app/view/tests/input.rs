@@ -52,7 +52,7 @@ fn live_diagram_preview_zoom_and_source_are_editable() {
     h.pointer(p, true, CTRL);
     h.pointer(p, false, CTRL);
     h.idle();
-    assert!(h.app.viewer.is_some());
+    assert!(h.app.overlays.viewer.is_some());
     h.key(Key::Num1, Modifiers::NONE);
     let start = std::time::Instant::now();
     while !h.app.media.ready() {
@@ -60,13 +60,13 @@ fn live_diagram_preview_zoom_and_source_are_editable() {
         h.idle();
     }
     h.key(Key::Num1, Modifiers::NONE);
-    assert_eq!(h.app.viewer.as_ref().unwrap().scale, Some(1.));
+    assert_eq!(h.app.overlays.viewer.as_ref().unwrap().scale, Some(1.));
     h.key(Key::Equals, CTRL);
-    assert_eq!(h.app.viewer.as_ref().unwrap().scale, Some(1.25));
+    assert_eq!(h.app.overlays.viewer.as_ref().unwrap().scale, Some(1.25));
     h.event(Event::Text("不应写入".into()));
     assert_eq!(h.text(), source);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.viewer.is_none());
+    assert!(h.app.overlays.viewer.is_none());
     h.click(h.target(|a| matches!(a, Action::Media(_, _))));
     assert!(h.view().caret(source.find("flowchart").unwrap()).is_some());
     let preview = h.target(|a| matches!(a, Action::Enlarge(..)));
@@ -106,10 +106,10 @@ fn template_dialog_takes_input_without_leaking_it_into_text() {
     h.key(Key::A, CTRL);
     h.key(Key::G, shift);
     h.idle();
-    assert!(h.app.gallery.is_some());
+    assert!(h.app.overlays.gallery.is_some());
     h.until(|h| h.app.media.ready());
     h.key(Key::Enter, CTRL);
-    assert!(h.app.gallery.is_none());
+    assert!(h.app.overlays.gallery.is_none());
     assert!(h.text().starts_with("```mermaid\nflowchart LR"));
     assert!(h.text().contains("N0[\"草稿\"]") && h.text().contains("N1 --> N2[\"发布\"]"));
     h.key(Key::Z, CTRL);
@@ -129,7 +129,7 @@ fn template_dialog_takes_input_without_leaking_it_into_text() {
     assert_eq!(h.text(), before);
     h.key(Key::I, shift);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.gallery.is_none());
+    assert!(h.app.overlays.gallery.is_none());
     assert_eq!(h.text(), before);
 }
 
@@ -231,11 +231,11 @@ fn link_dialog_handles_paste_section_selection_remove_and_cancel() {
     h.app.tab_mut().edit.select(start, original.len());
     h.key(Key::K, CTRL);
     h.idle();
-    assert!(h.app.link.is_some());
+    assert!(h.app.overlays.link.is_some());
     h.event(Event::Paste("https://example.org/兔".into()));
     assert_eq!(h.text(), original);
     h.key(Key::Enter, Modifiers::NONE);
-    assert!(h.app.link.is_none());
+    assert!(h.app.overlays.link.is_none());
     let linked = "# 文稿\n## 测试\n## 测试\n\n阅读[资料](https://example.org/兔)";
     assert_eq!(h.text(), linked);
     h.key(Key::K, CTRL);
@@ -248,7 +248,7 @@ fn link_dialog_handles_paste_section_selection_remove_and_cancel() {
     h.key(Key::K, CTRL);
     h.event(Event::Text("不写入".into()));
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.link.is_none());
+    assert!(h.app.overlays.link.is_none());
     assert_eq!(h.text(), section);
     h.key(Key::K, CTRL);
     h.key(Key::Delete, Modifiers::ALT);
@@ -279,12 +279,12 @@ fn language_picker_works_from_the_code_header_and_both_editor_modes() {
             h.click(language);
         }
         h.idle();
-        assert!(h.app.commands.is_some());
+        assert!(h.app.overlays.commands.is_some());
         h.event(Event::Text("js".into()));
         h.idle();
         h.key(Key::Enter, Modifiers::NONE);
         assert_eq!(h.text(), original.replace("rust", "javascript"));
-        assert!(h.app.commands.is_none());
+        assert!(h.app.overlays.commands.is_none());
         h.key(Key::L, CTRL_SHIFT);
         h.idle();
         h.event(Event::Text("python".into()));
@@ -314,19 +314,88 @@ fn default_editor_dialog_can_be_unchecked_or_dismissed_before_confirming() {
     h.size = vec2(640., 420.);
     h.app.apply(Cmd::DefaultEditor);
     h.idle();
-    assert!(matches!(h.app.dialog, Some(Dialog::DefaultEditor(true))));
+    assert!(matches!(
+        h.app.overlays.dialog,
+        Some(Dialog::DefaultEditor(true))
+    ));
     h.click_label("将 Rabbit 设为默认 Markdown 编辑器");
-    assert!(matches!(h.app.dialog, Some(Dialog::DefaultEditor(false))));
+    assert!(matches!(
+        h.app.overlays.dialog,
+        Some(Dialog::DefaultEditor(false))
+    ));
     h.click_label("完成");
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert!(h.app.prefs.default_editor_prompt_seen);
     h.app.apply(Cmd::DefaultEditor);
     h.idle();
     h.click_label("取消");
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     h.app.apply(Cmd::DefaultEditor);
     h.idle();
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "原稿");
+}
+
+#[test]
+fn standard_dialog_suspends_a_command_picker_until_dismissed() {
+    use crate::app::{Cmd, overlays::Modal};
+    let mut h = Harness::new("保留正文");
+    h.app.apply(Cmd::Commands(false));
+    h.idle();
+    h.app.apply(Cmd::Help);
+    h.idle();
+    assert!(matches!(h.app.overlays.modal(false), Some(Modal::Dialog)));
+    h.event(Event::Text("输入".into()));
+    h.key(Key::Escape, Modifiers::NONE);
+    h.idle();
+    assert!(matches!(h.app.overlays.modal(false), Some(Modal::Commands)));
+    h.key(Key::Escape, Modifiers::NONE);
+    h.idle();
+    assert!(h.app.overlays.modal(false).is_none());
+    assert_eq!(h.text(), "保留正文");
+}
+
+#[test]
+fn closing_the_active_tab_dismisses_its_preview_even_if_the_index_is_reused() {
+    let mut h = Harness::new("```mermaid\nflowchart TD\nA-->B\n```");
+    let p = h.target(|a| matches!(a, Action::Media(_, _)));
+    h.pointer(p, true, CTRL);
+    h.pointer(p, false, CTRL);
+    h.idle();
+    assert!(h.app.overlays.viewer.is_some());
+    let original = h.app.tab().id;
+    h.app.discard(0);
+    assert_ne!(h.app.tab().id, original);
+    assert!(h.app.overlays.viewer.is_none());
+}
+
+#[test]
+fn preview_input_cannot_leak_into_a_reloaded_document() {
+    use crate::app::jobs::{Completion, Message};
+    let mut h = Harness::new("```mermaid\nflowchart TD\nA-->B\n```");
+    let p = h.target(|a| matches!(a, Action::Media(_, _)));
+    h.pointer(p, true, CTRL);
+    h.pointer(p, false, CTRL);
+    h.idle();
+    assert!(h.app.overlays.viewer.is_some());
+
+    let mut new = Tab::blank(2);
+    new.edit = Editor::text("更新后的正文");
+    let path = std::path::PathBuf::from("更新.md");
+    h.app.tab_mut().file = Some(path.clone());
+    new.file = Some(path.clone());
+    let done = Completion::Reloaded {
+        id: h.app.tab().id,
+        revision: h.editor().revision,
+        path,
+        result: Ok(Box::new(new)),
+    };
+    h.app.jobs.simulate_file_start();
+    h.app.jobs.sender().send(Message::Done(done)).unwrap();
+    h.event(Event::Text("1".into()));
+    assert!(h.app.overlays.viewer.is_none());
+    assert_eq!(h.text(), "更新后的正文");
+    h.event(Event::Text("2".into()));
+    assert!(h.text().contains('2'));
 }

@@ -124,7 +124,7 @@ fn manual_preview_only_requests_one_url_retry_is_explicit_and_tab_scoped() {
         Ok(IMAGE.as_bytes().to_vec())
     });
     h.click(h.target(|a| matches!(a, Action::Enlarge(..))));
-    assert!(h.app.viewer.is_some());
+    assert!(h.app.overlays.viewer.is_some());
     assert!(!attempted.load(Ordering::Relaxed));
     h.click_label("仅加载这张图");
     settle(&mut h);
@@ -135,7 +135,7 @@ fn manual_preview_only_requests_one_url_retry_is_explicit_and_tab_scoped() {
     assert!(matches!(state(&mut h, ALT), Status::Blocked));
     assert!(!h.app.prefs.remote_images);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.viewer.is_none());
+    assert!(h.app.overlays.viewer.is_none());
     assert_eq!(h.text(), text);
     let mut other = Tab::blank(2);
     other.edit = Editor::text(&text);
@@ -185,7 +185,7 @@ fn localize_the_clicked_image_then_save_reopen_and_package_offline() {
     settle(&mut h);
     h.click_label("转为本地图片");
     h.drain();
-    assert!(h.app.viewer.is_none());
+    assert!(h.app.overlays.viewer.is_none());
     assert!(!h.app.prefs.remote_images);
     let names = assets::references(&h.editor().buf).unwrap();
     assert_eq!(names.len(), 1);
@@ -250,7 +250,7 @@ fn failed_load_or_stale_localization_never_replaces_new_text() {
     h.app
         .localize_picture(at, URL.into(), b"bad".as_slice().into());
     h.drain();
-    assert!(matches!(h.app.dialog, Some(Dialog::Error(_))));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Error(_))));
     assert_eq!(h.text(), original);
 }
 
@@ -286,6 +286,12 @@ fn document_only_permission_stays_in_one_tab_and_is_reversible() {
     settle(&mut h);
     assert!(h.app.loads_images());
     h.app.apply(Cmd::RemoteImages);
-    assert!(h.app.tabs.iter().all(|t| t.remote_images.is_none()));
+    assert!(
+        h.app
+            .session
+            .tabs()
+            .iter()
+            .all(|t| t.remote_images.is_none())
+    );
     assert!(!h.app.loads_images());
 }

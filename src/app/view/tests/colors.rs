@@ -65,7 +65,7 @@ fn all_themes_are_reachable_without_a_sidebar_or_scroll() {
     h.size = vec2(640., 420.);
     h.click_label(ph::GEAR_SIX);
     h.click_label("主题配色…");
-    assert!(matches!(h.app.menu, Some(m) if m.kind == Menu::Colors));
+    assert!(matches!(h.app.overlays.menu, Some(m) if m.kind == Menu::Colors));
     for theme in ColorTheme::ALL {
         let pos = h.label_pos(theme.name());
         assert!(Rect::from_min_size(Pos2::ZERO, h.size).contains(pos));
@@ -75,6 +75,6 @@ fn all_themes_are_reachable_without_a_sidebar_or_scroll() {
     h.click_label("深色");
     h.click_label("浅色");
     h.click(pos2(50., 380.));
-    assert!(h.app.menu.is_none());
+    assert!(h.app.overlays.menu.is_none());
     assert_eq!(h.editor().revision, 0);
 }

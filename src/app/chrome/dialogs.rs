@@ -183,7 +183,7 @@ impl Rabbit {
     pub(super) fn standard_dialog(&mut self, ui: &Ui, t: Palette) {
         let screen = ui.max_rect();
         let ctx = ui.ctx();
-        let Some(mut dialog) = self.dialog.take() else {
+        let Some(mut dialog) = self.overlays.dialog.take() else {
             return;
         };
         let title = match dialog {
@@ -193,7 +193,7 @@ impl Rabbit {
                 return;
             }
             Dialog::Review(_) => {
-                self.dialog = Some(dialog);
+                self.overlays.dialog = Some(dialog);
                 self.show_review(t);
                 return;
             }
@@ -243,7 +243,7 @@ impl Rabbit {
                             self.report_panel(ui, t, (screen.height() - 234.).clamp(120., 550.));
                     }
                     Dialog::Dirty(id) => {
-                        if let Some(tab) = self.tabs.iter().find(|tab| tab.id == *id) {
+                        if let Some(tab) = self.session.tabs().iter().find(|tab| tab.id == *id) {
                             ui.label(format!("“{}” 有未保存的修改。", tab.title));
                         }
                     }
@@ -267,7 +267,7 @@ impl Rabbit {
         if let Some(path) = retry {
             self.preview_pdf(path);
         } else if answer == Answer::Wait {
-            self.dialog = Some(dialog);
+            self.overlays.dialog = Some(dialog);
         } else if let Dialog::DefaultEditor(checked) = dialog {
             self.answer_default_editor(checked && answer == Answer::Confirm);
         } else if let Dialog::Reload(id) = dialog {
@@ -275,7 +275,7 @@ impl Rabbit {
                 self.reload();
             }
         } else if let Dialog::Dirty(id) = dialog
-            && let Some(i) = self.tabs.iter().position(|tab| tab.id == id)
+            && let Some(i) = self.session.tabs().iter().position(|tab| tab.id == id)
         {
             self.switch(i);
             match answer {

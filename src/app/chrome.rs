@@ -160,7 +160,7 @@ impl Rabbit {
         None
     }
     pub(super) fn sidebar_visible(&self, screen: Rect) -> bool {
-        self.prefs.sidebar && !self.focus_mode && screen.width() >= 830.
+        self.prefs.sidebar && !self.window.focus_mode && screen.width() >= 830.
     }
 
     pub(super) fn chrome(&mut self, ui: &mut Ui, t: Palette) -> (Rect, Option<Cmd>) {
@@ -174,20 +174,20 @@ impl Rabbit {
         } else {
             0.
         };
-        let status_height = if self.focus_mode { 0. } else { 33. };
+        let status_height = if self.window.focus_mode { 0. } else { 33. };
         let main = Rect::from_min_max(pos2(full.left() + sw, full.top()), full.max);
         if side {
             cmd = self
                 .sidebar(ui, t, bounds(full.left(), full.top(), sw, full.height()))
                 .or(cmd);
         }
-        let head = if self.focus_mode { 0. } else { 57. };
-        let toolbar = if !self.focus_mode && self.prefs.toolbar {
+        let head = if self.window.focus_mode { 0. } else { 57. };
+        let toolbar = if !self.window.focus_mode && self.prefs.toolbar {
             45.
         } else {
             0.
         };
-        if !self.focus_mode {
+        if !self.window.focus_mode {
             cmd = self
                 .header(
                     ui,
@@ -242,15 +242,19 @@ impl Rabbit {
 }
 impl Rabbit {
     pub(super) fn overlays(&mut self, ui: &mut Ui, t: Palette, area: Rect) {
-        if self.dialog.is_none() && self.workspace.visible {
-            if let Some(location) = self.workspace.show(ui, t, self.interactive, &self.tabs) {
+        if self.overlays.dialog.is_none() && self.workspace.visible {
+            if let Some(location) =
+                self.workspace
+                    .show(ui, t, self.interactive, self.session.tabs())
+            {
                 self.go_result(location);
             } else if !self.workspace.visible {
                 self.tab_mut().view.focused = true;
             }
         }
-        if self.dialog.is_none()
-            && let Some(mut picker) = self.commands.take()
+        use super::overlays::Modal;
+        if self.overlays.modal(self.volumes.visible) == Some(Modal::Commands)
+            && let Some(mut picker) = self.overlays.commands.take()
         {
             let context = super::commands::Context {
                 tab: self.tab(),
@@ -259,30 +263,34 @@ impl Rabbit {
             };
             let (close, selected) = picker.show(context, t, ui);
             if !close {
-                self.commands = Some(picker);
+                self.overlays.commands = Some(picker);
             } else if let Some(cmd) = selected {
                 self.apply(cmd);
             }
         }
         self.menu_popup(ui, t);
         self.show_batch(ui, t);
-        self.show_volumes(ui, t);
-        self.show_viewer(ui, t);
-        self.show_gallery(ui, t);
-        self.show_link(ui, t);
-        self.show_print(ui, t);
+        match self.overlays.modal(self.volumes.visible) {
+            Some(Modal::Print) => self.show_print(ui, t),
+            Some(Modal::Link) => self.show_link(ui, t),
+            Some(Modal::Gallery) => self.show_gallery(ui, t),
+            Some(Modal::Viewer) => self.show_viewer(ui, t),
+            Some(Modal::Volumes) => self.show_volumes(ui, t),
+            Some(Modal::Commands | Modal::Dialog) | None => {}
+        }
         self.standard_dialog(ui, t);
-        if self.dialog.is_some() {
+        if self.overlays.dialog.is_some() {
             return;
         }
         if self
+            .overlays
             .toast
             .as_ref()
             .is_some_and(|n| n.until <= Instant::now())
         {
-            self.toast = None;
+            self.overlays.toast = None;
         }
-        if let Some(toast) = &self.toast {
+        if let Some(toast) = &self.overlays.toast {
             let p = ui.painter();
             let g = p.layout(
                 toast.text.clone(),

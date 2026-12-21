@@ -98,7 +98,7 @@ impl Rabbit {
                 }),
             )
         }) {
-            self.viewer = None;
+            self.overlays.viewer = None;
             self.notice("正在准备本地配图…");
         }
     }

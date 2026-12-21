@@ -49,7 +49,7 @@ fn new_always_opens_distinct_documents() {
     let mut h = Harness::new("");
     h.key(Key::N, CTRL);
     h.key(Key::N, CTRL);
-    assert_eq!(h.app.tabs.len(), 3);
+    assert_eq!(h.app.session.tabs().len(), 3);
     assert_eq!(h.app.tab().title, "未命名 3.md");
     h.key(Key::Tab, CTRL);
     assert_eq!(h.app.tab().title, "未命名.md");
@@ -78,7 +78,7 @@ fn detects_external_edit_and_requires_explicit_reload_when_dirty() {
     assert_eq!(h.text(), "其他软件改的稿件");
     h.event(Event::Text("待审".into()));
     h.app.apply(crate::app::Cmd::Reload);
-    assert!(matches!(h.app.dialog, Some(Dialog::Reload(_))));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Reload(_))));
     h.key(Key::Escape, Modifiers::NONE);
     assert!(h.editor().dirty() && h.text().contains("待审"));
 }
@@ -95,18 +95,18 @@ fn cancelling_an_open_job_discards_even_a_queued_result() {
     h.app.loading[0].pdf.as_ref().unwrap().cancel();
     h.until(|h| h.app.loading.is_empty());
     assert_eq!(h.app.jobs.pending(), 0);
-    assert_eq!(h.app.tabs.len(), 1);
+    assert_eq!(h.app.session.tabs().len(), 1);
     assert!(h.app.reports.available());
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "未完成的草稿。");
     h.app.open(path);
     h.until(|h| h.app.loading.is_empty());
-    assert_eq!(h.app.tabs.len(), 2);
+    assert_eq!(h.app.session.tabs().len(), 2);
     assert!(h.text().contains("读懂公式"));
     h.app.apply(crate::app::Cmd::Reports);
     h.idle();
     h.idle();
-    assert!(matches!(h.app.dialog, Some(Dialog::Reports)));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Reports)));
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
 }

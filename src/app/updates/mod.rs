@@ -206,7 +206,7 @@ impl Rabbit {
             && self.packing.is_none()
             && self.batch.running.is_none()
             && self.volumes.running.is_none()
-            && self.tabs.iter().all(|t| {
+            && self.session.tabs().iter().all(|t| {
                 !t.saving
                     && !t.writing
                     && t.reading.is_none()
@@ -229,12 +229,12 @@ impl Rabbit {
         }
         if let Some(pending) = handoff {
             self.updates.restart = false;
-            if self.can_install() && matches!(self.dialog, Some(Dialog::Updates)) {
+            if self.can_install() && matches!(self.overlays.dialog, Some(Dialog::Updates)) {
                 // Only this shutdown path may retain already protected edits.
                 // Normal File > Quit continues to prompt for every dirty tab.
                 self.updates.exit_handoff = Some(pending);
                 self.prepare_exit();
-                self.dialog = None;
+                self.overlays.dialog = None;
                 self.exit = true;
                 self.ctx
                     .send_viewport_cmd(eframe::egui::ViewportCommand::Close);
@@ -247,7 +247,8 @@ impl Rabbit {
             return;
         }
         if self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .any(|t| t.edit.dirty() && (!self.prefs.recovery || t.draft_failed))
         {
@@ -257,12 +258,12 @@ impl Rabbit {
         }
         // Background downloads may finish during a different modal operation.
         if !self.can_install()
-            || !(matches!(self.dialog, Some(Dialog::Updates))
+            || !(matches!(self.overlays.dialog, Some(Dialog::Updates))
                 || self.input_target() == super::input::Target::Editor)
         {
             return;
         }
-        self.dialog = Some(Dialog::Updates);
+        self.overlays.dialog = Some(Dialog::Updates);
         match self.restart_snapshot() {
             Ok(snapshot) => self.updates.prepare_install(&self.ctx, snapshot),
             Err(error) => {

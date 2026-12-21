@@ -47,7 +47,7 @@ impl Rabbit {
         };
         let mut next = None;
         let mut warning = None;
-        for tab in &mut self.tabs {
+        for tab in self.session.tabs_mut() {
             if !tab.edit.dirty() {
                 if tab.draft.is_some() {
                     tab.forget_draft();
@@ -122,7 +122,7 @@ impl Rabbit {
             && let Err(e) = self.jobs.start_draft(&self.ctx, task)
         {
             self.error(format!("无法启动后台任务。{e}"));
-            if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            if let Some(tab) = self.session.tabs_mut().iter_mut().find(|t| t.id == id) {
                 tab.writing = false;
                 tab.draft_failed = true;
             }
@@ -135,7 +135,11 @@ impl Rabbit {
                 let n = tabs.len();
                 for mut tab in tabs {
                     if let Some(p) = &tab.file
-                        && self.tabs.iter().any(|t| t.file.as_ref() == Some(p))
+                        && self
+                            .session
+                            .tabs()
+                            .iter()
+                            .any(|t| t.file.as_ref() == Some(p))
                     {
                         tab.file = None;
                         tab.stamp = None;
@@ -158,7 +162,7 @@ impl Rabbit {
         stamp: Option<Stamp>,
         result: Outcome<()>,
     ) {
-        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+        if let Some(tab) = self.session.tabs_mut().iter_mut().find(|t| t.id == id) {
             tab.writing = false;
             if tab.draft.is_none() || tab.stamp != stamp {
                 return;

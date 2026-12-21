@@ -48,7 +48,7 @@ impl Harness {
         tab.id = 1;
         tab.view.reveal = false;
         tab.view.focused = false;
-        app.tabs = vec![tab];
+        app.session.restore(vec![tab], 0);
         let mut h = Self {
             app,
             ctx,

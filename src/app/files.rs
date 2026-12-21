@@ -1,6 +1,6 @@
 //! File and tab lifetime. Reading, saving, recovery and file watching
 //! are separate operations, each with its own completion checks.
-use super::{Dialog, Rabbit, model::Tab};
+use super::{Dialog, Rabbit};
 use eframe::egui::ViewportCommand;
 use rabbit_markdown::convert::{self, pdf::PdfProgress};
 use std::path::{Path, PathBuf};
@@ -27,38 +27,29 @@ pub fn is_image(path: &Path) -> bool {
 
 impl Rabbit {
     pub(super) fn close(&mut self, index: usize) {
-        if index >= self.tabs.len() {
+        if index >= self.session.tabs().len() {
             return;
         }
-        if self.tabs[index].saving {
+        if self.session.tabs()[index].saving {
             self.notice("保存完成后再关闭此文档");
             return;
         }
-        if self.tabs[index].edit.dirty() {
+        if self.session.tabs()[index].edit.dirty() {
             self.switch(index);
-            self.dialog = Some(Dialog::Dirty(self.tab().id));
+            self.overlays.dialog = Some(Dialog::Dirty(self.tab().id));
         } else {
             self.discard(index);
         }
     }
     pub(super) fn discard(&mut self, index: usize) {
-        if index >= self.tabs.len() {
+        if index >= self.session.tabs().len() {
             return;
         }
         self.remember_close(index);
-        self.tabs[index].forget_draft();
-        self.tabs.remove(index);
-        if self.tabs.is_empty() {
-            self.serial += 1;
-            let mut tab = Tab::blank(1);
-            tab.id = self.serial;
-            self.tabs.push(tab);
+        if self.session.active_index() == index {
+            self.overlays.viewer = None;
         }
-        let next = if index < self.active {
-            self.active - 1
-        } else {
-            self.active.min(self.tabs.len() - 1)
-        };
+        let next = self.session.discard(index);
         self.switch(next);
         if self.quitting {
             self.quit();
@@ -70,7 +61,7 @@ impl Rabbit {
         }
         self.quitting = true;
         if !self.jobs.is_idle() {
-            for tab in &self.tabs {
+            for tab in self.session.tabs() {
                 if !tab.edit.dirty()
                     && let Some(reading) = &tab.reading
                 {
@@ -80,9 +71,9 @@ impl Rabbit {
             self.notice("后台任务完成后将继续关闭");
             return;
         }
-        if let Some(i) = self.tabs.iter().position(|t| t.edit.dirty()) {
+        if let Some(i) = self.session.tabs().iter().position(|t| t.edit.dirty()) {
             self.switch(i);
-            self.dialog = Some(Dialog::Dirty(self.tab().id));
+            self.overlays.dialog = Some(Dialog::Dirty(self.tab().id));
             return;
         }
         self.exit = true;

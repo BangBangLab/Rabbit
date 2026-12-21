@@ -169,7 +169,7 @@ impl Rabbit {
         self.quitting = false;
         self.find.dismiss();
         match Panel::new(&self.ctx, self.tab()) {
-            Ok(panel) => self.dialog = Some(Dialog::Review(Box::new(panel))),
+            Ok(panel) => self.overlays.dialog = Some(Dialog::Review(Box::new(panel))),
             Err(e) => self.error(e.to_string()),
         }
     }
@@ -213,7 +213,7 @@ impl Rabbit {
         });
     }
     pub(super) fn show_review(&mut self, t: Palette) {
-        let Some(Dialog::Review(mut panel)) = self.dialog.take() else {
+        let Some(Dialog::Review(mut panel)) = self.overlays.dialog.take() else {
             return;
         };
         if !panel.current(self.tab()) {
@@ -256,6 +256,6 @@ impl Rabbit {
             }
             Action::Stay => (),
         }
-        self.dialog = Some(Dialog::Review(panel));
+        self.overlays.dialog = Some(Dialog::Review(panel));
     }
 }

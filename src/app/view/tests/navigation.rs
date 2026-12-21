@@ -141,7 +141,7 @@ fn relative_link_keeps_dirty_target_and_cross_tab_history() {
     visit(&mut h);
     assert!(h.text().ends_with("未保存"));
     assert_eq!(h.editor().current().text, "## 第二节");
-    assert_eq!(h.app.tabs.len(), 2);
+    assert_eq!(h.app.session.tabs().len(), 2);
     assert!(!std::fs::read_to_string(&b).unwrap().contains("未保存"));
 }
 
@@ -170,7 +170,7 @@ fn contents_card_tracks_titles_and_opens_the_right_duplicate() {
     assert_eq!(h.editor().sel.head, 0);
     assert_eq!(targets(&h), [0, first, second]);
     h.click(h.target(|a| matches!(a, Action::Contents)));
-    assert!(h.app.commands.is_some());
+    assert!(h.app.overlays.commands.is_some());
     h.key(Key::Escape, Modifiers::NONE);
     let marker = original.find("[ToC]").unwrap();
     h.click(h.target(|a| matches!(a, Action::Edit(at) if *at == marker)));
@@ -218,6 +218,6 @@ fn contents_slash_and_full_heading_search() {
     h.idle();
     h.event(Event::Text("12".into()));
     h.key(Key::Enter, Modifiers::NONE);
-    assert!(h.app.commands.is_none());
+    assert!(h.app.overlays.commands.is_none());
     assert_eq!(h.editor().sel.head, h.text().rfind("##").unwrap());
 }

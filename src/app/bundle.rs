@@ -124,7 +124,7 @@ impl Rabbit {
             }) {
             Ok(_) => {
                 self.find.dismiss();
-                self.dialog = Some(Dialog::Bundle(Box::new(Panel {
+                self.overlays.dialog = Some(Dialog::Bundle(Box::new(Panel {
                     scan,
                     progress,
                     plan: None,
@@ -162,7 +162,7 @@ impl Rabbit {
             }
             _ => (),
         }
-        self.dialog = Some(Dialog::Bundle(panel));
+        self.overlays.dialog = Some(Dialog::Bundle(panel));
     }
     pub(super) fn write_bundle(&mut self, plan: Plan, path: PathBuf) {
         let expected = Stamp::read(&path);

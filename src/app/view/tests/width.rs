@@ -19,7 +19,7 @@ fn high_dpi_default_and_live_controls_preserve_the_document() {
     assert!((0.64..0.72).contains(&(initial / pane)));
     let original = h.editor().sel;
     h.click_label("正文宽度");
-    assert!(matches!(h.app.menu,Some(m) if m.kind==Menu::BodyWidth));
+    assert!(matches!(h.app.overlays.menu,Some(m) if m.kind==Menu::BodyWidth));
     h.click_label("阅读");
     assert_eq!(width(&h), 770.);
     h.click_label("宽幅");
@@ -44,7 +44,7 @@ fn high_dpi_default_and_live_controls_preserve_the_document() {
     h.click_label("恢复默认");
     assert_eq!(width(&h), initial);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.menu.is_none());
+    assert!(h.app.overlays.menu.is_none());
     assert_eq!(h.text(), text);
     assert_eq!(h.editor().sel, original);
     assert_eq!(h.editor().revision, 0);
@@ -63,7 +63,7 @@ fn automatic_and_custom_widths_survive_modes_and_small_windows() {
     h.click_label("铺满");
     h.click_label("−");
     h.key(Key::Enter, Modifiers::NONE);
-    assert!(h.app.menu.is_none());
+    assert!(h.app.overlays.menu.is_none());
     h.key(Key::Slash, CTRL_SHIFT);
     assert_eq!(h.view().width_ratio(), Some(95));
     assert_eq!(h.other().width_ratio(), Some(95));

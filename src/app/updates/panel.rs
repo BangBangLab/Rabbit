@@ -84,7 +84,7 @@ impl Rabbit {
             }
             return;
         }
-        self.dialog = Some(Dialog::Updates);
+        self.overlays.dialog = Some(Dialog::Updates);
         match action {
             Some(Action::Ignore) => {
                 if let Some(v) = self.updates.newer() {
@@ -197,7 +197,8 @@ impl Rabbit {
             ui.label(
                 RichText::new(
                     if self
-                        .tabs
+                        .session
+                        .tabs()
                         .iter()
                         .any(|tab| tab.edit.dirty() && (!self.prefs.recovery || tab.draft_failed))
                     {

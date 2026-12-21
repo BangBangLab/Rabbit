@@ -12,10 +12,10 @@ fn notifications_and_check_preferences_are_user_controlled() {
     assert!(!marker(&mut h));
     h.app.updates.sample("1.2.3");
     assert!(marker(&mut h));
-    assert!(h.app.dialog.is_none() && h.app.toast.is_none());
+    assert!(h.app.overlays.dialog.is_none() && h.app.overlays.toast.is_none());
     h.click(pos2(202., 730.));
     h.click_label("检查更新…");
-    assert!(matches!(h.app.dialog, Some(Dialog::Updates)));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Updates)));
     h.click_label("忽略这个版本");
     assert_eq!(h.app.prefs.ignored_update.as_deref(), Some("1.2.3"));
     h.click_label("关闭");
@@ -26,7 +26,7 @@ fn notifications_and_check_preferences_are_user_controlled() {
     h.click_label("每天自动检查更新");
     assert!(!h.app.prefs.check_updates);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none() && !marker(&mut h));
+    assert!(h.app.overlays.dialog.is_none() && !marker(&mut h));
     h.app.apply(Cmd::Updates);
     h.click_label("每天自动检查更新");
     h.click_label("忽略这个版本");
@@ -58,7 +58,7 @@ fn installer_requires_a_fresh_click_away_from_cancel_and_download() {
         assert!(cancel.y - install.y > 90.);
         // The cursor has not moved since the transfer ended.
         h.click(cancel);
-        assert!(h.app.dialog.is_none());
+        assert!(h.app.overlays.dialog.is_none());
         assert!(!h.app.exit && !h.app.quitting);
         assert_eq!(h.text(), "继续写作");
     }

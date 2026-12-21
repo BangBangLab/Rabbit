@@ -6,7 +6,7 @@ use rabbit_markdown::edit::{Format, LineCommand, TableAction};
 impl Rabbit {
     pub(super) fn choose_language(&mut self) {
         self.find.dismiss();
-        self.commands = Some(Commands::code(self.tab().id, self.tab().edit.revision));
+        self.overlays.commands = Some(Commands::code(self.tab().id, self.tab().edit.revision));
     }
 
     pub(super) fn set_language(&mut self, id: u64, revision: u64, tag: &str) {
@@ -24,7 +24,7 @@ impl Rabbit {
     pub(super) fn open_gallery(&mut self, kind: gallery::Kind) {
         self.find.dismiss();
         match gallery::Gallery::open(kind, self.tab()) {
-            Ok(dialog) => self.gallery = Some(dialog),
+            Ok(dialog) => self.overlays.gallery = Some(dialog),
             Err(e) => self.notice(e),
         }
     }
@@ -75,7 +75,7 @@ impl Rabbit {
     pub(super) fn edit_link(&mut self) {
         self.find.dismiss();
         match links::Panel::new(self.tab()) {
-            Ok(panel) => self.link = Some(panel),
+            Ok(panel) => self.overlays.link = Some(panel),
             Err(error) => self.notice(error),
         }
     }

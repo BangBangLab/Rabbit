@@ -124,10 +124,12 @@ fn review_and_package_do_not_change_selection_or_capture_later_edits() {
     h.key(Key::A, CTRL);
     let selection = h.editor().sel;
     h.app.apply(Cmd::Bundle);
-    h.until(|h| matches!(h.app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()));
+    h.until(
+        |h| matches!(h.app.overlays.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()),
+    );
     h.idle();
     h.idle();
-    let count = |h: &Harness| match h.app.dialog.as_ref() {
+    let count = |h: &Harness| match h.app.overlays.dialog.as_ref() {
         Some(Dialog::Bundle(panel)) => panel.included(),
         _ => panic!("bundle review unexpectedly closed"),
     };
@@ -138,7 +140,7 @@ fn review_and_package_do_not_change_selection_or_capture_later_edits() {
     assert_eq!(count(&h), 1);
     h.event(Event::Text("不能写到文稿".into()));
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert_eq!(h.editor().sel, selection);
     assert_eq!(h.text(), source);
     let target = dir.path().join("结果.zip");

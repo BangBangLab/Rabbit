@@ -61,7 +61,8 @@ impl Rabbit {
         if convert::needs_import(&path) {
             self.notice("指定编码适用于 Markdown 和纯文本，其他文件请用「打开或导入」。");
         } else if let Some(index) = self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .position(|t| t.file.as_ref().is_some_and(|p| links::same_path(p, &path)))
         {
@@ -79,7 +80,7 @@ impl Rabbit {
     }
     pub(in crate::app) fn open_at(&mut self, path: PathBuf, route: Option<links::Route>) {
         let path = std::path::absolute(&path).unwrap_or(path);
-        if let Some(i) = self.tabs.iter().position(|t| {
+        if let Some(i) = self.session.tabs().iter().position(|t| {
             t.file
                 .iter()
                 .chain(&t.original)
@@ -267,13 +268,14 @@ impl Rabbit {
     ) {
         // A closed preview stays closed, even when its result was already queued.
         let Some(i) = self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .position(|t| t.id == id && t.file.as_ref() == Some(&path))
         else {
             return;
         };
-        let tab = &mut self.tabs[i];
+        let tab = &mut self.session.tabs_mut()[i];
         let Some(reading) = tab.reading.take() else {
             return;
         };
@@ -313,7 +315,7 @@ impl Rabbit {
                     .unwrap_or_else(Instant::now);
                 self.prefs.remember(path);
                 self.persist();
-                if i == self.active {
+                if i == self.session.active_index() {
                     if let Some(route) = route {
                         self.arrive(route);
                     } else {

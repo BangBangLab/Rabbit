@@ -65,7 +65,7 @@ impl Rabbit {
     }
 
     pub(super) fn open_width_menu(&mut self) {
-        self.menu = Some(OpenMenu {
+        self.overlays.menu = Some(OpenMenu {
             kind: Menu::BodyWidth,
             at: self.ctx.content_rect().right_bottom() - eframe::egui::vec2(136., 5.),
             align_right: true,
@@ -73,7 +73,7 @@ impl Rabbit {
     }
 
     pub(super) fn open_color_menu(&mut self) {
-        self.menu = Some(OpenMenu {
+        self.overlays.menu = Some(OpenMenu {
             kind: Menu::Colors,
             align_right: false,
             at: Pos2::ZERO,
@@ -81,9 +81,9 @@ impl Rabbit {
     }
 
     pub(super) fn toggle_fullscreen(&mut self) {
-        self.full = !self.full;
+        self.window.full = !self.window.full;
         self.ctx
-            .send_viewport_cmd(ViewportCommand::Fullscreen(self.full));
+            .send_viewport_cmd(ViewportCommand::Fullscreen(self.window.full));
     }
 
     pub(super) fn refresh_media(&mut self) {

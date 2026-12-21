@@ -166,7 +166,7 @@ impl Rabbit {
         let current = self.tab().id;
         self.tab_mut().pending_fragment = None;
         while let Some(id) = self.tab_mut().edit.navigation.take_document(forward) {
-            if let Some(index) = self.tabs.iter().position(|t| t.id == id) {
+            if let Some(index) = self.session.tabs().iter().position(|t| t.id == id) {
                 self.switch(index);
                 self.tab_mut()
                     .edit

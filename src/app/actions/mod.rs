@@ -103,11 +103,11 @@ impl Rabbit {
     pub(super) fn apply(&mut self, cmd: Cmd) {
         let old_tab = self.tab().id;
         let old_revision = self.tab().edit.revision;
-        self.menu = None;
+        self.overlays.menu = None;
         self.tab_mut().view.dismiss_quick();
         match cmd {
             Cmd::Menu(kind, at, align_right) => {
-                self.menu = Some(OpenMenu {
+                self.overlays.menu = Some(OpenMenu {
                     kind,
                     at,
                     align_right,
@@ -115,7 +115,7 @@ impl Rabbit {
             }
             Cmd::Commands(heading) => {
                 self.find.dismiss();
-                self.commands = Some(commands::Commands::new(heading));
+                self.overlays.commands = Some(commands::Commands::new(heading));
             }
             Cmd::Language => self.choose_language(),
             Cmd::SetLanguage(id, revision, tag) => self.set_language(id, revision, &tag),
@@ -126,7 +126,7 @@ impl Rabbit {
             Cmd::ReopenAs(enc) => self.reload_as(Some(enc)),
             Cmd::SaveAsEncoding(enc) => self.save_encoded(true, false, Some(enc)),
             Cmd::PdfImport => self.pick_pdf(),
-            Cmd::Reports => self.dialog = Some(Dialog::Reports),
+            Cmd::Reports => self.overlays.dialog = Some(Dialog::Reports),
             Cmd::Workspace(content) => self.workspace_search(content),
             Cmd::Folder => self.pick_folder(),
             Cmd::Load(path) => self.open(path),
@@ -186,7 +186,7 @@ impl Rabbit {
             Cmd::Positions => self.toggle_positions(),
             Cmd::ReopenSession => self.toggle_session(),
             Cmd::BodyWidth => self.open_width_menu(),
-            Cmd::Focus => self.focus_mode = !self.focus_mode,
+            Cmd::Focus => self.window.focus_mode = !self.window.focus_mode,
             Cmd::Full => self.toggle_fullscreen(),
             Cmd::Colors => self.open_color_menu(),
             Cmd::Dark => self.set_colors(self.prefs.color_theme, !self.prefs.dark),
@@ -194,11 +194,11 @@ impl Rabbit {
             Cmd::Scale(amount) => self.set_zoom(amount),
             Cmd::Refresh => self.refresh_media(),
             Cmd::Guide => self.open_guide(),
-            Cmd::DefaultEditor => self.dialog = Some(Dialog::DefaultEditor(true)),
-            Cmd::Updates => self.dialog = Some(Dialog::Updates),
-            Cmd::Help => self.dialog = Some(Dialog::Help),
-            Cmd::Find(replace) => self.find.open(&self.tabs[self.active].edit, replace, false),
-            Cmd::Goto => self.find.open(&self.tabs[self.active].edit, false, true),
+            Cmd::DefaultEditor => self.overlays.dialog = Some(Dialog::DefaultEditor(true)),
+            Cmd::Updates => self.overlays.dialog = Some(Dialog::Updates),
+            Cmd::Help => self.overlays.dialog = Some(Dialog::Help),
+            Cmd::Find(replace) => self.find.open(&self.session.current().edit, replace, false),
+            Cmd::Goto => self.find.open(&self.session.current().edit, false, true),
             Cmd::Jump(at) => {
                 let tab = self.tab_mut();
                 tab.view.navigate(&mut tab.edit, at);

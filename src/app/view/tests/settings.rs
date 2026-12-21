@@ -86,12 +86,12 @@ fn compact_settings_scroll_and_reopen_at_the_top() {
     h.click(gear);
     let width = visible(&mut h, "正文宽度…");
     h.click(width);
-    assert!(matches!(h.app.menu, Some(m) if m.kind == Menu::BodyWidth));
+    assert!(matches!(h.app.overlays.menu, Some(m) if m.kind == Menu::BodyWidth));
     h.key(Key::Escape, Modifiers::NONE);
     h.size = vec2(1280., 840.);
     h.app.prefs.sidebar = false;
     h.click_label(ph::GEAR_SIX);
     h.click_label("检查更新…");
-    assert!(matches!(h.app.dialog, Some(Dialog::Updates)));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Updates)));
     assert_eq!(h.editor().revision, 0);
 }

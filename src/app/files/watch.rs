@@ -82,7 +82,7 @@ impl Rabbit {
         expected: Option<Stamp>,
         stamp: Option<Stamp>,
     ) {
-        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+        if let Some(tab) = self.session.tabs_mut().iter_mut().find(|t| t.id == id) {
             tab.checking = false;
             if tab.file.as_ref() == Some(&path) && tab.stamp == expected && !tab.saving {
                 tab.external = (stamp != tab.stamp).then_some(stamp);
@@ -100,13 +100,14 @@ impl Rabbit {
         result: Outcome<Box<Tab>>,
     ) {
         let Some(index) = self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .position(|t| t.id == id && t.file.as_ref() == Some(&path))
         else {
             return;
         };
-        let old = &mut self.tabs[index];
+        let old = &mut self.session.tabs_mut()[index];
         if old.edit.revision != revision || old.saving {
             self.notice("重新加载期间有新修改，已保留当前内容");
             return;
@@ -115,8 +116,6 @@ impl Rabbit {
             Err(e) => self.error(e),
             Ok(mut new) => {
                 old.forget_draft();
-                self.serial += 1;
-                new.id = self.serial;
                 new.view.source = old.view.source;
                 new.remote_images = old.remote_images;
                 new.view.jump(new.edit.buf.floor(old.view.anchor));
@@ -126,8 +125,10 @@ impl Rabbit {
                     new.split = Some(Box::new(panes));
                 }
                 new.edit.select(old.edit.sel.anchor, old.edit.sel.head);
-                self.tabs[index] = *new;
-                if index == self.active {
+                self.session.assign_id(&mut new);
+                self.session.tabs_mut()[index] = *new;
+                if index == self.session.active_index() {
+                    self.overlays.viewer = None;
                     self.find.dismiss();
                 }
                 self.media.clear();

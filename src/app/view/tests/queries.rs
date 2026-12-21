@@ -14,7 +14,7 @@ fn command_palette_search_executes_without_leaking_keys_into_editor() {
     h.idle();
     assert_eq!(h.text(), text);
     h.key(Key::Enter, Modifiers::NONE);
-    assert!(h.app.commands.is_none());
+    assert!(h.app.overlays.commands.is_none());
     assert!(h.text().contains("```mermaid"));
     assert!(!h.text().contains("mermaidmermaid"));
     h.key(Key::Z, CTRL);
@@ -135,6 +135,7 @@ fn workspace_jump_rechecks_disk_version_and_selects_decoded_text() {
     assert!(h.editor().sel.empty());
     assert!(
         h.app
+            .overlays
             .toast
             .as_ref()
             .is_some_and(|n| n.text.contains("搜索后已变化"))
@@ -142,5 +143,5 @@ fn workspace_jump_rechecks_disk_version_and_selects_decoded_text() {
     h.app.go_result(location(Stamp::read(&path).unwrap()));
     assert_eq!(h.editor().selected(), "查找");
     assert!(!h.editor().dirty());
-    assert_eq!(h.app.tabs.len(), 2);
+    assert_eq!(h.app.session.tabs().len(), 2);
 }

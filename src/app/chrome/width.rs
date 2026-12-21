@@ -105,7 +105,7 @@ impl Rabbit {
                     .is_some_and(|at| !popup.response.rect.contains(at))
                 || i.key_pressed(Key::Enter)
         }) {
-            self.menu = None;
+            self.overlays.menu = None;
         }
     }
 }

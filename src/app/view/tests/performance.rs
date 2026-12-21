@@ -155,7 +155,7 @@ fn large_viewport_benchmark() {
     let now = Instant::now();
     let (mut tab, _) = Tab::open(&path).unwrap();
     tab.id = 99;
-    h.app.tabs = vec![tab];
+    h.app.session.restore(vec![tab], 0);
     let split = std::env::var_os("RABBIT_BENCH_SPLIT").is_some();
     if split {
         h.app.apply(crate::app::Cmd::Split);
@@ -360,7 +360,7 @@ fn legacy_viewport_benchmark() -> anyhow::Result<()> {
     let start = Instant::now();
     h.app.open(path.clone());
     while h.app.tab().file.is_none() {
-        assert!(h.app.dialog.is_none() && start.elapsed().as_secs() < 20);
+        assert!(h.app.overlays.dialog.is_none() && start.elapsed().as_secs() < 20);
         let out = h.send(Modifiers::NONE, vec![]);
         if h.app.tab().file.is_some() {
             black_box(h.ctx.tessellate(out.shapes, out.pixels_per_point));
@@ -380,7 +380,7 @@ fn legacy_viewport_benchmark() -> anyhow::Result<()> {
             std::thread::sleep(Duration::from_millis(1));
             h.idle();
         }
-        assert!(h.app.dialog.is_none());
+        assert!(h.app.overlays.dialog.is_none());
     };
     drain(&mut h);
     let loaded = start.elapsed();

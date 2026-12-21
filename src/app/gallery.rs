@@ -629,21 +629,23 @@ impl Gallery {
 
 impl Rabbit {
     pub(super) fn show_gallery(&mut self, ui: &Ui, t: Palette) {
-        if self.dialog.is_some() {
-            return;
-        }
-        let Some(mut gallery) = self.gallery.take() else {
+        let Some(mut gallery) = self.overlays.gallery.take() else {
             return;
         };
         match gallery.show(ui, t, &mut self.media) {
             Reply::Stay => {
-                self.gallery = Some(gallery);
+                self.overlays.gallery = Some(gallery);
                 return;
             }
             Reply::Cancel => {}
             Reply::Insert => {
-                if let Some(i) = self.tabs.iter().position(|tab| tab.id == gallery.tab) {
-                    if self.active != i {
+                if let Some(i) = self
+                    .session
+                    .tabs()
+                    .iter()
+                    .position(|tab| tab.id == gallery.tab)
+                {
+                    if self.session.active_index() != i {
                         self.switch(i);
                     }
                     if let Err(error) = gallery.commit(self.tab_mut()) {

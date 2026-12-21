@@ -9,7 +9,7 @@ const ALT: Modifiers = Modifiers {
 };
 
 fn ready(h: &Harness) -> bool {
-    matches!(&h.app.dialog,Some(Dialog::Review(panel)) if panel.reviewing())
+    matches!(&h.app.overlays.dialog,Some(Dialog::Review(panel)) if panel.reviewing())
 }
 
 fn compare(h: &mut Harness) {
@@ -54,7 +54,7 @@ fn compare_changes_explicitly_choose_merge_undo_and_save() {
     assert_eq!(h.text(), local);
     h.key(Key::Num3, ALT);
     h.key(Key::Enter, CTRL);
-    h.until(|h| h.app.dialog.is_none());
+    h.until(|h| h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), expected);
     assert_eq!(fs::read_to_string(&path).unwrap(), disk);
     assert!(h.editor().dirty());
@@ -96,11 +96,11 @@ fn review_cannot_apply_after_another_external_change_or_a_local_edit() {
     h.until(ready);
     assert_eq!(h.text(), "原文");
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     compare(&mut h);
     h.app.tab_mut().edit.insert("输入");
     h.idle();
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "输入原文");
     assert_eq!(fs::read_to_string(path).unwrap(), "又一次发生变化");
 }
@@ -118,7 +118,7 @@ fn manual_merge_in_small_window_preserves_line_endings_and_can_be_cancelled() {
     fs::write(&path, "你们\r\n结尾").unwrap();
     compare(&mut h);
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "我们\r\n结尾");
     h.app.apply(Cmd::Compare);
     h.until(ready);
@@ -127,7 +127,7 @@ fn manual_merge_in_small_window_preserves_line_endings_and_can_be_cancelled() {
     h.key(Key::A, CTRL);
     h.event(Event::Paste("大家一起\n".into()));
     h.key(Key::Enter, CTRL);
-    h.until(|h| h.app.dialog.is_none());
+    h.until(|h| h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "大家一起\r\n结尾");
     assert_eq!(fs::read_to_string(path).unwrap(), "你们\r\n结尾");
 }
@@ -143,7 +143,7 @@ fn clean_reload_through_comparison_retains_an_undo_step() {
     fs::write(&path, "更新后的正文").unwrap();
     compare(&mut h);
     h.key(Key::Enter, CTRL);
-    h.until(|h| h.app.dialog.is_none());
+    h.until(|h| h.app.overlays.dialog.is_none());
     assert_eq!(h.text(), "更新后的正文");
     assert!(!h.editor().dirty());
     h.key(Key::Z, CTRL);

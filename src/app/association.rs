@@ -162,7 +162,7 @@ mod tests {
         assert!(!app.prefs.default_editor_prompt_seen);
         app.apply(super::super::Cmd::DefaultEditor);
         assert!(matches!(
-            app.dialog.take(),
+            app.overlays.dialog.take(),
             Some(Dialog::DefaultEditor(true))
         ));
         let revision = app.tab().edit.revision;

@@ -130,7 +130,7 @@ impl Rabbit {
                         .is_some_and(|p| !popup.response.rect.contains(p))
             })
         {
-            self.menu = None;
+            self.overlays.menu = None;
         }
     }
 }

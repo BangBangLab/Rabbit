@@ -107,9 +107,9 @@ fn render(ctx: &Context, app: &mut Rabbit, canvas: &mut Canvas, size: [usize; 2]
         out.textures_delta.clear();
         if frame >= 2
             && app.media.ready()
-            && !matches!(app.dialog.as_ref(),Some(Dialog::Review(panel)) if !panel.reviewing())
-            && !matches!(app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if !panel.ready())
-            && app.print.as_ref().is_none_or(|d| d.ready())
+            && !matches!(app.overlays.dialog.as_ref(),Some(Dialog::Review(panel)) if !panel.reviewing())
+            && !matches!(app.overlays.dialog.as_ref(),Some(Dialog::Bundle(panel)) if !panel.ready())
+            && app.overlays.print.as_ref().is_none_or(|d| d.ready())
             && (!app.volumes.visible || frame >= 6 && app.volumes.planned.is_some())
         {
             break;
@@ -135,7 +135,7 @@ fn editor_rendering() {
     render(&ctx, &mut app, &mut canvas, [1220, 832], "editor");
     app.apply(Cmd::DefaultEditor);
     render(&ctx, &mut app, &mut canvas, [960, 630], "default-editor");
-    app.dialog = Some(Dialog::DefaultEditor(false));
+    app.overlays.dialog = Some(Dialog::DefaultEditor(false));
     render(
         &ctx,
         &mut app,
@@ -143,7 +143,7 @@ fn editor_rendering() {
         [640, 420],
         "default-editor-cancel",
     );
-    app.dialog = None;
+    app.overlays.dialog = None;
     app.apply(Cmd::Source);
     render(&ctx, &mut app, &mut canvas, [1220, 832], "source");
     app.apply(Cmd::Split);
@@ -161,15 +161,15 @@ fn editor_rendering() {
     render(&ctx, &mut app, &mut canvas, [1000, 675], "table");
     app.apply(Cmd::Menu(Menu::Export, pos2(940., 51.), true));
     render(&ctx, &mut app, &mut canvas, [1000, 675], "export");
-    app.menu = None;
+    app.overlays.menu = None;
     app.apply(Cmd::Export(Export::Pdf));
     render(&ctx, &mut app, &mut canvas, [1150, 840], "pdf");
     render(&ctx, &mut app, &mut canvas, [640, 420], "pdf-small");
-    app.print = None;
+    app.overlays.print = None;
     app.preview_pdf(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/examples/研究笔记.pdf"));
     render(&ctx, &mut app, &mut canvas, [1150, 840], "import-pdf");
     render(&ctx, &mut app, &mut canvas, [640, 420], "import-pdf-small");
-    app.print = None;
+    app.overlays.print = None;
     app.reports
         .record(std::path::Path::new("临时文稿.docx"), false, Ok(&vec![]));
     app.reports.record(
@@ -184,24 +184,24 @@ fn editor_rendering() {
     render(&ctx, &mut app, &mut canvas, [1080, 760], "reports");
     render(&ctx, &mut app, &mut canvas, [640, 420], "reports-small");
     app.reports = Default::default();
-    app.dialog = None;
+    app.overlays.dialog = None;
     app.apply(Cmd::Help);
     render(&ctx, &mut app, &mut canvas, [800, 620], "keys");
-    app.dialog = None;
+    app.overlays.dialog = None;
     app.apply(Cmd::Commands(false));
     render(&ctx, &mut app, &mut canvas, [1100, 720], "commands");
-    app.commands = None;
+    app.overlays.commands = None;
     app.apply(Cmd::Format(Format::Link));
     render(&ctx, &mut app, &mut canvas, [1080, 742], "link");
     render(&ctx, &mut app, &mut canvas, [640, 420], "link-small");
-    app.link = None;
+    app.overlays.link = None;
     app.apply(Cmd::Gallery(gallery::Kind::Diagram));
     render(&ctx, &mut app, &mut canvas, [1120, 780], "gallery");
     render(&ctx, &mut app, &mut canvas, [640, 420], "gallery-small");
-    app.gallery = None;
+    app.overlays.gallery = None;
     app.apply(Cmd::Gallery(gallery::Kind::Equation));
     render(&ctx, &mut app, &mut canvas, [1120, 780], "equations");
-    app.gallery = None;
+    app.overlays.gallery = None;
     app.apply(Cmd::Batch);
     render(&ctx, &mut app, &mut canvas, [1100, 740], "batch");
     app.batch.add(
@@ -222,11 +222,11 @@ fn editor_rendering() {
     tab.view.jump(GUIDE.find("## 把").unwrap());
     tab.view.caret_changed();
     render(&ctx, &mut app, &mut canvas, [1120, 760], "live-preview");
-    app.viewer=Some(viewer::Viewer::new(std::sync::Arc::new(art::Key::Diagram(
+    app.overlays.viewer=Some(viewer::Viewer::new(std::sync::Arc::new(art::Key::Diagram(
         "flowchart TD\n    A[新建草稿] --> B{选择格式}\n    B -->|发布到网页| C[HTML]\n    B -->|打印| D[PDF]\n    B -->|协作| E[Word]".to_string(),false)), None));
     render(&ctx, &mut app, &mut canvas, [980, 720], "diagram");
     render(&ctx, &mut app, &mut canvas, [640, 420], "diagram-small");
-    app.viewer = None;
+    app.overlays.viewer = None;
     app.tab_mut().view.jump(0);
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("研究手册");
@@ -321,7 +321,7 @@ fn editor_rendering() {
     app.tab_mut().edit.mov(caret, false);
     app.apply(Cmd::Language);
     render(&ctx, &mut app, &mut canvas, [1130, 822], "language");
-    app.commands = None;
+    app.overlays.commands = None;
     let mut long = Tab::blank(8);
     long.title = "城市里的自然观察.md".into();
     long.edit = rabbit_markdown::edit::Editor::text(include_str!(
@@ -363,11 +363,13 @@ fn editor_rendering() {
     app.add_tab(note);
     app.apply(Cmd::Compare);
     render(&ctx, &mut app, &mut canvas, [1220, 832], "review");
-    assert!(matches!(app.dialog.as_ref(),Some(Dialog::Review(panel)) if panel.reviewing()));
+    assert!(
+        matches!(app.overlays.dialog.as_ref(),Some(Dialog::Review(panel)) if panel.reviewing())
+    );
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [640, 420], "review-small");
 
-    app.dialog = None;
+    app.overlays.dialog = None;
     app.apply(Cmd::Dark);
     let path = dir.path().join("山间散步.md");
     std::fs::write(&path,"# 山间散步\n\n## 湖边的早晨\n\n沿着碎石铺成的小路向北，阳光从树叶的缝隙中落下来。\n\n![北岸的日出](插图/北岸的日出.png)\n\n## 走进山谷\n\n![山谷](插图/山谷里的小路.png)\n\n![湖面][lake]\n\n[lake]: 插图/湖边的倒影.png\n\n![路线图](https://example.org/trail.png)\n").unwrap();
@@ -390,7 +392,7 @@ fn editor_rendering() {
     app.add_tab(Tab::open(&path).unwrap().0);
     app.apply(Cmd::Bundle);
     render(&ctx, &mut app, &mut canvas, [1120, 790], "bundle");
-    assert!(matches!(app.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()));
+    assert!(matches!(app.overlays.dialog.as_ref(),Some(Dialog::Bundle(panel)) if panel.ready()));
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [640, 420], "bundle-small");
 }
@@ -413,16 +415,16 @@ fn remote_image_previews() {
         Ok(include_bytes!("../../docs/examples/rabbit-assets/figure-001.png").to_vec())
     });
     render(&ctx, &mut app, &mut canvas, [1060, 650], "remote-paused");
-    app.viewer = Some(viewer::Viewer::new(
+    app.overlays.viewer = Some(viewer::Viewer::new(
         std::sync::Arc::new(art::Key::Remote(url.into())),
         text.find("实验记录"),
     ));
     render(&ctx, &mut app, &mut canvas, [640, 420], "remote-choice");
     app.apply(Cmd::RemoteDocument);
     render(&ctx, &mut app, &mut canvas, [1000, 720], "remote-preview");
-    app.viewer = None;
+    app.overlays.viewer = None;
     app.apply(Cmd::Dark);
-    app.toast = None;
+    app.overlays.toast = None;
     render(&ctx, &mut app, &mut canvas, [900, 660], "remote-night");
 }
 
@@ -433,7 +435,7 @@ fn update_indicators() {
     let mut canvas = Canvas::default();
     app.updates.sample("1.2.3");
     render(&ctx, &mut app, &mut canvas, [1060, 650], "updates-dot");
-    assert!(app.dialog.is_none() && app.toast.is_none());
+    assert!(app.overlays.dialog.is_none() && app.overlays.toast.is_none());
     app.apply(Cmd::Updates);
     render(&ctx, &mut app, &mut canvas, [640, 420], "updates-available");
     app.prefs.ignored_update = Some("1.2.3".into());
@@ -461,7 +463,7 @@ fn colors_in_reading_and_split_modes() {
     app.set_colors(ColorTheme::Mist, false);
     app.apply(Cmd::Colors);
     render(&ctx, &mut app, &mut canvas, [1590, 840], "colors-mist");
-    app.menu = None;
+    app.overlays.menu = None;
     app.set_colors(ColorTheme::Leaf, false);
     render(&ctx, &mut app, &mut canvas, [1050, 720], "colors-leaf");
     app.apply(Cmd::Split);
@@ -481,8 +483,8 @@ fn body_width_fullscreen_and_compact_controls() {
     let tab = Tab::open(std::path::Path::new("docs/使用指南.md"))
         .unwrap()
         .0;
-    app.tabs = vec![tab];
-    app.tabs[0].id = 1;
+    app.session.restore(vec![tab], 0);
+    app.session.current_mut().id = 1;
     // 3840x2160 at 150% desktop scaling, allowing for window decorations.
     render(&ctx, &mut app, &mut canvas, [2560, 1390], "width-4k");
     app.apply(Cmd::BodyWidth);

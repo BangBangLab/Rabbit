@@ -194,7 +194,7 @@ impl Rabbit {
         self.persist();
     }
     pub(super) fn remember_close(&mut self, i: usize) {
-        let tab = &self.tabs[i];
+        let tab = &self.session.tabs()[i];
         self.prefs.capture(tab);
         if self.quitting {
             // Save As during the quit prompts may have given a new document a name.
@@ -220,7 +220,8 @@ impl Rabbit {
         while let Some(path) = self.resume.closed.pop() {
             if self.prefs.recent.iter().any(|p| same_path(p, &path))
                 && !self
-                    .tabs
+                    .session
+                    .tabs()
                     .iter()
                     .any(|tab| tab.file.as_ref().is_some_and(|p| same_path(p, &path)))
             {
@@ -232,13 +233,18 @@ impl Rabbit {
     }
     pub(super) fn prepare_exit(&mut self) {
         self.resume.front_id = self.tab().id;
-        self.resume.exiting = self.tabs.iter().map(|t| (t.id, t.file.clone())).collect();
+        self.resume.exiting = self
+            .session
+            .tabs()
+            .iter()
+            .map(|t| (t.id, t.file.clone()))
+            .collect();
     }
     pub(super) fn finish_session(&mut self) {
         if self.resume.exiting.is_empty() {
             self.prepare_exit();
         }
-        for tab in &self.tabs {
+        for tab in self.session.tabs() {
             self.prefs.capture(tab);
         }
         let history = &mut self.prefs.history;
@@ -251,7 +257,8 @@ impl Rabbit {
                 .iter()
                 .filter_map(|(id, saved)| {
                     let path = self
-                        .tabs
+                        .session
+                        .tabs()
                         .iter()
                         .find(|t| t.id == *id)
                         .and_then(|tab| tab.file.as_ref())
@@ -303,7 +310,8 @@ impl Rabbit {
         while let Some(path) = self.resume.queue.pop_front() {
             if (self.resume.restart.is_none() && !self.prefs.history.session.contains(&path))
                 || self
-                    .tabs
+                    .session
+                    .tabs()
                     .iter()
                     .any(|t| t.file.as_ref().is_some_and(|p| same_path(p, &path)))
             {
@@ -331,11 +339,11 @@ impl Rabbit {
         }
         false
     }
-    pub(super) fn admit_document(&mut self, mut tab: Tab, explicit: bool) -> u64 {
+    pub(super) fn admit_document(&mut self, tab: Tab, explicit: bool) -> u64 {
         if explicit
             || self.resume.opening.is_none()
             || tab.file != self.resume.opening
-            || (self.tabs.len() == 1 && self.tab().is_blank() && !self.tab().saving)
+            || (self.session.tabs().len() == 1 && self.tab().is_blank() && !self.tab().saving)
         {
             self.add_tab(tab);
             return self.tab().id;
@@ -351,17 +359,13 @@ impl Rabbit {
         };
         let position = rank(&tab);
         let i = self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .position(|t| rank(t) > position)
-            .unwrap_or(self.tabs.len());
-        self.serial += 1;
-        tab.id = self.serial;
-        self.tabs.insert(i, tab);
-        if i <= self.active {
-            self.active += 1;
-        }
+            .unwrap_or(self.session.tabs().len());
+        let id = self.session.insert_background(i, tab);
         self.ctx.request_repaint();
-        self.serial
+        id
     }
 }

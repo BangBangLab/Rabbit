@@ -145,7 +145,7 @@ impl Rabbit {
     pub(super) fn finish_paste(&mut self, pos: Pending, result: Outcome<Imported>) {
         // Large conversions can finish after typing, moving the cursor,
         // switching source mode, changing tabs, or closing the document.
-        if !self.tabs.iter().any(|tab| tab.id == pos.id) {
+        if !self.session.tabs().iter().any(|tab| tab.id == pos.id) {
             return;
         }
         let unchanged = pos.matches(self.tab());
@@ -156,8 +156,8 @@ impl Rabbit {
             resources: None,
         });
         if !unchanged || attach(self.tab_mut(), &data).is_err() {
-            let mut tab = Tab::blank(self.untitled);
-            self.untitled += 1;
+            let mut tab = Tab::blank(self.session.untitled);
+            self.session.untitled += 1;
             tab.title = "粘贴的内容.md".into();
             tab.edit = Editor::new(Buffer::new(data.text), "\n", false);
             if let Some(dir) = data.resources
@@ -267,12 +267,15 @@ mod tests {
     #[test]
     fn stale_paste_cannot_replace_edited_text() {
         let mut app = Rabbit::build(Context::default(), false);
-        app.tabs = vec![Tab::blank(1)];
+        app.session.restore(vec![Tab::blank(1)], 0);
         let pos = Pending::new(app.tab(), "网页标题");
         app.tab_mut().edit.insert("用户的编辑");
         app.finish_paste(pos, Ok(clipboard::import("<h1>网页标题</h1>").unwrap()));
-        assert_eq!(app.tabs.len(), 2);
-        assert_eq!(app.tabs[0].edit.buf.full_text().unwrap(), "用户的编辑");
+        assert_eq!(app.session.tabs().len(), 2);
+        assert_eq!(
+            app.session.tabs()[0].edit.buf.full_text().unwrap(),
+            "用户的编辑"
+        );
         assert_eq!(app.tab().edit.buf.full_text().unwrap(), "# 网页标题");
         assert!(app.tab().edit.dirty());
     }
@@ -280,7 +283,7 @@ mod tests {
     #[test]
     fn embed_once_and_paste_in_a_separate_undo_step() {
         let mut app = Rabbit::build(Context::default(), false);
-        app.tabs = vec![Tab::blank(1)];
+        app.session.restore(vec![Tab::blank(1)], 0);
         app.tab_mut().edit.insert("原文");
         let img = rabbit_markdown::media::formula("x", false, false)
             .unwrap()

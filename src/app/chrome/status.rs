@@ -269,7 +269,10 @@ impl Rabbit {
             width_button,
             "调整正文宽度，独立于文字缩放",
         );
-        let open = self.menu.is_some_and(|m| m.kind == Menu::BodyWidth);
+        let open = self
+            .overlays
+            .menu
+            .is_some_and(|m| m.kind == Menu::BodyWidth);
         let color = if open || response.hovered() {
             t.accent
         } else {

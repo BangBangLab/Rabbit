@@ -623,8 +623,8 @@ impl Rabbit {
         self.workspace.open(content, selected);
     }
     pub(super) fn open_folder(&mut self, path: PathBuf) {
-        self.commands = None;
-        self.menu = None;
+        self.overlays.commands = None;
+        self.overlays.menu = None;
         self.find.dismiss();
         self.workspace.root = Some(std::path::absolute(&path).unwrap_or(path));
         self.workspace.open(false, None);
@@ -637,7 +637,7 @@ impl Rabbit {
         };
         match location.source {
             Source::Open { id, .. } => {
-                if let Some(i) = self.tabs.iter().position(|t| t.id == id) {
+                if let Some(i) = self.session.tabs().iter().position(|t| t.id == id) {
                     self.switch(i);
                     self.arrive(route);
                 } else {

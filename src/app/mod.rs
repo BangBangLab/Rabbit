@@ -17,6 +17,7 @@ mod layout;
 mod links;
 mod model;
 mod network;
+mod overlays;
 mod preferences;
 mod print;
 mod remote;
@@ -25,12 +26,14 @@ mod render_tests;
 mod reports;
 mod resume;
 mod review;
+mod session;
 mod theme;
 pub(crate) mod updates;
 mod view;
 mod viewer;
 mod volumes;
 mod width;
+mod window;
 mod workspace;
 
 use actions::Cmd;
@@ -38,12 +41,15 @@ use eframe::egui::{self, *};
 use input::Target;
 use jobs::Jobs;
 use model::Tab;
+use overlays::Overlays;
 use preferences::Preferences;
+use session::Session;
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
 use theme::*;
+use window::WindowState;
 pub fn icon() -> IconData {
     art::logo()
 }
@@ -96,36 +102,21 @@ pub struct Rabbit {
     logo: TextureHandle,
     media: art::ArtCache,
     updates: updates::Updates,
-    tabs: Vec<Tab>,
-    active: usize,
-    serial: u64,
-    untitled: usize,
+    session: Session,
+    overlays: Overlays,
+    window: WindowState,
     jobs: Jobs,
     loading: Vec<files::Loading>,
     reports: reports::Reports,
-    menu: Option<OpenMenu>,
-    dialog: Option<Dialog>,
-    toast: Option<Notice>,
-    commands: Option<commands::Commands>,
     workspace: workspace::Workspace,
     batch: batch::Batch,
     volumes: volumes::Panel,
     packing: Option<bundle::Progress>,
-    viewer: Option<viewer::Viewer>,
-    gallery: Option<gallery::Gallery>,
-    link: Option<links::Panel>,
-    print: Option<print::Print>,
     find: find::Find,
     quitting: bool,
     exit: bool,
-    focus_mode: bool,
-    full: bool,
-    cached_title: String,
     pref_dirty: Option<Instant>,
-    show_recent: bool,
     resume: resume::Runtime,
-    tab_scroll: f32,
-    resize_start: Option<f32>,
     draft_dir: Option<PathBuf>,
 }
 impl Rabbit {
@@ -168,13 +159,12 @@ impl Rabbit {
             .chain(association::finder_documents(&ctx))
             .collect::<Vec<_>>();
         let offer = interactive && args.is_empty() && !startup.restarting();
-        let mut first =
+        let first =
             if prefs.guide && args.is_empty() && !prefs.has_session() && !startup.restarting() {
                 Tab::guide()
             } else {
                 Tab::blank(1)
             };
-        first.id = 1;
         let mut app = Self {
             ctx: ctx.clone(),
             prefs,
@@ -182,36 +172,21 @@ impl Rabbit {
             logo,
             media: art::ArtCache::new(ctx),
             updates: Default::default(),
-            tabs: vec![first],
-            active: 0,
-            serial: 1,
-            untitled: 1,
+            session: Session::new(first),
+            overlays: Overlays::default(),
+            window: WindowState::default(),
             jobs: Jobs::new(),
             loading: vec![],
             reports: Default::default(),
-            menu: None,
-            dialog: None,
-            toast: None,
-            commands: None,
             workspace: workspace::Workspace::default(),
             batch: batch::Batch::default(),
             volumes: volumes::Panel::default(),
             packing: None,
-            viewer: None,
-            gallery: None,
-            link: None,
-            print: None,
             find: find::Find::default(),
             quitting: false,
             exit: false,
-            focus_mode: false,
-            full: false,
-            cached_title: String::new(),
             pref_dirty: None,
-            show_recent: false,
             resume: Default::default(),
-            tab_scroll: 0.,
-            resize_start: None,
             draft_dir: interactive.then(rabbit_markdown::recovery::root),
         };
         app.start_update_check();
@@ -224,65 +199,46 @@ impl Rabbit {
         for path in args {
             app.open(path);
         }
-        if offer && app.dialog.is_none() {
-            app.dialog = association::prompt(app.prefs.default_editor_prompt_seen);
+        if offer && app.overlays.dialog.is_none() {
+            app.overlays.dialog = association::prompt(app.prefs.default_editor_prompt_seen);
         }
         app
     }
     fn tab(&self) -> &Tab {
-        &self.tabs[self.active]
+        self.session.current()
     }
     fn tab_mut(&mut self) -> &mut Tab {
-        &mut self.tabs[self.active]
+        self.session.current_mut()
     }
     fn notice(&mut self, text: impl Into<String>) {
-        self.toast = Some(Notice {
+        self.overlays.toast = Some(Notice {
             text: text.into(),
             until: Instant::now() + Duration::from_millis(3600),
         });
         self.ctx.request_repaint_after(Duration::from_millis(3610));
     }
     fn error(&mut self, msg: impl Into<String>) {
-        self.dialog = Some(Dialog::Error(msg.into()));
+        self.overlays.dialog = Some(Dialog::Error(msg.into()));
         self.quitting = false;
     }
     fn persist(&mut self) {
         self.pref_dirty = Some(Instant::now());
         self.ctx.request_repaint_after(Duration::from_millis(900));
     }
-    fn add_tab(&mut self, mut tab: Tab) {
-        self.serial += 1;
-        tab.id = self.serial;
-        if self.tabs.len() == 1
-            && !tab.is_blank()
-            && (self.tab().is_blank() || self.tab().demo && !self.tab().edit.dirty() && tab.demo)
-            && !self.tab().saving
-        {
-            self.tabs.clear();
-        }
-        self.tabs.push(tab);
-        self.switch(self.tabs.len() - 1);
+    fn add_tab(&mut self, tab: Tab) {
+        let index = self.session.push(tab);
+        self.switch(index);
     }
     fn switch(&mut self, index: usize) {
-        if index >= self.tabs.len() {
+        if index >= self.session.tabs().len() {
             return;
         }
-        if let Some(tab) = self.tabs.get_mut(self.active) {
-            tab.outline_drag = None;
-            self.prefs.capture(tab);
-            if self.active != index {
-                self.viewer = None;
-                tab.view.release_rows();
-                if let Some(split) = &mut tab.split {
-                    split.release_rows();
-                }
-            }
+        if self.session.activate(index, &mut self.prefs) {
+            self.overlays.viewer = None;
         }
-        self.active = index;
-        self.show_recent = false;
-        self.menu = None;
+        self.window.show_recent = false;
+        self.overlays.menu = None;
         self.find.dismiss();
-        self.tab_mut().view.invalidate();
         if self.tab().edit.indexed_full {
             self.finish_fragment();
         }
@@ -295,22 +251,14 @@ impl Rabbit {
         self.media
             .configure_remote(self.loads_images(), self.tab().id);
     }
-    fn frame(&mut self, ui: &mut Ui) {
-        let ctx = ui.ctx().clone();
-        if self.exit {
-            ctx.send_viewport_cmd(ViewportCommand::Close);
-            return;
-        }
-        self.sync_image_loading();
-        self.media.update(&ctx);
-        self.poll();
+    fn process_window_events(&mut self, ui: &Ui, ctx: &Context, was_modal: bool) {
         #[cfg(target_os = "macos")]
         if self.input_target().editor_shortcuts()
-            || matches!(self.dialog, Some(Dialog::DefaultEditor(_)))
+            || matches!(self.overlays.dialog, Some(Dialog::DefaultEditor(_)))
         {
-            for path in association::finder_documents(&ctx) {
-                if matches!(self.dialog, Some(Dialog::DefaultEditor(_))) {
-                    self.dialog = None;
+            for path in association::finder_documents(ctx) {
+                if matches!(self.overlays.dialog, Some(Dialog::DefaultEditor(_))) {
+                    self.overlays.dialog = None;
                 }
                 self.open(path);
                 ctx.send_viewport_cmd(ViewportCommand::Focus);
@@ -318,7 +266,9 @@ impl Rabbit {
         }
         self.protect_drafts();
         self.check_external();
-        if self.dialog.is_none() && !self.tab().bad_file_reported && !self.tab().edit.buf.writable()
+        if self.overlays.dialog.is_none()
+            && !self.tab().bad_file_reported
+            && !self.tab().edit.buf.writable()
         {
             self.tab_mut().bad_file_reported = true;
             self.error(if self.tab().edit.buf.bad_encoding() {
@@ -329,7 +279,7 @@ impl Rabbit {
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            if self.dialog.is_none() {
+            if self.overlays.dialog.is_none() {
                 self.quit();
             }
         }
@@ -337,14 +287,14 @@ impl Rabbit {
             && start.elapsed() >= Duration::from_millis(800)
         {
             if self.interactive {
-                self.prefs.capture(&self.tabs[self.active]);
+                self.prefs.capture(self.session.current());
                 if let Err(e) = self.prefs.store() {
                     self.notice(format!("设置未能保存到本机。{e}"));
                 }
             }
             self.pref_dirty = None;
         }
-        if self.input_target().accepts_files() {
+        if !was_modal && self.input_target().accepts_files() {
             for file in ui.input(|i| i.raw.dropped_files.clone()) {
                 let path = file.path().to_path_buf();
                 if self.batch.visible {
@@ -360,57 +310,11 @@ impl Rabbit {
                 }
             }
         }
-        self.keyboard(ui);
-        let title = format!(
-            "{}{}  ·  Rabbit",
-            if self.tab().edit.dirty() { "●  " } else { "" },
-            self.tab().title
-        );
-        if self.cached_title != title {
-            ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
-            self.cached_title = title;
-        }
-        let t = self.prefs.palette();
-        let send = self.jobs.sender();
-        self.tab_mut().schedule_index(&ctx, &send);
-        let (mut area, cmd) = self.chrome(ui, t);
-        if let Some(command) = cmd {
-            self.apply(command);
-        }
-        if self.tab().reading.is_some() {
-            self.reading_bar(ui, t, area);
-            area.min.y += 40.;
-        } else if self.tab().external.is_some() && self.tab().external != self.tab().dismissed {
-            if let Some(cmd) = self.external_bar(ui, t, area) {
-                self.apply(cmd);
-            }
-            area.min.y += 44.;
-        }
-        if self.find.visible {
-            let h = self
-                .find
-                .bar(ui, t, area, &mut self.tabs[self.active], &send);
-            area.min.y += h;
-        }
-        if let Some(msg) = self.find.notice.take() {
-            self.notice(msg);
-        }
-        if self.input_target().editor_shortcuts() && ui.rect_contains_pointer(area) {
-            if self.find.visible && ui.input(|i| i.pointer.primary_pressed()) {
-                self.find.dismiss();
-                self.tab_mut().view.focused = true;
-            }
-            let factor = ui.input(|i| i.zoom_delta());
-            if factor.is_finite() && factor != 1. {
-                let value = (self.prefs.zoom as f32 * factor).round().clamp(70., 220.) as u16;
-                if value != self.prefs.zoom {
-                    self.apply(Cmd::Scale(value));
-                }
-            }
-        }
+    }
+    fn draw_document(&mut self, ui: &mut Ui, t: Palette, area: Rect) {
         let accepting = self.input_target() == Target::Editor;
         self.sync_image_loading();
-        let tab = &mut self.tabs[self.active];
+        let tab = self.session.current_mut();
         let revision = tab.edit.revision;
         let signals = tab.view.show(
             ui,
@@ -440,6 +344,64 @@ impl Rabbit {
         for signal in signals {
             self.signal(signal);
         }
+    }
+    fn frame(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        if self.exit {
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
+        self.sync_image_loading();
+        self.media.update(&ctx);
+        // A background completion can close a preview or replace its tab.
+        // Keystrokes sent to that modal must not reach the new document.
+        let was_modal = self.input_target() == Target::Modal;
+        self.poll();
+        self.process_window_events(ui, &ctx, was_modal);
+        if !was_modal {
+            self.keyboard(ui);
+        }
+        let tab = self.session.current();
+        self.window.update_title(&ctx, &tab.title, tab.edit.dirty());
+        let t = self.prefs.palette();
+        let send = self.jobs.sender();
+        self.tab_mut().schedule_index(&ctx, &send);
+        let (mut area, cmd) = self.chrome(ui, t);
+        if let Some(command) = cmd {
+            self.apply(command);
+        }
+        if self.tab().reading.is_some() {
+            self.reading_bar(ui, t, area);
+            area.min.y += 40.;
+        } else if self.tab().external.is_some() && self.tab().external != self.tab().dismissed {
+            if let Some(cmd) = self.external_bar(ui, t, area) {
+                self.apply(cmd);
+            }
+            area.min.y += 44.;
+        }
+        if self.find.visible {
+            let h = self
+                .find
+                .bar(ui, t, area, self.session.current_mut(), &send);
+            area.min.y += h;
+        }
+        if let Some(msg) = self.find.notice.take() {
+            self.notice(msg);
+        }
+        if self.input_target().editor_shortcuts() && ui.rect_contains_pointer(area) {
+            if self.find.visible && ui.input(|i| i.pointer.primary_pressed()) {
+                self.find.dismiss();
+                self.tab_mut().view.focused = true;
+            }
+            let factor = ui.input(|i| i.zoom_delta());
+            if factor.is_finite() && factor != 1. {
+                let value = (self.prefs.zoom as f32 * factor).round().clamp(70., 220.) as u16;
+                if value != self.prefs.zoom {
+                    self.apply(Cmd::Scale(value));
+                }
+            }
+        }
+        self.draw_document(ui, t, area);
         self.overlays(ui, t, area);
         self.media.remote.dispatch(&ctx);
         self.poll_updates();

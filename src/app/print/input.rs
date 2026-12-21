@@ -250,6 +250,6 @@ impl Rabbit {
             scope: 0,
             options: PdfImport::default(),
         });
-        self.print = Some(dialog);
+        self.overlays.print = Some(dialog);
     }
 }

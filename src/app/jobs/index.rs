@@ -68,7 +68,7 @@ impl Rabbit {
         syntax: Option<Structure>,
         count: Option<usize>,
     ) {
-        if let Some(tab) = self.tabs.iter_mut().find(|t| {
+        if let Some(tab) = self.session.tabs_mut().iter_mut().find(|t| {
             t.id == id
                 && t.pending_index
                     .as_ref()

@@ -426,7 +426,9 @@ impl Batch {
 
 impl Rabbit {
     pub(super) fn show_batch(&mut self, ui: &mut Ui, t: Palette) {
-        if self.batch.visible && self.dialog.is_none() && self.batch.panel(ui, t, self.interactive)
+        if self.batch.visible
+            && self.overlays.dialog.is_none()
+            && self.batch.panel(ui, t, self.interactive)
         {
             self.start_batch();
         }

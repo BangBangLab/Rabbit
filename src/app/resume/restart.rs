@@ -129,25 +129,26 @@ impl Rabbit {
         let size = self.ctx.content_rect().size();
         Ok(Snapshot {
             tabs: self
-                .tabs
+                .session
+                .tabs()
                 .iter()
                 .map(Entry::capture)
                 .collect::<Result<_>>()?,
-            active: self.active,
+            active: self.session.active_index(),
             folder: self.workspace.root.clone(),
-            untitled: self.untitled,
-            focus: self.focus_mode,
+            untitled: self.session.untitled,
+            focus: self.window.focus_mode,
             size: [size.x.clamp(640., 16384.), size.y.clamp(420., 16384.)],
             maximized: self.ctx.input(|i| i.viewport().maximized.unwrap_or(false)),
-            fullscreen: self.full,
+            fullscreen: self.window.full,
         })
     }
 
     pub(in crate::app) fn begin_restart(&mut self, snapshot: Snapshot) {
-        self.focus_mode = snapshot.focus;
-        self.full = snapshot.fullscreen;
+        self.window.focus_mode = snapshot.focus;
+        self.window.full = snapshot.fullscreen;
         self.workspace.root = snapshot.folder.clone().filter(|p| p.is_absolute());
-        self.untitled = snapshot.untitled;
+        self.session.untitled = snapshot.untitled;
         // Use the ordinary asynchronous opener, including its large-file preview.
         let mut paths = snapshot
             .tabs
@@ -163,7 +164,8 @@ impl Rabbit {
 
     pub(super) fn finish_restart(&mut self, snapshot: Snapshot) {
         let previous = self.tab().id;
-        let mut opened = std::mem::take(&mut self.tabs);
+        let mut opened = self.session.take_for_restart();
+        let mut restored = Vec::with_capacity(opened.len());
         let mut active = None;
         for (rank, entry) in snapshot.tabs.into_iter().enumerate() {
             let mut tab = match entry.document {
@@ -198,8 +200,7 @@ impl Rabbit {
                         }
                         _ => Tab::guide(),
                     };
-                    self.serial += 1;
-                    tab.id = self.serial;
+                    self.session.assign_id(&mut tab);
                     entry.position.restore(&mut tab, true);
                     tab
                 }
@@ -208,30 +209,26 @@ impl Rabbit {
                 tab.remote_images = Some(false);
             }
             if rank == snapshot.active {
-                active = Some(self.tabs.len());
+                active = Some(restored.len());
             }
-            self.tabs.push(tab);
+            restored.push(tab);
         }
         // Keep independently recovered drafts, new documents and user input.
         // Only discard the untouched temporary startup placeholder.
-        if !self.tabs.is_empty() {
+        if !restored.is_empty() {
             opened.retain(|t| t.id != 1 || !t.is_blank() || t.saving);
         }
         if let Some(extra) = opened
             .iter()
             .position(|t| t.id == previous && (t.edit.dirty() || t.file.is_some()))
         {
-            active = Some(self.tabs.len() + extra);
+            active = Some(restored.len() + extra);
         }
-        self.tabs.append(&mut opened);
-        if self.tabs.is_empty() {
-            self.serial += 1;
-            let mut blank = Tab::blank(1);
-            blank.id = self.serial;
-            self.tabs.push(blank);
+        restored.append(&mut opened);
+        self.session.restore(restored, active.unwrap_or(0));
+        if self.tab().id != previous {
+            self.overlays.viewer = None;
         }
-        self.active = active.unwrap_or(0);
-        self.tab_mut().view.invalidate();
         self.ctx.request_repaint();
     }
 }

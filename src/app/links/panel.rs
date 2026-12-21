@@ -433,16 +433,13 @@ impl Panel {
 
 impl Rabbit {
     pub(in crate::app) fn show_link(&mut self, ui: &Ui, t: Palette) {
-        if self.dialog.is_some() {
-            return;
-        }
-        let Some(mut state) = self.link.take() else {
+        let Some(mut state) = self.overlays.link.take() else {
             return;
         };
         let reply = state.show(ui, t);
         match reply {
             ResponseKind::Stay => {
-                self.link = Some(state);
+                self.overlays.link = Some(state);
                 return;
             }
             ResponseKind::Cancel => {}

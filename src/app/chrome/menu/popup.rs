@@ -44,7 +44,7 @@ impl Rabbit {
     pub(in crate::app::chrome) fn menu_popup(&mut self, ui: &Ui, t: Palette) {
         let screen = ui.max_rect();
         let ctx = ui.ctx();
-        if let Some(menu) = self.menu {
+        if let Some(menu) = self.overlays.menu {
             if menu.kind == Menu::BodyWidth {
                 self.width_popup(ui, t, menu);
                 return;
@@ -139,7 +139,7 @@ impl Rabbit {
                         .interact_pos()
                         .is_some_and(|p| !popup.response.rect.contains(p))
             }) {
-                self.menu = None;
+                self.overlays.menu = None;
             }
         }
     }

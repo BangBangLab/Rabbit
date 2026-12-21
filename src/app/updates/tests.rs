@@ -10,12 +10,12 @@ fn silent_notifications_filter_old_ignored_and_disabled_updates() {
     let mut app = Rabbit::build(Context::default(), false);
     let older: Preferences = serde_json::from_str("{}").unwrap();
     assert!(older.check_updates && older.ignored_update.is_none());
-    assert!(app.updates.work.is_none() && app.dialog.is_none());
+    assert!(app.updates.work.is_none() && app.overlays.dialog.is_none());
     app.updates.report.version = Some(current());
     assert!(!app.update_dot());
     let next = Version::new(current().major + 1, 0, 0);
     app.updates.report.version = Some(next.clone());
-    assert!(app.update_dot() && app.dialog.is_none() && app.toast.is_none());
+    assert!(app.update_dot() && app.overlays.dialog.is_none() && app.overlays.toast.is_none());
     app.prefs.ignored_update = Some(next.to_string());
     assert!(!app.update_dot());
     app.updates.report.version = Some(Version::new(next.major, 0, 1));
@@ -26,7 +26,7 @@ fn silent_notifications_filter_old_ignored_and_disabled_updates() {
         serde_json::from_slice(&serde_json::to_vec(&app.prefs).unwrap()).unwrap();
     assert!(!stored.check_updates && stored.ignored_update == Some(next.to_string()));
     app.apply(Cmd::Updates);
-    assert!(matches!(app.dialog, Some(Dialog::Updates)));
+    assert!(matches!(app.overlays.dialog, Some(Dialog::Updates)));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn automatic_errors_never_create_a_dialog_or_change_documents() {
         std::thread::yield_now();
     }
     assert_eq!(app.updates.problem.as_deref(), Some("offline"));
-    assert!(app.dialog.is_none() && app.toast.is_none() && !app.update_dot());
+    assert!(app.overlays.dialog.is_none() && app.overlays.toast.is_none() && !app.update_dot());
     assert_eq!(before, app.tab().edit.revision);
 }
 
@@ -85,7 +85,7 @@ fn opting_out_skips_the_startup_worker_and_cancellation_discards_late_reports() 
         app.poll_updates();
         std::thread::yield_now();
     }
-    assert!(app.updates.report.version.is_none() && app.dialog.is_none());
+    assert!(app.updates.report.version.is_none() && app.overlays.dialog.is_none());
     assert_eq!(app.tab().edit.revision, before);
 }
 
@@ -137,10 +137,10 @@ fn a_background_update_waits_for_active_file_tasks_and_protected_drafts() {
         .send(Message::Done(Completion::BatchFinished(Ok(()))))
         .unwrap();
     assert!(app.jobs.next_message().is_some());
-    app.dialog = Some(Dialog::Help);
+    app.overlays.dialog = Some(Dialog::Help);
     app.poll_updates();
     assert!(app.updates.awaiting_drafts());
-    app.dialog = None;
+    app.overlays.dialog = None;
     app.tab_mut().edit.insert("在下载期间编辑");
     app.poll_updates();
     assert!(app.updates.awaiting_drafts());

@@ -75,7 +75,8 @@ impl Rabbit {
         let tab = self.tab();
         debug_assert!(!tab.saving && tab.reading.is_none());
         if self
-            .tabs
+            .session
+            .tabs()
             .iter()
             .any(|t| t.id != tab.id && t.file.as_ref().is_some_and(|p| links::same_path(p, &dest)))
         {
@@ -113,8 +114,8 @@ impl Rabbit {
         result: Outcome<(Stamp, rabbit_markdown::assets::Images)>,
         close: bool,
     ) {
-        if let Some(i) = self.tabs.iter().position(|t| t.id == id) {
-            let tab = &mut self.tabs[i];
+        if let Some(i) = self.session.tabs().iter().position(|t| t.id == id) {
+            let tab = &mut self.session.tabs_mut()[i];
             tab.saving = false;
             match result {
                 Err(e) => self.error(e),
@@ -182,7 +183,7 @@ impl Rabbit {
             return;
         }
         if format == Format::Pdf {
-            self.print = Some(print::Print::new(tab, buf, scope, name, self.prefs.pdf));
+            self.overlays.print = Some(print::Print::new(tab, buf, scope, name, self.prefs.pdf));
             self.find.dismiss();
             return;
         }
@@ -201,7 +202,8 @@ impl Rabbit {
                 path.set_extension(format.extension());
             }
             if self
-                .tabs
+                .session
+                .tabs()
                 .iter()
                 .any(|t| t.original.as_ref() == Some(&path) || t.file.as_ref() == Some(&path))
             {

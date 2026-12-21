@@ -26,20 +26,13 @@ impl Target {
 
 impl Rabbit {
     pub(super) fn input_target(&self) -> Target {
-        if self.dialog.is_some()
-            || self.commands.is_some()
-            || self.gallery.is_some()
-            || self.link.is_some()
-            || self.print.is_some()
-            || self.volumes.visible
-            || self.viewer.is_some()
-        {
+        if self.overlays.modal(self.volumes.visible).is_some() {
             Target::Modal
         } else if self.workspace.visible {
             Target::Workspace
         } else if self.batch.visible {
             Target::Batch
-        } else if self.menu.is_some() {
+        } else if self.overlays.menu.is_some() {
             Target::Menu
         } else if self.find.visible {
             Target::Find
@@ -54,7 +47,7 @@ impl Rabbit {
         let target = self.input_target();
         if !target.editor_shortcuts() {
             if target == Target::Menu && escape {
-                self.menu = None;
+                self.overlays.menu = None;
             }
             return;
         }
@@ -70,11 +63,11 @@ impl Rabbit {
                 self.tab_mut().view.focused = true;
                 return;
             }
-            if self.full {
+            if self.window.full {
                 self.apply(Cmd::Full);
                 return;
             }
-            if self.focus_mode {
+            if self.window.focus_mode {
                 self.apply(Cmd::Focus);
                 return;
             }
@@ -89,14 +82,19 @@ impl Rabbit {
             } = ev
             {
                 let cmd = match *key {
-                    Key::W if m.command => Some(Cmd::Close(self.active)),
+                    Key::W if m.command => Some(Cmd::Close(self.session.active_index())),
                     Key::Tab if m.command => Some(Cmd::Switch(
-                        (self.active + if m.shift { self.tabs.len() - 1 } else { 1 })
-                            % self.tabs.len(),
+                        (self.session.active_index()
+                            + if m.shift {
+                                self.session.tabs().len() - 1
+                            } else {
+                                1
+                            })
+                            % self.session.tabs().len(),
                     )),
                     Key::F6 if self.tab().split.is_some() => Some(Cmd::Source),
                     Key::F3 if !self.find.visible => {
-                        self.find.repeat(&self.tabs[self.active].edit, m.shift);
+                        self.find.repeat(&self.session.current().edit, m.shift);
                         return;
                     }
                     _ => shortcuts::global(*key, *m, self.find.visible),
@@ -164,7 +162,7 @@ impl Rabbit {
             view::Signal::Notice(s) => self.notice(s),
             view::Signal::Zoom(n) => self.zoom(n),
             view::Signal::Context(p) => {
-                self.menu = Some(OpenMenu {
+                self.overlays.menu = Some(OpenMenu {
                     kind: Menu::Context,
                     at: p,
                     align_right: false,
@@ -175,7 +173,9 @@ impl Rabbit {
             view::Signal::Style(f) => self.apply(Cmd::Format(f)),
             view::Signal::Language => self.apply(Cmd::Language),
             view::Signal::Contents => self.apply(Cmd::Commands(true)),
-            view::Signal::Inspect(key, at) => self.viewer = Some(viewer::Viewer::new(key, at)),
+            view::Signal::Inspect(key, at) => {
+                self.overlays.viewer = Some(viewer::Viewer::new(key, at))
+            }
         }
     }
 }

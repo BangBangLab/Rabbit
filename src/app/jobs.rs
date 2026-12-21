@@ -262,16 +262,16 @@ impl Rabbit {
                 } => self.index_finished(id, revision, syntax, count),
                 Message::Found { serial, result } => {
                     self.find
-                        .complete(serial, result, &mut self.tabs[self.active])
+                        .complete(serial, result, self.session.current_mut())
                 }
                 Message::Replaced { serial, id, result } => {
                     self.find
-                        .replaced(serial, id, result, &mut self.tabs[self.active]);
+                        .replaced(serial, id, result, self.session.current_mut());
                 }
             }
         }
         self.next_in_session();
-        if self.quitting && self.jobs.is_idle() && self.dialog.is_none() && !self.exit {
+        if self.quitting && self.jobs.is_idle() && self.overlays.dialog.is_none() && !self.exit {
             self.quit();
         }
     }

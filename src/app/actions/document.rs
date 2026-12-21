@@ -3,12 +3,7 @@ use crate::app::{Dialog, Rabbit, Tab};
 
 impl Rabbit {
     pub(super) fn new_document(&mut self) {
-        let mut tab = Tab::blank(self.untitled);
-        while self.tabs.iter().any(|open| open.title == tab.title) {
-            self.untitled += 1;
-            tab = Tab::blank(self.untitled);
-        }
-        self.untitled += 1;
+        let tab = self.session.blank();
         self.add_tab(tab);
     }
 
@@ -23,7 +18,7 @@ impl Rabbit {
     }
 
     pub(super) fn open_guide(&mut self) {
-        if let Some(i) = self.tabs.iter().position(|t| t.demo) {
+        if let Some(i) = self.session.tabs().iter().position(|t| t.demo) {
             self.switch(i);
         } else {
             self.add_tab(Tab::guide());
@@ -32,7 +27,7 @@ impl Rabbit {
 
     pub(super) fn request_reload(&mut self) {
         if self.tab().edit.dirty() {
-            self.dialog = Some(Dialog::Reload(self.tab().id));
+            self.overlays.dialog = Some(Dialog::Reload(self.tab().id));
         } else {
             self.reload();
         }

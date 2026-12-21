@@ -428,10 +428,7 @@ fn remote_prompt(
 
 impl Rabbit {
     pub(super) fn show_viewer(&mut self, ui: &Ui, t: Palette) {
-        if self.dialog.is_some() {
-            return;
-        }
-        let Some(viewer) = &mut self.viewer else {
+        let Some(viewer) = &mut self.overlays.viewer else {
             return;
         };
         let action = viewer.show(ui, t, &mut self.media);
@@ -464,7 +461,7 @@ impl Rabbit {
             }
             None => {}
             Some(Action::Close) => {
-                self.viewer = None;
+                self.overlays.viewer = None;
                 self.ctx.request_repaint();
             }
             Some(Action::Copy) => {

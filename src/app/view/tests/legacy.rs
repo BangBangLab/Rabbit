@@ -15,7 +15,7 @@ fn editable_legacy_preview_keeps_tail_across_undo_redo_and_save() {
     assert_eq!(h.text(), "开头正文\r\n");
     h.key(Key::S, CTRL);
     h.key(Key::P, CTRL);
-    assert!(h.app.print.is_none());
+    assert!(h.app.overlays.print.is_none());
     assert!(!h.app.tab().saving);
     let info = h.app.tab().recovery_info();
     assert!(info.file.is_none() && info.stamp.is_none() && info.title.contains("摘录"));
@@ -26,7 +26,7 @@ fn editable_legacy_preview_keeps_tail_across_undo_redo_and_save() {
     h.app.jobs.sender().send(Message::Done(done)).unwrap();
     h.idle();
     assert!(h.app.tab().is_blank());
-    assert_eq!(h.app.tabs.len(), 2);
+    assert_eq!(h.app.session.tabs().len(), 2);
     h.app.switch(0);
     assert_eq!(h.app.tab().id, id);
     assert!(h.app.tab().reading.is_none());
@@ -73,7 +73,7 @@ fn cancel_legacy_read_detaches_edits_close_never_reopens_and_failure_preserves_f
         h.idle();
         assert_eq!(h.app.jobs.pending(), 0);
         assert!(h.app.loading.is_empty());
-        assert_eq!(h.app.tabs.len(), 1);
+        assert_eq!(h.app.session.tabs().len(), 1);
         let tab = h.app.tab();
         assert!(tab.file.is_none() && tab.stamp.is_none() && tab.reading.is_none());
         if dirty {
@@ -110,7 +110,10 @@ fn status_encoding_picker_reopens_gb18030_with_an_ascii_header() {
     assert!(h.editor().buf.bad_encoding());
     h.key(Key::Escape, Modifiers::NONE);
     h.click(pos2(865., 743.));
-    assert_eq!(h.app.menu.map(|m| m.kind), Some(crate::app::Menu::Encoding));
+    assert_eq!(
+        h.app.overlays.menu.map(|m| m.kind),
+        Some(crate::app::Menu::Encoding)
+    );
     h.app.apply(crate::app::Cmd::ReopenAs(Encoding::Gb18030));
     h.drain();
     assert_eq!(h.app.tab().encoding, Encoding::Gb18030);

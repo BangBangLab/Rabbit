@@ -43,9 +43,9 @@ fn type_in_preview_switch_modes_and_preserve_source() {
     h.event(Event::Ime(ImeEvent::Commit("中".into())));
     assert_eq!(h.text(), before + "中");
     h.key(Key::W, CTRL);
-    assert!(matches!(h.app.dialog, Some(Dialog::Dirty(_))));
+    assert!(matches!(h.app.overlays.dialog, Some(Dialog::Dirty(_))));
     h.key(Key::Escape, Modifiers::NONE);
-    assert!(h.app.dialog.is_none());
+    assert!(h.app.overlays.dialog.is_none());
     assert!(h.editor().dirty());
 }
 
@@ -106,7 +106,7 @@ fn pointer_selection_tools_apply_and_remove_styles_without_stealing_the_selectio
     assert_eq!(h.text(), source);
     let r = h.view().tools.unwrap();
     h.click(r.right_center() - vec2(21., 0.));
-    assert!(h.app.link.is_some());
+    assert!(h.app.overlays.link.is_some());
     h.key(Key::Escape, Modifiers::NONE);
     h.app.apply(crate::app::Cmd::SelectionTools);
     h.idle();
@@ -286,16 +286,16 @@ fn menu_and_shortcut_reject_oversized_page_break_selections() {
     h.app
         .apply(Cmd::Menu(Menu::Insert, pos2(450., 100.), false));
     h.click_label("分页符");
-    assert!(h.app.menu.is_none());
+    assert!(h.app.overlays.menu.is_none());
     assert_eq!(h.editor().sel, selection);
     assert!(!h.editor().dirty());
-    let notice = h.app.toast.take().unwrap().text;
+    let notice = h.app.overlays.toast.take().unwrap().text;
     assert!(notice.contains("16 MiB"));
 
     h.key(Key::Enter, CTRL_SHIFT);
     assert_eq!(h.editor().sel, selection);
     assert!(!h.editor().can_undo());
-    assert_eq!(h.app.toast.take().unwrap().text, notice);
+    assert_eq!(h.app.overlays.toast.take().unwrap().text, notice);
 
     h.app.tab_mut().edit.select(0, limit);
     h.key(Key::Enter, CTRL_SHIFT);
