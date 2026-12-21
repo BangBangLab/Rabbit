@@ -10,7 +10,7 @@ use anyhow::{Result, ensure};
 use panel::Action;
 use rabbit_markdown::{
     assets::bundle::{Plan, Step},
-    storage::{self, Stamp},
+    storage::Stamp,
 };
 use std::{
     path::PathBuf,
@@ -103,11 +103,7 @@ impl Rabbit {
             return;
         }
         let (buf, images, name) = (tab.edit.buf.clone(), tab.images.clone(), tab.template("md"));
-        let directory = tab
-            .file
-            .as_ref()
-            .or(tab.original.as_ref())
-            .map(|p| storage::parent(p).to_owned());
+        let directory = tab.output_directory().map(ToOwned::to_owned);
         let (send, scan) = mpsc::channel();
         let progress = Progress::new();
         let observer = progress.clone();

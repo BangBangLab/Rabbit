@@ -27,6 +27,24 @@ fn beside(executable: &Path, name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Locate the installed guides without consulting the current working
+/// directory (which can belong to an untrusted document).
+pub fn documentation() -> Option<PathBuf> {
+    docs_at(&std::env::current_exe().ok()?)
+}
+
+fn docs_at(exe: &Path) -> Option<PathBuf> {
+    let bin = exe.parent()?;
+    let root = if bin.ends_with("usr/lib/rabbit-markdown") {
+        bin.parent()?
+            .parent()?
+            .join("share/doc/rabbit-markdown/docs")
+    } else {
+        beside(exe, "docs")?
+    };
+    root.join("使用指南.md").is_file().then_some(root)
+}
+
 fn resource(name: &str, variable: &str) -> Option<PathBuf> {
     std::env::var_os(variable)
         .filter(|value| !value.is_empty())
@@ -46,6 +64,38 @@ pub(crate) fn fonts() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn desktop_guides_use_the_layout_of_each_installer() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        for (exe, rel) in [
+            ("Rabbit/Rabbit.exe", "Rabbit/docs"),
+            ("Portable/rabbit", "Portable/docs"),
+            (
+                "usr/lib/rabbit-markdown/rabbit",
+                "usr/share/doc/rabbit-markdown/docs",
+            ),
+            (
+                "Rabbit.app/Contents/MacOS/rabbit",
+                "Rabbit.app/Contents/Resources/docs",
+            ),
+            ("target/release/rabbit", "docs"),
+        ] {
+            let docs = root.join(rel);
+            let executable = root.join(exe);
+            fs::create_dir_all(&docs)?;
+            assert_eq!(docs_at(&executable), None);
+            fs::write(docs.join("使用指南.md"), "guide")?;
+            if rel == "docs" {
+                assert_eq!(docs_at(&executable), None);
+                fs::write(root.join("Cargo.toml"), "")?;
+            }
+            assert_eq!(docs_at(&executable), Some(docs));
+        }
+        assert_eq!(docs_at(&root.join("unrelated/rabbit")), None);
+        Ok(())
+    }
 
     #[test]
     fn resources_follow_the_executable_portable_app_or_cargo_layout() -> std::io::Result<()> {

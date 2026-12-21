@@ -9,7 +9,9 @@ impl Rabbit {
 
     pub(super) fn pick_folder(&mut self) {
         if self.interactive
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = self
+                .workspace
+                .picker()
                 .set_title("打开文稿文件夹")
                 .pick_folder()
         {

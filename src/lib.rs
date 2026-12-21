@@ -8,6 +8,7 @@ pub mod media;
 pub mod merge;
 pub mod recovery;
 mod resources;
+pub use resources::documentation;
 pub mod search;
 pub mod storage;
 pub mod syntax;

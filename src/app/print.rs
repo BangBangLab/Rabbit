@@ -69,11 +69,7 @@ impl Print {
         Self {
             buf,
             images: tab.images.clone(),
-            dir: tab
-                .file
-                .as_ref()
-                .or(tab.original.as_ref())
-                .map(|p| storage::parent(p).to_owned()),
+            dir: tab.output_directory().map(ToOwned::to_owned),
             name,
             scope,
             options,

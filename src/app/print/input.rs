@@ -226,7 +226,8 @@ impl Rabbit {
         if !self.interactive {
             return;
         }
-        if let Some(path) = rfd::FileDialog::new()
+        if let Some(path) = self
+            .open_picker()
             .set_title("按页导入 PDF")
             .add_filter("PDF 文档", &["pdf"])
             .pick_file()

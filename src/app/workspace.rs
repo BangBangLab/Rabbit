@@ -31,6 +31,7 @@ impl Drop for Worker {
 pub(super) struct Workspace {
     pub visible: bool,
     pub root: Option<PathBuf>,
+    suggested: bool,
     content: bool,
     query: [String; 2],
     case: bool,
@@ -45,6 +46,50 @@ pub(super) struct Workspace {
     enter: bool,
 }
 impl Workspace {
+    pub(super) fn initial(fresh: bool, recent: &[PathBuf]) -> Self {
+        // Make the shipped examples discoverable without a startup scan or popup.
+        Self {
+            suggested: fresh,
+            root: fresh
+                .then(rabbit_markdown::documentation)
+                .flatten()
+                .filter(|docs| {
+                    recent
+                        .iter()
+                        .all(|file| super::model::in_guides(file, docs))
+                }),
+            ..Self::default()
+        }
+    }
+
+    fn choose(&mut self, root: Option<PathBuf>) {
+        self.suggested = false;
+        self.root = root;
+    }
+
+    // The first personal document restores the normal open-tab search. Never
+    // switch to scanning its directory or replace a manually selected folder.
+    pub(super) fn visit(&mut self, tab: &Tab) {
+        if self.suggested
+            && let Some(root) = &self.root
+            && let Some(file) = tab.file.as_deref().or(tab.original.as_deref())
+            && !super::model::in_guides(file, root)
+        {
+            self.choose(None);
+            if self.visible {
+                self.refresh(false);
+            }
+        }
+    }
+
+    pub(super) fn picker(&self) -> rfd::FileDialog {
+        let picker = rfd::FileDialog::new();
+        match &self.root {
+            Some(dir) if dir.is_dir() => picker.set_directory(dir),
+            _ => picker,
+        }
+    }
+
     pub fn open(&mut self, content: bool, term: Option<String>) {
         self.visible = true;
         self.focus = true;
@@ -195,7 +240,8 @@ impl Rabbit {
         self.overlays.commands = None;
         self.overlays.menu = None;
         self.find.dismiss();
-        self.workspace.root = Some(std::path::absolute(&path).unwrap_or(path));
+        self.workspace
+            .choose(Some(std::path::absolute(&path).unwrap_or(path)));
         self.workspace.open(false, None);
     }
     pub(super) fn go_result(&mut self, location: Location) {
@@ -215,5 +261,70 @@ impl Rabbit {
             }
             Source::Disk(path, _) => self.open_at(path, Some(route)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_initial_folder_is_idle_and_does_not_replace_a_session() {
+        let first = Workspace::initial(true, &[]);
+        assert_eq!(first.root, rabbit_markdown::documentation());
+        assert!(!first.visible && first.worker.is_none() && first.due.is_none());
+        assert!(Workspace::initial(false, &[]).root.is_none());
+        assert!(
+            Workspace::initial(true, &["personal.md".into()])
+                .root
+                .is_none()
+        );
+        if let Some(docs) = &first.root {
+            let again = Workspace::initial(true, &[docs.join("使用指南.md")]);
+            assert_eq!(again.root.as_ref(), Some(docs));
+        }
+    }
+
+    #[test]
+    fn keep_output_beside_user_documents_and_away_from_installed_guides() -> anyhow::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let file = tmp.path().join("自己的记录.md");
+        std::fs::write(&file, "内容")?;
+        let (mut tab, _) = Tab::open(&file)?;
+        assert_eq!(tab.output_directory(), Some(tmp.path()));
+        let mut workspace = Workspace::initial(true, &[]);
+        workspace.visit(&tab);
+        assert!(workspace.root.is_none());
+        let selected = tmp.path().join("selected");
+        workspace.choose(Some(selected.clone()));
+        workspace.visit(&tab);
+        assert_eq!(workspace.root, Some(selected));
+        if let Some(docs) = rabbit_markdown::documentation() {
+            let mut batch = crate::app::batch::Batch::default();
+            batch.add([docs.join("examples/研究笔记.md")]);
+            assert!(batch.folder.is_none());
+            let base = docs.parent().unwrap();
+            for name in ["README.md", "assets/guide.md"] {
+                tab.file = Some(base.join(name));
+                assert_eq!(tab.output_directory(), None);
+            }
+            tab.file = Some(docs.join("examples/研究笔记.md"));
+            assert_eq!(tab.output_directory(), None);
+            #[cfg(windows)]
+            {
+                tab.file = Some(docs.with_file_name("DOCS").join("examples/研究笔记.md"));
+                assert_eq!(tab.output_directory(), None);
+            }
+            #[cfg(unix)]
+            {
+                let link = tmp.path().join("reference.md");
+                std::os::unix::fs::symlink(docs.join("使用指南.md"), &link)?;
+                tab.file = Some(link);
+                assert_eq!(tab.output_directory(), None);
+            }
+            tab.original = tab.file.take();
+            assert_eq!(tab.output_directory(), None);
+        }
+        Ok(())
     }
 }

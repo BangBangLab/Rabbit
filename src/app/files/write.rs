@@ -8,7 +8,7 @@ use crate::app::{
 use rabbit_markdown::{
     buffer::Buffer,
     convert::{self, Format},
-    storage::{self, Encoding, Stamp},
+    storage::{Encoding, Stamp},
 };
 use std::path::{Path, PathBuf};
 impl Rabbit {
@@ -32,6 +32,7 @@ impl Rabbit {
             self.quitting = false;
             return;
         }
+        let save_as = save_as || (tab.file.is_some() && tab.output_directory().is_none());
         if !save_as && matches!(tab.external, Some(Some(_))) {
             self.compare();
             return;
@@ -50,8 +51,8 @@ impl Rabbit {
                 .add_filter("Markdown 文档", &["md", "markdown", "mdown", "mkd"])
                 .add_filter("文本文件", &["txt"])
                 .set_file_name(tab.template("md"));
-            if let Some(path) = tab.file.as_ref().or(tab.original.as_ref()) {
-                dlg = dlg.set_directory(storage::parent(path));
+            if let Some(dir) = tab.output_directory() {
+                dlg = dlg.set_directory(dir);
             }
             let Some(mut path) = dlg.save_file() else {
                 self.quitting = false;
@@ -136,6 +137,7 @@ impl Rabbit {
                         split.invalidate();
                     }
                     let clean = !tab.edit.dirty();
+                    self.workspace.visit(tab);
                     self.prefs.remember(path);
                     self.persist();
                     if close && clean {
@@ -194,8 +196,8 @@ impl Rabbit {
             .set_title(format!("导出{scope}为 {}", format.label()))
             .add_filter(format.label(), &[format.extension()])
             .set_file_name(name);
-        if let Some(path) = tab.file.as_ref().or(tab.original.as_ref()) {
-            dialog = dialog.set_directory(storage::parent(path));
+        if let Some(dir) = tab.output_directory() {
+            dialog = dialog.set_directory(dir);
         }
         if let Some(mut path) = dialog.save_file() {
             if path.extension().is_none() {

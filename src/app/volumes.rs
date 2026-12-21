@@ -17,7 +17,6 @@ use rabbit_markdown::{
         Format,
         volumes::{self, Completed, Part, Progress, Settings, Stage},
     },
-    storage,
 };
 use std::{
     path::{Path, PathBuf},
@@ -225,11 +224,7 @@ impl Rabbit {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let parent = tab
-            .file
-            .as_ref()
-            .or(tab.original.as_ref())
-            .map(|p| storage::parent(p).to_owned());
+        let parent = tab.output_directory().map(ToOwned::to_owned);
         let mut settings = Settings::new(format);
         settings.pdf = self.prefs.pdf;
         self.volumes = Panel {

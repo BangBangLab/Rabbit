@@ -20,11 +20,27 @@ use std::{
     time::{Duration, Instant},
 };
 impl Rabbit {
+    pub(in crate::app) fn open_picker(&self) -> rfd::FileDialog {
+        if let Some(dir) = self
+            .tab()
+            .file
+            .as_deref()
+            .or(self.tab().original.as_deref())
+            .and_then(|p| p.parent())
+            .filter(|p| p.is_dir())
+        {
+            rfd::FileDialog::new().set_directory(dir)
+        } else {
+            self.workspace.picker()
+        }
+    }
+
     pub(in crate::app) fn pick(&mut self) {
         if !self.interactive {
             return;
         }
-        let picker = rfd::FileDialog::new()
+        let picker = self
+            .open_picker()
             .set_title("打开文档或导入为 Markdown")
             .add_filter("支持的文件", &convert::all_inputs())
             .add_filter("Markdown 和纯文本", convert::TEXT_INPUTS)
@@ -50,7 +66,8 @@ impl Rabbit {
         if !self.interactive {
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = self
+            .open_picker()
             .set_title(format!("使用 {} 打开文稿", encoding.name()))
             .add_filter("Markdown 和纯文本", convert::TEXT_INPUTS)
             .add_filter("所有文件", &["*"])

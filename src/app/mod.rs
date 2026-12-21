@@ -166,6 +166,7 @@ impl Rabbit {
             } else {
                 Tab::blank(1)
             };
+        let workspace = workspace::Workspace::initial(offer && !prefs.has_session(), &prefs.recent);
         let mut app = Self {
             ctx: ctx.clone(),
             prefs,
@@ -179,7 +180,7 @@ impl Rabbit {
             jobs: Jobs::new(),
             loading: vec![],
             reports: Default::default(),
-            workspace: workspace::Workspace::default(),
+            workspace,
             batch: batch::Batch::default(),
             volumes: volumes::Panel::default(),
             packing: None,
@@ -237,6 +238,7 @@ impl Rabbit {
         if self.session.activate(index, &mut self.prefs) {
             self.overlays.viewer = None;
         }
+        self.workspace.visit(self.session.current());
         self.window.show_recent = false;
         self.overlays.menu = None;
         self.find.dismiss();

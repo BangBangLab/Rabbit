@@ -81,6 +81,30 @@ impl Drop for Tab {
         }
     }
 }
+pub(super) fn in_guides(path: &Path, docs: &Path) -> bool {
+    path.ancestors()
+        .any(|dir| super::links::same_path(dir, docs))
+        || docs.parent().is_some_and(|base| {
+            ["README.md", "assets/guide.md"]
+                .iter()
+                .any(|name| super::links::same_path(path, &base.join(name)))
+        })
+}
+
+pub(super) fn installed_guide(path: &Path) -> bool {
+    let Some(docs) = rabbit_markdown::documentation() else {
+        return false;
+    };
+    if in_guides(path, &docs) {
+        return true;
+    }
+    // Resolve aliases only on explicit output operations, never on startup.
+    match (path.canonicalize(), docs.canonicalize()) {
+        (Ok(file), Ok(root)) => in_guides(&file, &root),
+        _ => false,
+    }
+}
+
 impl Tab {
     fn new(title: String, edit: Editor) -> Self {
         Self {
@@ -242,6 +266,13 @@ impl Tab {
         let s = self.edit.section(self.edit.sel.head)?;
         Some(("当前章节", s.start..s.end))
     }
+    /// Keep the document's base for images, but never suggest the installation
+    /// directory as the destination for edited examples or exports.
+    pub fn output_directory(&self) -> Option<&Path> {
+        let path = self.file.as_deref().or(self.original.as_deref())?;
+        (!installed_guide(path)).then(|| storage::parent(path))
+    }
+
     pub fn template(&self, ext: &str) -> String {
         let mut name = PathBuf::from(&self.title);
         if self.is_blank() || (self.file.is_none() && !self.demo && self.original.is_none()) {

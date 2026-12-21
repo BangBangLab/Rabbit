@@ -40,11 +40,12 @@ impl Workspace {
         glyph(p, pos2(dir.right() - 12., y), ph::CARET_DOWN, 13., t.muted);
         if resp.clicked()
             && interactive
-            && let Some(folder) = rfd::FileDialog::new()
+            && let Some(folder) = self
+                .picker()
                 .set_title("选择要查找文稿的文件夹")
                 .pick_folder()
         {
-            self.root = Some(folder);
+            self.choose(Some(folder));
             refresh = true;
         }
         if self.root.is_some()
@@ -58,7 +59,7 @@ impl Workspace {
                 false,
             )
         {
-            self.root = None;
+            self.choose(None);
             refresh = true;
         }
         refresh
@@ -241,9 +242,9 @@ impl Workspace {
             label(&p, pos2(left + 30., y), hint, font(12.5), t.accent);
             if hover(ui, "pick-folder", hint_rect, "打开文件夹").clicked()
                 && interactive
-                && let Some(folder) = rfd::FileDialog::new().pick_folder()
+                && let Some(folder) = self.picker().pick_folder()
             {
-                self.root = Some(folder);
+                self.choose(Some(folder));
                 self.open(self.content, None);
             }
         } else {

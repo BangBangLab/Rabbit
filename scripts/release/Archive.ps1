@@ -56,6 +56,10 @@ if ($system -eq 'windows') {
     if ($system -eq 'macos') {
         # A DMG or PKG installs the application by itself. Carry all notices
         # inside the signed bundle as well as beside it in the portable ZIP.
+        # The bundled guides use relative links to the README and quick start.
+        foreach ($name in 'docs', 'README.md', 'assets') {
+            Copy-Item -LiteralPath "$base/$name" -Destination $resources -Recurse
+        }
         Copy-Item -LiteralPath "$base/licenses" -Destination $resources -Recurse
         Copy-Item -LiteralPath "$base/LICENSE" -Destination $resources
         & "$PSScriptRoot/MacBundle.ps1" -App "$base/Rabbit.app" -Version $version -IconPng $icon

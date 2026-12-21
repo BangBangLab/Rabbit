@@ -25,7 +25,7 @@ Install-RabbitPkg $Package $Version
 Assert-RabbitLicense "$app/Contents/Resources"
 & codesign --verify --deep --strict --verbose $app
 if ($LASTEXITCODE) { throw 'Installed app signature failed' }
-& "$app/Contents/MacOS/rabbit-cli" convert "$Base/docs/examples/研究笔记.md" "$Work/pkg-installed.pdf"
+& "$app/Contents/MacOS/rabbit-cli" convert "$app/Contents/Resources/docs/examples/研究笔记.md" "$Work/pkg-installed.pdf"
 if ($LASTEXITCODE) { throw 'Installed CLI conversion failed' }
 $preferences = Join-Path $HOME 'Library/Application Support/RabbitMarkdown/preferences.json'
 function Test-FinderOpen([string]$Name, [switch]$NewWindow) {

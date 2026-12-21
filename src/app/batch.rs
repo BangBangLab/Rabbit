@@ -63,7 +63,7 @@ impl Batch {
                 self.error = Some("已跳过不支持的格式。".into());
                 continue;
             }
-            if self.folder.is_none() {
+            if self.folder.is_none() && !model::installed_guide(&path) {
                 self.folder = Some(storage::parent(&path).join("Rabbit 导出"));
             }
             if !self.sources.contains(&path) {
@@ -213,7 +213,13 @@ impl Batch {
             self.sources.remove(i);
         }
     }
-    fn panel(&mut self, ui: &mut Ui, t: Palette, interactive: bool) -> bool {
+    fn panel(
+        &mut self,
+        ui: &mut Ui,
+        t: Palette,
+        interactive: bool,
+        workspace: &super::workspace::Workspace,
+    ) -> bool {
         let ctx = ui.ctx().clone();
         let screen = ui.max_rect();
         let mut start = false;
@@ -253,7 +259,8 @@ impl Batch {
                         } else {
                             if ui.add_sized([90., 30.], Button::new("添加文件")).clicked()
                                 && interactive
-                                && let Some(files) = rfd::FileDialog::new()
+                                && let Some(files) = workspace
+                                    .picker()
                                     .set_title("选择要转换的文档")
                                     .add_filter("支持的文档", &convert::all_inputs())
                                     .pick_files()
@@ -299,7 +306,7 @@ impl Batch {
                         .folder
                         .as_ref()
                         .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| "添加文档后自动选择输出目录".to_owned());
+                        .unwrap_or_else(|| "请选择输出文件夹".to_owned());
                     let (rect, r) = ui.allocate_exact_size(vec2(width - 151., 30.), Sense::hover());
                     short(
                         ui.painter(),
@@ -428,7 +435,7 @@ impl Rabbit {
     pub(super) fn show_batch(&mut self, ui: &mut Ui, t: Palette) {
         if self.batch.visible
             && self.overlays.dialog.is_none()
-            && self.batch.panel(ui, t, self.interactive)
+            && self.batch.panel(ui, t, self.interactive, &self.workspace)
         {
             self.start_batch();
         }
