@@ -202,6 +202,13 @@ pub struct Heading {
     pub title: Arc<str>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Section {
+    pub start: usize,
+    pub body: usize,
+    pub end: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Item {
     Heading(u8, Arc<str>),
@@ -235,6 +242,26 @@ pub struct Structure {
 }
 
 impl Structure {
+    /// A partial scan can only close a section at another heading. Supply
+    /// the end of the document only after scanning the whole buffer.
+    pub(crate) fn section(&self, pos: usize, document_end: Option<usize>) -> Option<Section> {
+        let i = self
+            .headings
+            .partition_point(|h| h.at <= pos)
+            .checked_sub(1)?;
+        let heading = &self.headings[i];
+        let end = self.headings[i + 1..]
+            .iter()
+            .find(|next| next.level <= heading.level)
+            .map(|h| h.at)
+            .or(document_end.filter(|_| !self.truncated))?;
+        (heading.body <= end).then_some(Section {
+            start: heading.at,
+            body: heading.body,
+            end,
+        })
+    }
+
     /// Sections are cut on physical lines. A marker's line-local payload
     /// remains valid after moving it. Refresh the boundary line endings,
     /// then rebuild headings, cross references, and block relationships.
@@ -317,12 +344,26 @@ impl Structure {
         Self::scan_range(buf, 0..limit.min(buf.len()), &cancel)
     }
     fn scan_range(buf: &Buffer, range: Range<usize>, cancel: &dyn Fn() -> bool) -> Self {
+        Self::scan_with_limit(buf, range, cancel, MAX_HEADINGS)
+    }
+
+    /// A named section must be unique beyond the editor's outline too.
+    /// Reuse every heading in the bounded marker stream for this query.
+    pub(crate) fn scan_sections(buf: &Buffer) -> Self {
+        Self::scan_with_limit(buf, 0..buf.len(), &|| false, MAX_MARKERS)
+    }
+    fn scan_with_limit(
+        buf: &Buffer,
+        range: Range<usize>,
+        cancel: &dyn Fn() -> bool,
+        heading_limit: usize,
+    ) -> Self {
         let limit = range.end;
         let mut out = Self {
             markers: Self::read_markers(buf, range, cancel),
             ..Default::default()
         };
-        out.reflow(limit);
+        out.reflow_with_limit(limit, heading_limit);
         out
     }
     /// The local syntax window can change link and footnote resolution even

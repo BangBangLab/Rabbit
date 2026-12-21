@@ -3,7 +3,6 @@ mod batch;
 use super::{Format, export_buffer, import, needs_import};
 use crate::{
     buffer::Buffer,
-    edit::Editor,
     storage::{self, Stamp},
     syntax::Structure,
 };
@@ -48,18 +47,18 @@ impl Scope {
                 Ok(buf.slice(start..end))
             }
             Self::Section(name) => {
-                ensure!(!name.trim().is_empty(), "请输入完整的标题文字。");
-                let mut editor = Editor::new(buf, "\n", true);
-                if !editor.indexed_full {
-                    editor.begin_scan();
-                    let structure = Structure::scan(&editor.buf);
-                    editor.install_scan(0, structure);
-                }
-                let mut found = editor
-                    .syntax
+                let name = name.trim();
+                ensure!(!name.is_empty(), "请输入完整的标题文字。");
+                let structure = Structure::scan_sections(&buf);
+                ensure!(buf.writable(), "文件读取失败或包含无效的 UTF-8。");
+                ensure!(
+                    !structure.truncated,
+                    "大纲索引不完整，无法确认标题唯一，请使用 --lines 指定行号范围。"
+                );
+                let mut found = structure
                     .headings
                     .iter()
-                    .filter(|h| h.label() == name.trim() || h.title.as_ref() == name.trim());
+                    .filter(|h| h.label() == name || h.title.as_ref() == name);
                 let target = found
                     .next()
                     .context("没有找到对应的标题，请核对标题文字或改用 --lines")?;
@@ -67,10 +66,10 @@ impl Scope {
                     found.next().is_none(),
                     "存在同名标题，请使用 --lines 指定行号范围。"
                 );
-                let range = editor
-                    .section(target.at)
+                let range = structure
+                    .section(target.at, Some(buf.len()))
                     .context("此章节超出了大纲索引范围，请使用 --lines 导出。")?;
-                Ok(editor.buf.slice(range.start..range.end))
+                Ok(buf.slice(range.start..range.end))
             }
         }
     }

@@ -1,14 +1,7 @@
 //! Section folding and a per-document list of jump destinations. Neither
 //! operation changes the buffer or adds an undo step.
-use super::{Editor, Selection};
+use super::{Editor, Section, Selection};
 use std::ops::Range;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Section {
-    pub start: usize,
-    pub body: usize,
-    pub end: usize,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Destination {
@@ -147,22 +140,9 @@ impl Navigation {
 }
 
 impl Editor {
-    /// A partial outline cannot prove where its last section ends. Wait
-    /// for a real boundary before offering to fold or export that section.
     pub fn section(&self, pos: usize) -> Option<Section> {
-        let headings = &self.syntax.headings;
-        let i = headings.partition_point(|h| h.at <= pos).checked_sub(1)?;
-        let h = &headings[i];
-        let end = headings[i + 1..]
-            .iter()
-            .find(|next| next.level <= h.level)
-            .map(|h| h.at)
-            .or_else(|| (self.indexed_full && !self.syntax.truncated).then(|| self.buf.len()))?;
-        (h.body <= end).then_some(Section {
-            start: h.at,
-            body: h.body,
-            end,
-        })
+        self.syntax
+            .section(pos, self.indexed_full.then(|| self.buf.len()))
     }
 
     fn keep_selection_visible(&mut self) {

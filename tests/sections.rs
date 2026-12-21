@@ -1,4 +1,55 @@
-use rabbit_markdown::{buffer::Buffer, edit::Editor, syntax::Structure};
+use rabbit_markdown::{
+    buffer::Buffer,
+    convert::job::Scope,
+    edit::{Editor, Section},
+    syntax::{FOREGROUND, Structure},
+};
+
+#[test]
+fn export_finds_sections_beyond_the_initial_outline() {
+    let tail = "# 末章 {#end}\r\n正文\r\n## 子标题\r\n结尾";
+    let source = format!(
+        "# 开篇\r\n{}\r\n{tail}",
+        "正文\r\n".repeat(FOREGROUND / 8 + 1)
+    );
+    let editor = Editor::text(source);
+    assert!(!editor.indexed_full);
+    assert_eq!(editor.section(0), None);
+    for name in [" 末章 ", "末章 {#end}"] {
+        let part = Scope::Section(name.into())
+            .select(editor.buf.clone())
+            .unwrap();
+        assert_eq!(part.full_text().unwrap(), tail);
+    }
+}
+
+#[test]
+fn section_export_rejects_duplicate_labels_and_incomplete_boundaries() {
+    let source = Buffer::new("# 标题 {#a}\n甲\n# 标题 {#b}\n乙");
+    assert!(Scope::Section("标题".into()).select(source).is_err());
+
+    let source = format!("# 开篇\n# 尾篇\n{}# 开篇\n", "## 小节\n".repeat(20_000));
+    let editor = Editor::text(source);
+    assert!(editor.indexed_full && editor.syntax.truncated);
+    let first: Section = editor.section(0).unwrap();
+    assert_eq!(first.end, "# 开篇\n".len());
+    assert_eq!(editor.section(first.end), None);
+    // The first section is closed, but its label also occurs beyond the index.
+    let error = Scope::Section("开篇".into())
+        .select(editor.buf.clone())
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("同名标题"));
+    // The editor's heading limit must not reject a unique named export.
+    let tail = Scope::Section("尾篇".into()).select(editor.buf).unwrap();
+    assert_eq!(
+        tail.full_text().unwrap(),
+        format!("# 尾篇\n{}", "## 小节\n".repeat(20_000))
+    );
+    let over_budget = Buffer::new(format!("# 开篇\n# 尾篇\n{}", "## 小节\n".repeat(100_000)));
+    assert!(Scope::Section("开篇".into()).select(over_budget).is_err());
+}
+
 fn assert_structure(e: &Editor) {
     let fresh = Structure::scan_until(&e.buf, e.buf.len(), || false);
     assert_eq!(

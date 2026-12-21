@@ -183,6 +183,9 @@ impl Structure {
     }
 
     pub(super) fn reflow(&mut self, len: usize) {
+        self.reflow_with_limit(len, MAX_HEADINGS);
+    }
+    pub(super) fn reflow_with_limit(&mut self, len: usize, heading_limit: usize) {
         self.headings.clear();
         self.blocks.clear();
         self.references.clear();
@@ -211,7 +214,7 @@ impl Structure {
                 Item::Underline(level, distance, title) => {
                     let start = m.at.saturating_sub(*distance);
                     if self.blocks.last().is_none_or(|b| b.next <= start) {
-                        if self.headings.len() < MAX_HEADINGS {
+                        if self.headings.len() < heading_limit {
                             self.headings.push(Heading {
                                 at: start,
                                 body: m.next,
@@ -231,7 +234,7 @@ impl Structure {
                     }
                 }
                 Item::Heading(level, title) => {
-                    if self.headings.len() < MAX_HEADINGS {
+                    if self.headings.len() < heading_limit {
                         self.headings.push(Heading {
                             at: m.at,
                             body: m.next,
