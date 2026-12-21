@@ -7,6 +7,7 @@
 - `src/docx/mod.rs` 使用 Word 原生字段表示高亮、下划线、段落底边线与手动分页，任务项使用可勾选的复选框控件与独立的列表样式，并按链接协议筛选文档外部关系。以 Office 兼容性命名空间的可忽略属性标明代码语言、自动表头加粗、脚注标签、分隔线与原公式的 TeX 写法。
 - `src/docx/math.rs` 限制嵌套深度，过深的公式保留剩余文本并产生警告。矩阵和对齐公式中的空单元格使用保留空格，防止 LibreOffice 遗失整行。
 - `src/options.rs` 和 `src/docx/mod.rs` 增加可选代码配色接口，按 UTF-8 字节边界写入原生 Word 文本颜色。
+- `src/options.rs` 和 `src/docx/mod.rs` 增加可选合并单元格表格回调，写入原生 Word `<w:gridSpan>` 与 `<w:vMerge>` 表格。
 - `src/docx/mod.rs` 在自动目录标记的位置插入带缓存链接的 Word 目录域。
 
 未包含上游的集成测试与文档截图。修改由 Rabbit 项目维护。

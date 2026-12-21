@@ -29,16 +29,17 @@ impl Gallery {
             let key = match self.kind {
                 Kind::Equation => art::Key::Math(data, !self.inline, t.dark),
                 Kind::Diagram => art::Key::Diagram(data, t.dark),
+                Kind::OpenUi => art::Key::OpenUi(data, t.dark),
             };
             cache.get(key)
         };
         match status {
             Status::Ready(texture) => {
                 let size = texture.fit(
-                    if self.kind == Kind::Diagram {
-                        1.35
-                    } else {
-                        2.1
+                    match self.kind {
+                        Kind::Equation => 2.1,
+                        Kind::Diagram => 1.35,
+                        Kind::OpenUi => 1.0,
                     },
                     (rect.size() - vec2(32., 20.)).max(Vec2::splat(1.)),
                 );

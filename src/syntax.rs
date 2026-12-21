@@ -12,6 +12,7 @@ use spans::inline_in;
 pub use spans::{Mark, Style, inline, math_marks};
 pub mod code;
 pub(crate) mod display;
+pub(crate) mod html_table;
 pub(crate) mod stream;
 pub use anchors::{Anchors, anchor_name, decode_fragment, heading_parts};
 
@@ -182,8 +183,10 @@ fn trim_range(s: &str, range: Range<usize>) -> Range<usize> {
 pub enum BlockKind {
     Code(Arc<str>),
     Mermaid,
+    OpenUi,
     Math,
     Table,
+    HtmlTable,
     Setext(u8),
 }
 #[derive(Clone, Debug)]
@@ -214,6 +217,7 @@ enum Item {
     Heading(u8, Arc<str>),
     Fence(u8, usize, Arc<str>),
     Display(display::Display),
+    HtmlTable(html_table::Tag),
     Row(bool),
     Reference(Arc<str>, Arc<str>),
     Footnote(Arc<str>, Arc<str>),

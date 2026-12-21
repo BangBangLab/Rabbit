@@ -123,9 +123,12 @@ pub(super) fn insert() -> Vec<Entry> {
     vec![
         Entry::command(INSERT_IMAGE, tr!("本地图片")),
         Entry::command(TABLE, tr!("表格")),
+        Entry::command(HTML_TABLE, tr!("HTML 合并表格")),
         Entry::command(DIAGRAM, tr!("图表模板")),
+        Entry::command(OPENUI_TEMPLATE, tr!("OpenUI 模板")),
         Entry::command(EQUATION, tr!("公式模板")),
         Entry::command(MERMAID, tr!("Mermaid 图表")),
+        Entry::command(OPENUI, tr!("OpenUI 界面")),
         Entry::command(INLINE_MATH, tr!("行内公式")),
         Entry::command(MATH, tr!("独立公式")),
         Entry::command(CODE, tr!("代码块")),

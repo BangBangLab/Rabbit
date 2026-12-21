@@ -93,6 +93,7 @@ impl Viewer {
         match &*self.key {
             ArtKey::Math(..) => tr!("LaTeX 公式"),
             ArtKey::Diagram(..) => tr!("Mermaid 图表"),
+            ArtKey::OpenUi(..) => tr!("OpenUI 界面"),
             ArtKey::Picture(..) | ArtKey::Thumbnail(_) => tr!("图片预览"),
             ArtKey::Remote(_) => tr!("远程图片"),
         }

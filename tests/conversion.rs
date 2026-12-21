@@ -508,3 +508,126 @@ print('hello')
     }
     Ok(())
 }
+
+#[test]
+fn html_table_and_openui_export_across_all_formats() -> anyhow::Result<()> {
+    let source = r#"# 合并表格与 OpenUI 导出
+
+<table>
+  <caption>季度交付汇总</caption>
+  <thead>
+    <tr>
+      <th rowspan="2">模块</th>
+      <th colspan="2" align="center">指标进度</th>
+    </tr>
+    <tr>
+      <th align="right">Q1</th>
+      <th align="right">Q2</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="2"><strong>引擎</strong></td>
+      <td align="right"><code>120</code></td>
+      <td align="right">150<br>达标</td>
+    </tr>
+    <tr>
+      <td colspan="2" align="center">合并备注<script>alert(1)</script></td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td>总计</td>
+      <td colspan="2" align="right">270</td>
+    </tr>
+  </tfoot>
+</table>
+
+```openui-lang
+root = Card([hdr, bar, tbl])
+hdr = CardHeader("季度看板", "离线 OpenUI 渲染")
+bar = BarChart(["Q1", "Q2"], [Series("收入", [120, 180])], "grouped", "季度", "万元")
+tbl = Table([Col("项目", "string"), Col("状态", "string")], [["解析器", Tag("完成", null, null, "success")]])
+```
+"#;
+
+    // 1. Standalone OpenUI SVG & PNG rasterization
+    let oui_src = "root = Card([CardHeader(\"标题\"), TextContent(\"正文\")])";
+    let svg = media::openui_svg(oui_src, false)?;
+    assert!(svg.contains("<svg") && svg.contains("标题") && !svg.contains("<script"));
+    let art = media::openui(oui_src, false)?;
+    assert!(art.width > 40 && art.height > 20);
+    let png = art.editable_png(&media::openui_markup(oui_src))?;
+    assert!(media::embedded_markup(&png).unwrap().contains("CardHeader"));
+
+    let dir = tempdir()?;
+
+    // 2. HTML export + XSS sanitization + OpenUI editable PNG roundtrip
+    let html_path = dir.path().join("rich.html");
+    convert::export(source, dir.path(), &html_path, Format::Html)?;
+    let html = std::fs::read_to_string(&html_path)?;
+    assert!(
+        html.contains("<table") && html.contains("colspan=\"2\"") && html.contains("rowspan=\"2\"")
+    );
+    assert!(html.contains("<caption>季度交付汇总</caption>"));
+    assert!(!html.contains("<script>"));
+    assert!(html.contains("alt=\"OpenUI\"") && html.contains("data:image/png"));
+    let from_html = convert::import(&html_path)?.text;
+    assert!(
+        from_html.contains("```openui") && from_html.contains("季度看板"),
+        "{from_html}"
+    );
+
+    // 3. Word (DOCX) export: native gridSpan + vMerge + embedded OpenUI editable PNG
+    let docx_path = dir.path().join("rich.docx");
+    convert::export(source, dir.path(), &docx_path, Format::Word)?;
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&docx_path)?)?;
+    let mut xml = String::new();
+    archive
+        .by_name("word/document.xml")?
+        .read_to_string(&mut xml)?;
+    assert!(
+        xml.contains("<w:gridSpan w:val=\"2\"/>"),
+        "missing gridSpan in DOCX"
+    );
+    assert!(
+        xml.contains("<w:vMerge w:val=\"restart\"/>"),
+        "missing vMerge restart in DOCX"
+    );
+    assert!(
+        xml.contains("<w:vMerge/>"),
+        "missing vMerge continue in DOCX"
+    );
+    assert!(xml.contains("季度交付汇总"));
+    let from_docx = convert::import(&docx_path)?.text;
+    assert!(
+        from_docx.contains("```openui") && from_docx.contains("BarChart"),
+        "{from_docx}"
+    );
+
+    // 4. LaTeX export: multirow + multicolumn + cline + OpenUI figure
+    let tex_path = dir.path().join("rich.tex");
+    convert::export(source, dir.path(), &tex_path, Format::Latex)?;
+    let tex = std::fs::read_to_string(&tex_path)?;
+    assert!(tex.contains(r"\usepackage{multirow}"), "{tex}");
+    assert!(tex.contains(r"\multicolumn{2}"), "{tex}");
+    assert!(tex.contains(r"\multirow{2}"), "{tex}");
+    assert!(tex.contains(r"\cline{"), "{tex}");
+    assert!(tex.contains(r"\includegraphics"), "{tex}");
+    let from_tex = convert::import(&tex_path)?.text;
+    assert!(
+        from_tex.contains("```openui") && from_tex.contains("季度看板"),
+        "{from_tex}"
+    );
+
+    // 5. PDF export (when body font is available)
+    if media::font_path(media::Face::Body).is_some() {
+        let pdf_path = dir.path().join("rich.pdf");
+        convert::export(source, dir.path(), &pdf_path, Format::Pdf)?;
+        let pdf = pdf_extract::Document::load(&pdf_path)?;
+        assert!(!pdf.get_pages().is_empty());
+        assert!(pdf.catalog()?.has(b"StructTreeRoot"));
+    }
+
+    Ok(())
+}

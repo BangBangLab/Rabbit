@@ -54,7 +54,11 @@ impl View {
             || editor.syntax.block(editor.sel.head).is_some_and(|b| {
                 matches!(
                     b.kind,
-                    BlockKind::Math | BlockKind::Code(_) | BlockKind::Mermaid
+                    BlockKind::Math
+                        | BlockKind::Code(_)
+                        | BlockKind::Mermaid
+                        | BlockKind::OpenUi
+                        | BlockKind::HtmlTable
                 )
             })
         {

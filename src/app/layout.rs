@@ -19,6 +19,7 @@ use std::{ops::Range, sync::Arc};
 mod contents;
 mod figure;
 mod grid;
+mod html_table;
 mod paragraph;
 mod plain;
 mod rich;
@@ -111,6 +112,7 @@ pub enum Paint {
     Short(Pos2, String, FontId, Color32, f32),
     Icon(Pos2, &'static str, f32, Color32),
     Image(Rect, Texture),
+    Galley(Pos2, Arc<Galley>, Color32),
     Dot(Pos2, f32, Color32),
 }
 pub struct Row {
@@ -236,6 +238,9 @@ impl Row {
                         Color32::WHITE,
                     );
                 }
+                Paint::Galley(pos, galley, color) => {
+                    p.galley(*pos + off, galley.clone(), *color);
+                }
                 Paint::Dot(pos, rad, c) => {
                     p.circle_filled(*pos + off, *rad, *c);
                 }
@@ -303,10 +308,18 @@ impl Engine<'_> {
         self.reveal.is_some_and(|pos| pos >= start && pos <= end)
     }
     fn collapsed(&self, b: &syntax::Block) -> bool {
+        let limit = if matches!(b.kind, BlockKind::HtmlTable) {
+            128 * 1024
+        } else {
+            96 * 1024
+        };
         !self.source
             && b.closed
-            && matches!(b.kind, BlockKind::Math | BlockKind::Mermaid)
-            && b.body.len() <= 96 * 1024
+            && matches!(
+                b.kind,
+                BlockKind::Math | BlockKind::Mermaid | BlockKind::OpenUi | BlockKind::HtmlTable
+            )
+            && b.body.len() <= limit
             && !self.active(
                 b.start,
                 b.next.saturating_sub(usize::from(
@@ -344,7 +357,11 @@ impl Engine<'_> {
             self.raw(&l, &mut row, true, b);
         } else if let Some(b) = b {
             if self.collapsed(b) {
-                self.figure(&mut row, b);
+                if matches!(b.kind, BlockKind::HtmlTable) {
+                    self.html_table_block(&mut row, b);
+                } else {
+                    self.figure(&mut row, b);
+                }
             } else if matches!(b.kind, BlockKind::Table) {
                 self.table(&l, &mut row, b);
             } else if let BlockKind::Setext(level) = b.kind {

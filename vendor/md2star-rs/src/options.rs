@@ -12,7 +12,53 @@
 
 use std::path::PathBuf;
 
-use crate::ast::Warning;
+use crate::ast::{Align, Inline, Warning};
+
+/// Vertical merge state for one OOXML table cell (`<w:vMerge>`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VMerge {
+    /// Cell is not vertically merged.
+    None,
+    /// First row of a vertically merged cell (`w:val="restart"`).
+    Restart,
+    /// Continuation row of a vertically merged cell.
+    Continue,
+}
+
+/// One cell in a host-supplied merged-cell table.
+#[derive(Debug, Clone)]
+pub struct SpanCell {
+    /// Number of columns spanned by this cell (`>= 1`).
+    pub colspan: usize,
+    /// Vertical merge role in this row.
+    pub vmerge: VMerge,
+    /// Whether the cell is styled as a table header.
+    pub header: bool,
+    /// Horizontal paragraph alignment inside the cell.
+    pub align: Align,
+    /// Inline content for non-continuation cells.
+    pub content: Vec<Inline>,
+}
+
+/// One row in a host-supplied merged-cell table.
+#[derive(Debug, Clone)]
+pub struct SpanRow {
+    /// Whether this row repeats as a table header (`<w:tblHeader/>`).
+    pub header: bool,
+    /// Cells spanning the row from left to right.
+    pub cells: Vec<SpanCell>,
+}
+
+/// Host-supplied merged-cell table for DOCX export.
+#[derive(Debug, Clone)]
+pub struct SpanTable {
+    /// Optional caption inlines placed above the table.
+    pub caption: Vec<Inline>,
+    /// Total number of logical grid columns.
+    pub cols: usize,
+    /// Rows from top to bottom.
+    pub rows: Vec<SpanRow>,
+}
 
 /// The output format of a conversion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +111,8 @@ pub struct Options {
     /// Rabbit: optional per-line code colors from the host. Offsets are
     /// exclusive UTF-8 byte positions and colors are 24-bit RGB.
     pub code_styles: Option<fn(&str, &str) -> Vec<Vec<(usize, u32)>>>,
+    /// Rabbit: optional host parser for HTML `<table>` blocks with merged cells.
+    pub html_table: Option<fn(&str) -> Option<SpanTable>>,
     /// `--toc`: insert a table of contents.
     pub toc: bool,
     /// `--allow-remote-images`: fetch `http(s)://` images (needs the `net` feature).

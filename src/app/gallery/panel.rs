@@ -82,10 +82,12 @@ impl Gallery {
         let steps = self.entries[self.index].steps;
         let title = if steps {
             tr!("步骤")
-        } else if self.kind == Kind::Equation {
-            "LaTeX"
         } else {
-            "Mermaid"
+            match self.kind {
+                Kind::Equation => "LaTeX",
+                Kind::Diagram => "Mermaid",
+                Kind::OpenUi => "OpenUI",
+            }
         };
         label(p, pos2(x, y), title, bold(13.), t.minor);
         let reset_w = text_width(p, tr!("还原"), font(12.5)) + 29.;
@@ -230,13 +232,19 @@ impl Gallery {
                 let left = divider + pad;
                 let right = r.right() - pad;
                 let eq = self.kind == Kind::Equation;
-                let title = match (eq, self.existing) {
-                    (true, false) => tr!("插入公式"),
-                    (false, false) => tr!("插入图表"),
-                    (true, true) => tr!("编辑公式"),
-                    (false, true) => tr!("编辑图表"),
+                let title = match (self.kind, self.existing) {
+                    (Kind::Equation, false) => tr!("插入公式"),
+                    (Kind::Diagram, false) => tr!("插入图表"),
+                    (Kind::OpenUi, false) => tr!("插入 OpenUI 界面"),
+                    (Kind::Equation, true) => tr!("编辑公式"),
+                    (Kind::Diagram, true) => tr!("编辑图表"),
+                    (Kind::OpenUi, true) => tr!("编辑 OpenUI 界面"),
                 };
-                let logo = if eq { ph::FUNCTION } else { ph::FLOW_ARROW };
+                let logo = match self.kind {
+                    Kind::Equation => ph::FUNCTION,
+                    Kind::Diagram => ph::FLOW_ARROW,
+                    Kind::OpenUi => ph::LAYOUT,
+                };
                 glyph(&p, pos2(r.left() + pad + 10., middle), logo, 22., t.accent);
                 label(
                     &p,

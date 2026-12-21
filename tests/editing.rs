@@ -601,3 +601,99 @@ fn rectangular_paste_grows_both_directions_and_undo_restores_exact_source() {
         assert_eq!(content(&e), table);
     }
 }
+
+#[test]
+fn html_tables_and_openui_blocks_scan_incrementally_and_respect_fences() {
+    let doc = concat!(
+        "# 复合结构\n\n",
+        "<table>\n",
+        "  <thead>\n",
+        "    <tr><th rowspan=\"2\">模块</th><th colspan=\"2\">指标</th></tr>\n",
+        "    <tr><th>Q1</th><th>Q2</th></tr>\n",
+        "  </thead>\n",
+        "  <tbody>\n",
+        "    <tr><td>核心</td><td>120</td><td>150</td></tr>\n",
+        "  </tbody>\n",
+        "</table>\n\n",
+        "```html\n",
+        "<table><tr><td>代码围栏内不当作表格</td></tr></table>\n",
+        "```\n\n",
+        "```openui-lang\n",
+        "root = Card([CardHeader(\"总览\"), TextContent(\"你好\")])\n",
+        "```\n\n",
+        "```openui-js\n",
+        "const x = 1;\n",
+        "```\n",
+    );
+    let mut e = Editor::text(doc);
+    assert_eq!(e.syntax.blocks.len(), 4);
+    assert!(matches!(e.syntax.blocks[0].kind, BlockKind::HtmlTable));
+    assert!(matches!(e.syntax.blocks[1].kind, BlockKind::Code(_)));
+    assert!(matches!(e.syntax.blocks[2].kind, BlockKind::OpenUi));
+    assert!(matches!(e.syntax.blocks[3].kind, BlockKind::Code(_)));
+
+    // Incremental edits inside and around HTML table & OpenUI fences must match full scan.
+    let edits = [
+        (doc.find("120").unwrap(), "999"),
+        (doc.find("总览").unwrap(), "季度"),
+        (0, "前置段落\n\n"),
+        (
+            doc.find("</table>").unwrap(),
+            "\n<tr><td>新增</td><td>1</td><td>2</td></tr>\n",
+        ),
+    ];
+    for (pos, ins) in edits {
+        let pos = e.buf.floor(pos.min(e.buf.len()));
+        e.replace(pos..pos, ins);
+        let full = Structure::scan(&e.buf);
+        assert_eq!(
+            format!("{:?}", e.syntax.headings),
+            format!("{:?}", full.headings)
+        );
+        assert_eq!(
+            format!("{:?}", e.syntax.blocks),
+            format!("{:?}", full.blocks)
+        );
+    }
+
+    // Deleting closing </table> and restoring it keeps incremental scan exact.
+    let text_now = content(&e);
+    let close = text_now.rfind("</table>").unwrap();
+    e.replace(close..close + "</table>".len(), "");
+    assert_eq!(
+        format!("{:?}", e.syntax.blocks),
+        format!("{:?}", Structure::scan(&e.buf).blocks)
+    );
+    e.undo();
+    assert_eq!(
+        format!("{:?}", e.syntax.blocks),
+        format!("{:?}", Structure::scan(&e.buf).blocks)
+    );
+
+    // Format::HtmlTable and Format::OpenUi insert valid blocks and undo cleanly.
+    let mut fresh = Editor::text("正文");
+    fresh.mov(fresh.buf.len(), false);
+    fresh.format(Format::HtmlTable);
+    assert!(content(&fresh).contains("<table>") && content(&fresh).contains("colspan=\"2\""));
+    assert!(
+        fresh
+            .syntax
+            .blocks
+            .iter()
+            .any(|b| matches!(b.kind, BlockKind::HtmlTable))
+    );
+    fresh.undo();
+    assert_eq!(content(&fresh), "正文");
+
+    fresh.format(Format::OpenUi);
+    assert!(content(&fresh).contains("```openui"));
+    assert!(
+        fresh
+            .syntax
+            .blocks
+            .iter()
+            .any(|b| matches!(b.kind, BlockKind::OpenUi))
+    );
+    fresh.undo();
+    assert_eq!(content(&fresh), "正文");
+}

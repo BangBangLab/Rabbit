@@ -21,7 +21,7 @@ impl Editor {
         })?;
         if !matches!(
             block.kind,
-            BlockKind::Code(_) | BlockKind::Math | BlockKind::Mermaid
+            BlockKind::Code(_) | BlockKind::Math | BlockKind::Mermaid | BlockKind::OpenUi
         ) || sel.end > block.next
             || code::header(&self.buf.line_from(block.start).text).is_none()
         {
@@ -130,6 +130,10 @@ impl Editor {
                 Grammar::Mermaid => {
                     text("flowchart LR\n    A[开始] --> B[完成]").replace('\n', self.newline)
                 }
+                Grammar::OpenUi => text(
+                    "root = Card([header, body])\nheader = CardHeader(\"标题\", \"副标题\")\nbody = TextContent(\"内容\")",
+                )
+                .replace('\n', self.newline),
                 Grammar::Tex => "E = mc^2".into(),
                 _ => text("代码").into(),
             }
@@ -200,6 +204,8 @@ impl Editor {
         let lang = match &block.kind {
             BlockKind::Code(tag) => code::grammar(tag),
             BlockKind::Mermaid => Grammar::Mermaid,
+            BlockKind::OpenUi => Grammar::OpenUi,
+            BlockKind::HtmlTable => Grammar::Markup,
             _ => return None,
         };
         if line.start < block.body.start || block.closed && line.start >= block.body.end {

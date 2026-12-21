@@ -225,6 +225,12 @@ pub const DIAGRAM: Definition = command(
     "图表模板与预览",
     "mermaid 生成流程图 思维导图 时序图 饼图 模板 diagram",
 );
+pub const OPENUI_TEMPLATE: Definition = command(
+    Cmd::Gallery(Kind::OpenUi),
+    ph::LAYOUT,
+    "OpenUI 界面模板与预览",
+    "openui openui-lang oui 看板 卡片 图表 表单 界面 模板 dashboard ui",
+);
 pub const EQUATION: Definition = command(
     Cmd::Gallery(Kind::Equation),
     ph::FUNCTION,
@@ -236,6 +242,12 @@ pub const MERMAID: Definition = command(
     ph::FLOW_ARROW,
     "插入 Mermaid 图表",
     "流程图 时序图 图形 diagram",
+);
+pub const OPENUI: Definition = command(
+    Cmd::Format(Format::OpenUi),
+    ph::LAYOUT,
+    "插入 OpenUI 界面",
+    "openui openui-lang oui 看板 卡片 界面 ui",
 );
 pub const MATH: Definition = command(
     Cmd::Format(Format::Math),
@@ -250,6 +262,12 @@ pub const INLINE_MATH: Definition = command(
     "latex inline math 数学",
 );
 pub const TABLE: Definition = command(Cmd::Format(Format::Table), ph::TABLE, "插入表格", "table");
+pub const HTML_TABLE: Definition = command(
+    Cmd::Format(Format::HtmlTable),
+    ph::TABLE,
+    "插入 HTML 合并表格",
+    "html table colspan rowspan 合并单元格 复杂表格",
+);
 
 pub const CODE: Definition = command(
     Cmd::Format(Format::Code),

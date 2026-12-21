@@ -203,7 +203,11 @@ impl Editor {
         if self.syntax.block(range.start).is_some_and(|b| {
             matches!(
                 b.kind,
-                BlockKind::Math | BlockKind::Code(_) | BlockKind::Mermaid
+                BlockKind::Math
+                    | BlockKind::Code(_)
+                    | BlockKind::Mermaid
+                    | BlockKind::OpenUi
+                    | BlockKind::HtmlTable
             )
         }) {
             return Err("请在正文中插入链接。");

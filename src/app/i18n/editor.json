@@ -48,6 +48,8 @@
   ["二级标题","Heading 2","見出し 2","제목 2","Titre 2","Überschrift 2","Titolo 2","Заголовок 2"],
   ["待办","To-do","タスク","할 일","À faire","Aufgabe","Da fare","Завдання"],
   ["3 列","3 columns","3 列","3열","3 colonnes","3 Spalten","3 colonne","3 стовпці"],
+  ["合并单元格","Merged cells","セル結合","셀 병합","Cellules fusionnées","Verbundene Zellen","Celle unite","Об’єднані клітинки"],
+  ["点击编辑 HTML 表格源码","Click to edit HTML table source","クリックして HTML 表のソースを編集","클릭하여 HTML 표 소스 편집","Cliquer pour modifier le code du tableau HTML","Klicken, um den HTML-Tabellencode zu bearbeiten","Fai clic per modificare il codice della tabella HTML","Клацніть, щоб редагувати код HTML-таблиці"],
   ["代码","Code","コード","코드","Code","Code","Codice","Код"],
   ["数学公式","Equation","数式","수식","Formule","Formel","Formula","Формула"],
   ["流程图","Flowchart","フローチャート","순서도","Organigramme","Flussdiagramm","Diagramma di flusso","Блок-схема"],

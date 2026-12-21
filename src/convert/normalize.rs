@@ -200,8 +200,10 @@ pub(super) fn normalize_for(markdown: &str, html: bool) -> String {
             out.push_str(line);
         } else if syntax::contents(line) {
             out.push_str(syntax::TOC_BLOCK);
-        } else if s.starts_with(['$', '\\'])
-            && syntax::display::continuation(line, &mut lines, &mut out)
+        } else if (s.starts_with('<')
+            && syntax::html_table::continuation(line, &mut lines, &mut out))
+            || (s.starts_with(['$', '\\'])
+                && syntax::display::continuation(line, &mut lines, &mut out))
         {
             continue;
         } else if line.contains(['\\', '=', '$']) || (html && line.contains(['^', '~'])) {

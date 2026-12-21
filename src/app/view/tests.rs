@@ -20,6 +20,7 @@ mod remote;
 mod restart;
 mod resume;
 mod review;
+mod rich_blocks;
 mod scrollbar;
 mod settings;
 mod updates;

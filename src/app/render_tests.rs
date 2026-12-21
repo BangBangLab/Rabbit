@@ -503,3 +503,99 @@ fn body_width_fullscreen_and_compact_controls() {
     app.apply(Cmd::BodyWidth);
     render(&ctx, &mut app, &mut canvas, [640, 420], "width-compact");
 }
+
+#[test]
+fn html_tables_and_openui_rendering() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    let doc = concat!(
+        "# 复杂合并表格与 OpenUI 界面\n\n",
+        "支持原生渲染带 `colspan` / `rowspan`、多级表头、对齐与富文本的 HTML 表格，点击单元格即可进入源码编辑。\n\n",
+        "<table>\n",
+        "  <caption>2026 年 Q1 研发交付与性能基线</caption>\n",
+        "  <thead>\n",
+        "    <tr>\n",
+        "      <th rowspan=\"2\">子系统</th>\n",
+        "      <th colspan=\"2\" align=\"center\">吞吐与延迟</th>\n",
+        "      <th rowspan=\"2\" align=\"center\">状态</th>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <th align=\"right\">吞吐 (ops/s)</th>\n",
+        "      <th align=\"right\">P99 延迟</th>\n",
+        "    </tr>\n",
+        "  </thead>\n",
+        "  <tbody>\n",
+        "    <tr>\n",
+        "      <td rowspan=\"2\"><strong>排版引擎</strong></td>\n",
+        "      <td align=\"right\"><code>14,200</code></td>\n",
+        "      <td align=\"right\">1.8 ms</td>\n",
+        "      <td align=\"center\">已达标</td>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <td colspan=\"2\" align=\"center\">增量重排覆盖 <em>100%</em> 热路径<br>零外部依赖</td>\n",
+        "      <td align=\"center\">持续优化</td>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <td><strong>OpenUI 渲染</strong></td>\n",
+        "      <td align=\"right\"><code>6,850</code></td>\n",
+        "      <td align=\"right\">4.2 ms</td>\n",
+        "      <td align=\"center\">已达标</td>\n",
+        "    </tr>\n",
+        "  </tbody>\n",
+        "  <tfoot>\n",
+        "    <tr>\n",
+        "      <td>综合评估</td>\n",
+        "      <td colspan=\"3\" align=\"right\">全部指标达到 <strong>1.0.5</strong> 发布要求</td>\n",
+        "    </tr>\n",
+        "  </tfoot>\n",
+        "</table>\n\n",
+        "## OpenUI 声明式界面预览\n\n",
+        "```openui\n",
+        "root = Stack([header, metrics, chart, table])\n",
+        "header = CardHeader(\"产品运营看板\", \"OpenUI Lang 离线原生渲染\")\n",
+        "metrics = Stack([\n",
+        "  Card([TextContent(\"月活跃用户\", \"small\"), TextContent(\"48,920\", \"large-heavy\"), Tag(\"+18.4%\", null, null, \"success\")]),\n",
+        "  Card([TextContent(\"导出成功率\", \"small\"), TextContent(\"99.94%\", \"large-heavy\"), Tag(\"稳定\", null, null, \"info\")]),\n",
+        "  Card([TextContent(\"平均响应\", \"small\"), TextContent(\"3.1 ms\", \"large-heavy\"), Tag(\"-22%\", null, null, \"success\")])\n",
+        "], \"row\", \"m\")\n",
+        "chart = Card([CardHeader(\"季度增长趋势\"), BarChart([\"Q1\", \"Q2\", \"Q3\", \"Q4\"], [Series(\"新增文档\", [120, 165, 210, 268]), Series(\"导出次数\", [85, 130, 175, 232])], \"grouped\", \"季度\", \"千次\")])\n",
+        "table = Card([CardHeader(\"平台构建状态\"), Table([Col(\"目标平台\", \"string\"), Col(\"安装包\", \"string\"), Col(\"状态\", \"string\")], [\n",
+        "  [\"Windows (amd64 / x86 / arm64)\", \".msi + .zip\", Tag(\"已就绪\", null, null, \"success\")],\n",
+        "  [\"macOS (arm64 / amd64)\", \".pkg + .tar.gz\", Tag(\"已就绪\", null, null, \"success\")],\n",
+        "  [\"Linux (amd64 / arm64 / x86)\", \".deb + .tar.gz\", Tag(\"已就绪\", null, null, \"success\")]\n",
+        "])])\n",
+        "```\n",
+    );
+    let mut tab = Tab::blank(1);
+    tab.edit = rabbit_markdown::edit::Editor::text(doc);
+    tab.id = 1;
+    tab.view.reveal = false;
+    tab.view.focused = false;
+    app.session.restore(vec![tab], 0);
+    render(&ctx, &mut app, &mut canvas, [1200, 960], "html-table-light");
+
+    // Scroll down to showcase OpenUI block cleanly in light mode.
+    app.tab_mut().view.jump(doc.find("## OpenUI").unwrap());
+    render(&ctx, &mut app, &mut canvas, [1200, 960], "openui-light");
+
+    // Dark mode views of both HTML table and OpenUI.
+    app.apply(Cmd::Dark);
+    app.tab_mut().view.jump(0);
+    render(&ctx, &mut app, &mut canvas, [1200, 960], "html-table-dark");
+    app.tab_mut().view.jump(doc.find("## OpenUI").unwrap());
+    render(&ctx, &mut app, &mut canvas, [1200, 960], "openui-dark");
+
+    // Expanded HTML table editing with live preview below in light mode.
+    app.apply(Cmd::Dark);
+    let cell = doc.find("14,200").unwrap();
+    app.tab_mut().edit.mov(cell, false);
+    app.tab_mut().view.jump(doc.find("<table>").unwrap());
+    app.tab_mut().view.caret_changed();
+    render(&ctx, &mut app, &mut canvas, [1180, 920], "html-table-edit");
+
+    // OpenUI Gallery modal in light mode.
+    app.apply(Cmd::Gallery(gallery::Kind::OpenUi));
+    render(&ctx, &mut app, &mut canvas, [1120, 780], "openui-gallery");
+    app.overlays.gallery = None;
+}

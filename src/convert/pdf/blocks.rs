@@ -181,6 +181,16 @@ impl Layout<'_> {
                 } if matches!(lang.as_str(), "latex" | "math" | "tex" | "katex") => {
                     self.figure(Picture::formula(code, true), code, x)
                 }
+                Block::CodeBlock {
+                    lang: Some(lang),
+                    code,
+                    ..
+                } if ["openui", "openui-lang", "oui"]
+                    .iter()
+                    .any(|token| lang.eq_ignore_ascii_case(token)) =>
+                {
+                    self.figure(Picture::openui(code), code, x)
+                }
                 Block::CodeBlock { code, lang, .. } => {
                     self.code(code, x, lang.as_deref().unwrap_or(""))
                 }
@@ -228,6 +238,22 @@ impl Layout<'_> {
                     if self.y > self.page.top && self.y <= self.page.bottom + 18. {
                         self.draw(Draw::Separator(None));
                         self.y = self.page.bottom + 20.;
+                    }
+                }
+                Block::RawHtml(s) if crate::html_table::is_table_html(s) => {
+                    match crate::html_table::parse(s) {
+                        Ok(table) => {
+                            self.html_table(&table, x);
+                            self.y += 10.;
+                        }
+                        Err(e) => {
+                            self.notes.push(e.to_string());
+                            if let Ok(text) = htmd::convert(s)
+                                && !text.trim().is_empty()
+                            {
+                                self.paragraph(&[Inline::Text(text)], x, Style::default(), quote);
+                            }
+                        }
                     }
                 }
                 Block::RawHtml(s) => {

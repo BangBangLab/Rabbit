@@ -201,7 +201,8 @@ impl Engine<'_> {
                     Paint::Label(pos, ..)
                     | Paint::Short(pos, ..)
                     | Paint::Dot(pos, ..)
-                    | Paint::Icon(pos, ..) => pos.y += extra,
+                    | Paint::Icon(pos, ..)
+                    | Paint::Galley(pos, ..) => pos.y += extra,
                     Paint::Fill(rect, ..) | Paint::Border(rect, ..) | Paint::Image(rect, ..) => {
                         *rect = rect.translate(vec2(0., extra));
                     }

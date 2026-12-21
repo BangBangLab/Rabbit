@@ -5,7 +5,10 @@ fn samples_render_light_and_dark() {
     for (language, kind) in crate::app::i18n::Language::ALL
         .into_iter()
         .map(|language| (language, Kind::Diagram))
-        .chain([(crate::app::i18n::Language::Zh, Kind::Equation)])
+        .chain([
+            (crate::app::i18n::Language::Zh, Kind::Equation),
+            (crate::app::i18n::Language::Zh, Kind::OpenUi),
+        ])
     {
         let _scope = language.enter();
         let mut panel = Gallery::open(kind, &Tab::blank(1)).unwrap();
@@ -17,6 +20,7 @@ fn samples_render_light_and_dark() {
                 let art = match kind {
                     Kind::Equation => media::formula(&source, true, dark),
                     Kind::Diagram => media::diagram(&source, dark),
+                    Kind::OpenUi => media::openui(&source, dark),
                 };
                 let art = art.unwrap_or_else(|e| panic!("{}: {e:#}", panel.entries[i].name));
                 assert!(art.height > 5 && art.width > 5);

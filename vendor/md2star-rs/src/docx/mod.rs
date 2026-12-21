@@ -566,7 +566,14 @@ impl<'a> Writer<'a> {
             Block::RawHtml(s) if s.trim()=="<!-- pagebreak -->" && !self.in_note => {
                 self.out.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
             }
-            Block::Notes(_) | Block::RawHtml(_) => {}
+            Block::RawHtml(s) => {
+                if let Some(parser) = self.options.html_table {
+                    if let Some(span_table) = parser(s) {
+                        self.span_table(&span_table);
+                    }
+                }
+            }
+            Block::Notes(_) => {}
             // Definitions are written where they are referenced.
             Block::FootnoteDef { .. } => {}
         }
@@ -857,6 +864,103 @@ impl<'a> Writer<'a> {
         for cells in rows {
             let row = write_row(self, cells, false);
             s.push_str(&row);
+        }
+        s.push_str("</w:tbl>");
+        self.para_style = saved;
+        self.box_width = box_width;
+        self.box_height = box_height;
+        self.out.push_str(&s);
+        self.first_para = false;
+    }
+
+    fn span_table(&mut self, table: &crate::options::SpanTable) {
+        use crate::options::VMerge;
+        let ncols = table.cols;
+        if ncols == 0 || table.rows.is_empty() {
+            return;
+        }
+        if !table.caption.is_empty() {
+            let style = self.style("TableCaption");
+            let content = self.inlines(&table.caption, Fmt::default());
+            self.push_p(&style, "", &content);
+        }
+        let table_style = if ncols >= 6 {
+            self.style("MyTableSmall")
+        } else {
+            self.style("MyTable")
+        };
+        let col_twips = self.text_width_twips / ncols as u64;
+        let mut s = format!(
+            "<w:tbl><w:tblPr><w:tblStyle w:val=\"{}\"/><w:tblW w:w=\"5000\" w:type=\"pct\"/>\
+             <w:tblBorders>\
+             <w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             <w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             <w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             <w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             <w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             <w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C2C8DB\"/>\
+             </w:tblBorders>",
+            escape_attr(&table_style)
+        );
+        if !table.caption.is_empty() {
+            s.push_str(&format!(
+                "<w:tblCaption w:val=\"{}\"/>",
+                escape_attr(&plain_text(&table.caption))
+            ));
+        }
+        s.push_str("</w:tblPr><w:tblGrid>");
+        for _ in 0..ncols {
+            s.push_str(&format!("<w:gridCol w:w=\"{col_twips}\"/>"));
+        }
+        s.push_str("</w:tblGrid>");
+        let compact = self.style("Compact");
+        let (box_width, box_height) = (self.box_width, self.box_height);
+        self.box_width = col_twips * EMU_PER_TWIP;
+        let saved = self.para_style.replace(compact.clone());
+        for row in &table.rows {
+            s.push_str("<w:tr>");
+            if row.header {
+                s.push_str("<w:trPr><w:tblHeader/></w:trPr>");
+            }
+            for cell in &row.cells {
+                let span = cell.colspan.max(1);
+                let w = col_twips * span as u64;
+                s.push_str(&format!(
+                    "<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/>"
+                ));
+                if span > 1 {
+                    s.push_str(&format!("<w:gridSpan w:val=\"{span}\"/>"));
+                }
+                match cell.vmerge {
+                    VMerge::Restart => s.push_str("<w:vMerge w:val=\"restart\"/>"),
+                    VMerge::Continue => s.push_str("<w:vMerge/>"),
+                    VMerge::None => {}
+                }
+                if cell.header {
+                    s.push_str("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F0F2F9\"/>");
+                }
+                s.push_str("<w:vAlign w:val=\"center\"/></w:tcPr>");
+                let jc = match cell.align {
+                    Align::Left => "<w:jc w:val=\"left\"/>",
+                    Align::Center => "<w:jc w:val=\"center\"/>",
+                    Align::Right => "<w:jc w:val=\"right\"/>",
+                    Align::Default => "",
+                };
+                let content = if cell.vmerge == VMerge::Continue {
+                    String::new()
+                } else {
+                    self.inlines(
+                        &cell.content,
+                        Fmt {
+                            header: cell.header,
+                            ..Fmt::default()
+                        },
+                    )
+                };
+                s.push_str(&p_xml(Some(&compact), jc, &content));
+                s.push_str("</w:tc>");
+            }
+            s.push_str("</w:tr>");
         }
         s.push_str("</w:tbl>");
         self.para_style = saved;

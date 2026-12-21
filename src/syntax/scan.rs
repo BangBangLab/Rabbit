@@ -2,7 +2,7 @@
 //! rescans share marker recognition and block assembly.
 use super::{
     Block, BlockKind, FOREGROUND, Heading, Item, Lead, MAX_HEADINGS, MAX_MARKERS, Marker, Prefix,
-    Structure, cells, code, display, lead, normalized_id,
+    Structure, cells, code, display, html_table, lead, normalized_id,
 };
 use crate::buffer::{Buffer, WRAP};
 use memchr::memchr_iter;
@@ -77,6 +77,7 @@ fn marker(buf: &Buffer, at: usize, next: usize, line: &str) -> Option<Marker> {
             )
         }
         _ if let Some(token) = display::parse(line) => Item::Display(token),
+        _ if let Some(tag) = html_table::parse(line) => Item::HtmlTable(tag),
         _ if s.contains('|')
             && s.bytes()
                 .all(|b| matches!(b, b'-' | b':' | b'|' | b' ' | b'\t')) =>
@@ -121,8 +122,20 @@ impl Structure {
             }
             let candidate = matches!(
                 line[0],
-                b'#' | b'`' | b'~' | b'$' | b'\\' | b' ' | b'\t' | b'|' | b'-' | b':' | b'[' | b'='
-            ) || matches!(line.trim_ascii_end().last(), Some(b']' | b'$'));
+                b'#' | b'`'
+                    | b'~'
+                    | b'$'
+                    | b'\\'
+                    | b' '
+                    | b'\t'
+                    | b'|'
+                    | b'-'
+                    | b':'
+                    | b'['
+                    | b'='
+                    | b'<'
+            ) || matches!(line.trim_ascii_end().last(), Some(b']' | b'$' | b'>'))
+                || memchr::memchr(b'<', line).is_some();
             if candidate
                 && let Ok(s) = std::str::from_utf8(line)
                 && let Some(m) = marker(buf, at, next, s)
@@ -250,6 +263,11 @@ impl Structure {
                         matches!(&self.markers[k].item,Item::Fence(c,l,s) if c==ch && l>=n && s.is_empty()));
                     let kind = if lang.eq_ignore_ascii_case("mermaid") {
                         BlockKind::Mermaid
+                    } else if ["openui", "openui-lang", "oui"]
+                        .iter()
+                        .any(|token| lang.eq_ignore_ascii_case(token))
+                    {
+                        BlockKind::OpenUi
                     } else if ["math", "latex", "katex", "tex"]
                         .iter()
                         .any(|token| lang.eq_ignore_ascii_case(token))
@@ -293,6 +311,49 @@ impl Structure {
                             closed: true,
                         });
                         i = end;
+                    }
+                }
+                Item::HtmlTable(tag) if tag.starts_table => {
+                    if tag.opens <= tag.closes {
+                        self.blocks.push(Block {
+                            start: m.at,
+                            next: m.next,
+                            body: m.at..m.next,
+                            kind: BlockKind::HtmlTable,
+                            closed: true,
+                        });
+                    } else {
+                        let mut depth = tag.opens.saturating_sub(tag.closes);
+                        let mut end = None;
+                        for (k, next_marker) in self.markers.iter().enumerate().skip(i + 1) {
+                            if next_marker.at.saturating_sub(m.at) >= html_table::LIMIT {
+                                break;
+                            }
+                            match next_marker.item {
+                                Item::Fence(..) => break,
+                                Item::HtmlTable(other) => {
+                                    depth = depth
+                                        .saturating_add(other.opens)
+                                        .saturating_sub(other.closes);
+                                    if depth == 0 {
+                                        end = Some(k);
+                                        break;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let Some(end) = end {
+                            let next = self.markers[end].next;
+                            self.blocks.push(Block {
+                                start: m.at,
+                                next,
+                                body: m.at..next,
+                                kind: BlockKind::HtmlTable,
+                                closed: true,
+                            });
+                            i = end;
+                        }
                     }
                 }
                 Item::Row(false)

@@ -31,7 +31,11 @@ impl Engine<'_> {
         if let Some(b) = block.filter(|b| {
             matches!(
                 b.kind,
-                BlockKind::Code(_) | BlockKind::Math | BlockKind::Mermaid
+                BlockKind::Code(_)
+                    | BlockKind::Math
+                    | BlockKind::Mermaid
+                    | BlockKind::OpenUi
+                    | BlockKind::HtmlTable
             )
         }) {
             self.code.highlight(self.edit, b, l, t, &mut emit);
@@ -85,7 +89,10 @@ impl Engine<'_> {
         let folded = self.edit.navigation.code_folded(b);
         let opened = !folded && self.active(b.start, b.next.saturating_sub(1))
             || !b.closed
-            || matches!(b.kind, BlockKind::Math | BlockKind::Mermaid);
+            || matches!(
+                b.kind,
+                BlockKind::Math | BlockKind::Mermaid | BlockKind::OpenUi | BlockKind::HtmlTable
+            );
         let first = l.start == b.start;
         let last = l.next == b.next && b.closed;
         if folded {
@@ -209,8 +216,15 @@ impl Engine<'_> {
         }
         if last || folded {
             row.height += 5. * z;
-            if b.body.len() <= 96 * 1024 && matches!(b.kind, BlockKind::Math | BlockKind::Mermaid) {
+            if b.body.len() <= 96 * 1024
+                && matches!(
+                    b.kind,
+                    BlockKind::Math | BlockKind::Mermaid | BlockKind::OpenUi
+                )
+            {
                 self.picture(row, self.art_key(b), None, "");
+            } else if matches!(b.kind, BlockKind::HtmlTable) && b.body.len() <= 128 * 1024 {
+                self.html_table_preview(row, b);
             }
         }
     }
@@ -240,6 +254,8 @@ impl CodeContext {
             self.grammar = match &b.kind {
                 BlockKind::Code(tag) => code::grammar(tag),
                 BlockKind::Mermaid => code::Grammar::Mermaid,
+                BlockKind::OpenUi => code::Grammar::OpenUi,
+                BlockKind::HtmlTable => code::Grammar::Markup,
                 BlockKind::Math => code::Grammar::Tex,
                 _ => return,
             };

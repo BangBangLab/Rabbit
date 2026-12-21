@@ -1,6 +1,6 @@
 //! Maintain ranges and maps across local edits. Structural changes use
 //! the same sparse markers and reflow pass as a full scan.
-use super::{FOREGROUND, Item, MAX_MARKERS, Marker, Structure, display};
+use super::{FOREGROUND, Item, MAX_MARKERS, Marker, Structure, display, html_table};
 use crate::buffer::{Buffer, WRAP};
 use std::ops::Range;
 impl Structure {
@@ -52,6 +52,29 @@ impl Structure {
                     let distance = next.at - prev.at;
                     if (distance < display::LIMIT)
                         != (distance.saturating_add_signed(delta) < display::LIMIT)
+                    {
+                        return false;
+                    }
+                }
+            }
+            let tbl_limit = html_table::LIMIT + delta.unsigned_abs();
+            let tbl_first = self
+                .markers
+                .partition_point(|m| m.at < row.saturating_sub(tbl_limit));
+            if let Some(prev) = self.markers[tbl_first..end].iter().rev().find(
+                |m| matches!(m.item, Item::HtmlTable(t) if t.starts_table && t.opens > t.closes),
+            ) {
+                if prev.at == row {
+                    return false;
+                }
+                if let Some(next) = self.markers[end..]
+                    .iter()
+                    .take_while(|m| m.at - prev.at <= tbl_limit)
+                    .find(|m| matches!(m.item, Item::HtmlTable(t) if t.closes > 0))
+                {
+                    let distance = next.at - prev.at;
+                    if (distance < html_table::LIMIT)
+                        != (distance.saturating_add_signed(delta) < html_table::LIMIT)
                     {
                         return false;
                     }

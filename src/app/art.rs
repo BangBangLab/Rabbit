@@ -14,6 +14,7 @@ use std::{
 pub enum Key {
     Math(String, bool, bool),
     Diagram(String, bool),
+    OpenUi(String, bool),
     Picture(String, PathBuf),
     Remote(Arc<str>),
     Thumbnail(rabbit_markdown::assets::bundle::Preview),
@@ -29,6 +30,7 @@ impl Key {
         match self {
             Self::Math(s, display, dark) => media::formula(s, *display, *dark),
             Self::Diagram(s, dark) => media::diagram(s, *dark),
+            Self::OpenUi(s, dark) => media::openui(s, *dark),
             Self::Picture(s, base) => media::picture(s, base),
             Self::Thumbnail(preview) => preview.thumbnail(),
             Self::Remote(_) => anyhow::bail!(tr!("请先加载远程图片。")),
@@ -38,6 +40,7 @@ impl Key {
         match self {
             Self::Math(s, display, _) => Some(media::math_markup(s, *display)),
             Self::Diagram(s, _) => Some(media::diagram_markup(s)),
+            Self::OpenUi(s, _) => Some(media::openui_markup(s)),
             Self::Picture(..) | Self::Remote(_) | Self::Thumbnail(_) => None,
         }
     }
@@ -52,6 +55,7 @@ impl Key {
         let svg = match self {
             Self::Math(s, display, dark) => media::math_svg(s, *display, *dark)?.0,
             Self::Diagram(s, dark) => media::mermaid_svg(s, *dark)?,
+            Self::OpenUi(s, dark) => media::openui_svg(s, *dark)?,
             Self::Picture(..) | Self::Remote(_) | Self::Thumbnail(_) => {
                 anyhow::bail!(tr!("普通图片支持另存为 PNG。"))
             }

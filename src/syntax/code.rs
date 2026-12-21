@@ -35,6 +35,7 @@ pub enum Grammar {
     Php,
     Diff,
     Mermaid,
+    OpenUi,
     Tex,
 }
 
@@ -83,6 +84,7 @@ languages! {
     "r", "R", "rscript", R;
     "diff", "Diff", "patch 写入 删除 差异", Diff;
     "mermaid", "Mermaid 图表", "流程图 时序图", Mermaid;
+    "openui", "OpenUI 界面", "openui-lang oui 界面 卡片 看板", OpenUi;
     "math", "LaTeX 公式", "latex katex tex 数学", Tex;
 }
 
@@ -145,9 +147,8 @@ impl Grammar {
         use Grammar::*;
         match self {
             Go => "\t",
-            JavaScript | TypeScript | Json | Yaml | Shell | Css | Ruby | Lua | Markup | Mermaid => {
-                "  "
-            }
+            JavaScript | TypeScript | Json | Yaml | Shell | Css | Ruby | Lua | Markup | Mermaid
+            | OpenUi => "  ",
             _ => "    ",
         }
     }

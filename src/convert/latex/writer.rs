@@ -47,12 +47,18 @@ struct Writer<'a> {
     definitions: HashMap<String, Vec<Block>>,
     written_notes: HashSet<String>,
     toc: bool,
+    multirow: bool,
     in_note: bool,
     in_cell: bool,
     ordered: usize,
 }
 impl Writer<'_> {
-    fn asset(&mut self, image: Result<Artwork>, fallback: &str, diagram: bool) -> Result<String> {
+    fn asset(
+        &mut self,
+        image: Result<Artwork>,
+        fallback: &str,
+        markup: Option<String>,
+    ) -> Result<String> {
         let art = match image {
             Ok(a) => a,
             Err(e) => {
@@ -60,10 +66,9 @@ impl Writer<'_> {
                 return Ok(format!(r"\texttt{{{}}}", esc(fallback)));
             }
         };
-        let png = if diagram {
-            art.editable_png(&media::diagram_markup(fallback))?
-        } else {
-            art.png()?
+        let png = match markup {
+            Some(src) => art.editable_png(&src)?,
+            None => art.png()?,
         };
         let dir = crate::assets::folder(storage::parent(self.output))
             .context("无法创建 LaTeX 图片目录")?;
@@ -148,7 +153,7 @@ impl Writer<'_> {
                 Inline::Image(i) => out.push_str(&self.asset(
                     media::picture(&i.src, self.base),
                     &i.alt_text(),
-                    false,
+                    None,
                 )?),
                 Inline::Math { display, tex } => {
                     if *display {
@@ -253,6 +258,21 @@ impl Writer<'_> {
                 } if matches!(lang.as_str(), "math" | "latex" | "tex" | "katex") => {
                     writeln!(out, "\\[\n{}\n\\]", code.trim())?
                 }
+                Block::CodeBlock {
+                    lang: Some(lang),
+                    code,
+                    ..
+                } if ["openui", "openui-lang", "oui"]
+                    .iter()
+                    .any(|token| lang.eq_ignore_ascii_case(token)) =>
+                {
+                    let img = self.asset(
+                        media::openui(code, false),
+                        code,
+                        Some(media::openui_markup(code)),
+                    )?;
+                    writeln!(out, "\\begin{{center}}\n{img}\n\\end{{center}}")?;
+                }
                 Block::CodeBlock { code, lang, .. } => {
                     // Keep short snippets together and allow long listings to
                     // flow across pages. Line wrapping is visual only.
@@ -281,12 +301,15 @@ impl Writer<'_> {
                     )?;
                 }
                 Block::Figure(i) => {
-                    let img =
-                        self.asset(media::picture(&i.src, self.base), &i.alt_text(), false)?;
+                    let img = self.asset(media::picture(&i.src, self.base), &i.alt_text(), None)?;
                     writeln!(out, "\\begin{{center}}\n{img}\n\\end{{center}}")?;
                 }
                 Block::Mermaid { code, .. } => {
-                    let img = self.asset(media::diagram(code, false), code, true)?;
+                    let img = self.asset(
+                        media::diagram(code, false),
+                        code,
+                        Some(media::diagram_markup(code)),
+                    )?;
                     writeln!(out, "\\begin{{center}}\n{img}\n\\end{{center}}")?;
                 }
                 Block::BlockQuote(content) => {
@@ -375,6 +398,17 @@ impl Writer<'_> {
                     out.push_str("\\tableofcontents\n")
                 }
                 Block::RawHtml(s) if crate::syntax::page_break(s) => out.push_str("\\newpage\n"),
+                Block::RawHtml(s) if crate::html_table::is_table_html(s) => {
+                    match crate::html_table::parse(s) {
+                        Ok(tbl) => self.html_table(&tbl, out)?,
+                        Err(e) => {
+                            self.notes.push(e.to_string());
+                            if let Ok(text) = htmd::convert(s) {
+                                writeln!(out, "{}", esc(&text))?;
+                            }
+                        }
+                    }
+                }
                 Block::RawHtml(s) => {
                     if let Ok(text) = htmd::convert(s) {
                         writeln!(out, "{}", esc(&text))?;
@@ -382,6 +416,115 @@ impl Writer<'_> {
                 }
             }
             out.push('\n');
+        }
+        Ok(())
+    }
+
+    fn html_table(&mut self, table: &crate::html_table::HtmlTable, out: &mut String) -> Result<()> {
+        use crate::html_table::{RowSection, to_ast_inlines};
+        use md2star_rs::ast::Align;
+
+        if table.has_spans() && table.cells.iter().any(|c| c.rowspan > 1) {
+            self.multirow = true;
+        }
+        let aligns = vec![Align::Default; table.cols];
+        let spec = table::spec(&aligns, table.cols);
+        let env = if self.in_note || self.in_cell || table.has_spans() {
+            "tabularx"
+        } else {
+            "xltabular"
+        };
+        let grid = table.grid();
+        writeln!(out, "\\begin{{{env}}}{{\\linewidth}}{{|{spec}}}\n\\hline")?;
+        for (r, grid_row) in grid.iter().enumerate() {
+            let mut c = 0;
+            let mut first = true;
+            let all_header = table.row_sections.get(r) == Some(&RowSection::Head);
+            if all_header
+                && !table
+                    .cells
+                    .iter()
+                    .any(|cell| cell.row < r && cell.row + cell.rowspan > r)
+            {
+                writeln!(out, "\\rowcolor{{RabbitTint}}")?;
+            }
+            while c < table.cols {
+                if !first {
+                    out.push_str(" & ");
+                }
+                first = false;
+                if let Some(idx) = grid_row[c] {
+                    let cell = &table.cells[idx];
+                    if cell.col == c {
+                        let span = cell.colspan.min(table.cols - c).max(1);
+                        let inner = if cell.row == r {
+                            let previous = std::mem::replace(&mut self.in_cell, true);
+                            let inlines = to_ast_inlines(&cell.runs);
+                            let mut text = self.inline(&inlines)?;
+                            self.in_cell = previous;
+                            if cell.header {
+                                text = format!("\\textbf{{{text}}}");
+                            }
+                            if cell.rowspan > 1 {
+                                format!("\\multirow{{{}}}{{*}}{{{text}}}", cell.rowspan)
+                            } else {
+                                text
+                            }
+                        } else {
+                            String::new()
+                        };
+                        if span > 1 {
+                            let align_ch = match cell.effective_align() {
+                                Align::Center => 'c',
+                                Align::Right => 'r',
+                                _ => 'l',
+                            };
+                            let col_spec = if c == 0 {
+                                format!("|{align_ch}|")
+                            } else {
+                                format!("{align_ch}|")
+                            };
+                            write!(out, "\\multicolumn{{{span}}}{{{col_spec}}}{{{inner}}}")?;
+                        } else {
+                            out.push_str(&inner);
+                        }
+                        c += span;
+                        continue;
+                    }
+                }
+                c += 1;
+            }
+            out.push_str(" \\\\\n");
+            // Draw \cline only under columns whose cell ends on this row (not cutting rowspan cells).
+            let mut start = None;
+            let mut full_line = true;
+            for (col, slot) in grid_row.iter().enumerate() {
+                let continues = slot.is_some_and(|idx| {
+                    let cell = &table.cells[idx];
+                    r + 1 < cell.row + cell.rowspan
+                });
+                if continues {
+                    full_line = false;
+                    if let Some(s) = start.take() {
+                        write!(out, "\\cline{{{}-{}}}", s + 1, col)?;
+                    }
+                } else if start.is_none() {
+                    start = Some(col);
+                }
+            }
+            if full_line {
+                out.push_str("\\hline\n");
+            } else {
+                if let Some(s) = start {
+                    write!(out, "\\cline{{{}-{}}}", s + 1, table.cols)?;
+                }
+                out.push('\n');
+            }
+        }
+        writeln!(out, r"\end{{{env}}}")?;
+        if let Some(caption) = &table.caption {
+            let inlines = to_ast_inlines(caption);
+            writeln!(out, "{}", self.inline(&inlines)?)?;
         }
         Ok(())
     }
@@ -410,6 +553,7 @@ pub fn write(
             .blocks
             .iter()
             .any(|b| matches!(b,Block::RawHtml(t) if t.trim() == crate::syntax::TOC_BLOCK)),
+        multirow: false,
         in_note: false,
         in_cell: false,
         ordered: 0,
@@ -458,6 +602,11 @@ pub fn write(
         writeln!(out, "\\section*{{{}}}\n", esc(title))?;
     }
     writer.blocks(&doc.blocks, &mut out)?;
+    if writer.multirow
+        && let Some(at) = out.find(r"\usepackage{amsmath")
+    {
+        out.insert_str(at, "\\usepackage{multirow}\n");
+    }
     for block in &doc.blocks {
         if let Block::FootnoteDef { label, content } = block
             && !writer.written_notes.contains(label)

@@ -6,10 +6,17 @@ use krilla::image::Image;
 use resvg::usvg;
 use std::sync::Arc;
 
+#[derive(Clone, Copy)]
+pub(super) enum VectorKind {
+    Formula,
+    Mermaid,
+    OpenUi,
+}
+
 #[derive(Clone)]
 pub(super) enum Graphic {
     Raster(Image, String),
-    Vector(Arc<usvg::Tree>, String, bool),
+    Vector(Arc<usvg::Tree>, String, VectorKind),
 }
 pub(super) struct Picture {
     graphic: Graphic,
@@ -24,23 +31,37 @@ impl Picture {
             baseline: art.baseline,
         }
     }
-    fn svg(svg: &str, alt: String, baseline: Option<f32>) -> Result<Self> {
+    fn svg(svg: &str, alt: String, kind: VectorKind, baseline: Option<f32>) -> Result<Self> {
         let tree = Arc::new(media::vector(svg)?);
         let size = [tree.size().width(), tree.size().height()];
         Ok(Self {
-            graphic: Graphic::Vector(tree, alt, baseline.is_some()),
+            graphic: Graphic::Vector(tree, alt, kind),
             size,
             baseline: baseline.unwrap_or(size[1]).clamp(0., size[1]),
         })
     }
     pub(super) fn formula(tex: &str, display: bool) -> Result<Self> {
         let (svg, baseline) = media::math_svg(tex, display, false)?;
-        Self::svg(&svg, media::math_markup(tex, display), Some(baseline))
+        Self::svg(
+            &svg,
+            media::math_markup(tex, display),
+            VectorKind::Formula,
+            Some(baseline),
+        )
     }
     pub(super) fn diagram(s: &str) -> Result<Self> {
         Self::svg(
             &media::mermaid_svg(s, false)?,
             media::diagram_markup(s),
+            VectorKind::Mermaid,
+            None,
+        )
+    }
+    pub(super) fn openui(s: &str) -> Result<Self> {
+        Self::svg(
+            &media::openui_svg(s, false)?,
+            media::openui_markup(s),
+            VectorKind::OpenUi,
             None,
         )
     }

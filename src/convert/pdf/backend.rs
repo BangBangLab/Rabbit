@@ -138,11 +138,17 @@ fn graphic(
             surface.end_tagged();
             tags.push(group);
         }
-        Graphic::Vector(tree, text, math) => {
-            let mut group = if math {
-                TagGroup::new(Tag::Formula(Some(text.clone())))
-            } else {
-                TagGroup::new(Tag::Figure(Some("Mermaid 图表".into())))
+        Graphic::Vector(tree, text, kind) => {
+            let mut group = match kind {
+                super::graphics::VectorKind::Formula => {
+                    TagGroup::new(Tag::Formula(Some(text.clone())))
+                }
+                super::graphics::VectorKind::Mermaid => {
+                    TagGroup::new(Tag::Figure(Some("Mermaid 图表".into())))
+                }
+                super::graphics::VectorKind::OpenUi => {
+                    TagGroup::new(Tag::Figure(Some("OpenUI 界面".into())))
+                }
             };
             group.push(surface.start_tagged(ContentTag::Span(
                 SpanTag::empty().with_actual_text(Some(&text)),

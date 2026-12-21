@@ -44,6 +44,8 @@ fn languages_update_fences_without_replacing_attrs_or_selected_content() {
         assert!(matches!(e.syntax.blocks[0].kind, BlockKind::Mermaid));
         e.set_code_language("math").unwrap();
         assert!(matches!(e.syntax.blocks[0].kind, BlockKind::Math));
+        e.set_code_language("openui").unwrap();
+        assert!(matches!(e.syntax.blocks[0].kind, BlockKind::OpenUi));
     }
 }
 
@@ -157,4 +159,41 @@ fn language_tokens_roundtrip_with_unicode_and_multiline_state() {
             assert_eq!(out, s);
         }
     }
+    assert_eq!(code::grammar("openui"), Grammar::OpenUi);
+    assert_eq!(code::grammar("openui-lang"), Grammar::OpenUi);
+    assert_eq!(code::grammar("oui"), Grammar::OpenUi);
+    let openui_line = "$tab = \"概览\" // 注释\nroot = Card([@Sum(vals), true, 42])";
+    let mut tones = Vec::new();
+    let mut out = String::new();
+    for line in openui_line.lines() {
+        code::scan(Grammar::OpenUi, line, &mut State::Normal, |tone, part| {
+            out.push_str(part);
+            tones.push((tone, part.to_string()));
+        });
+        out.push('\n');
+    }
+    out.pop();
+    assert_eq!(out, openui_line);
+    assert!(
+        tones
+            .iter()
+            .any(|(t, s)| *t == Tone::Variable && s == "$tab")
+    );
+    assert!(
+        tones
+            .iter()
+            .any(|(t, s)| *t == Tone::Comment && s.contains("注释"))
+    );
+    assert!(tones.iter().any(|(t, s)| *t == Tone::Type && s == "Card"));
+    assert!(
+        tones
+            .iter()
+            .any(|(t, s)| *t == Tone::Function && s == "@Sum")
+    );
+    assert!(
+        tones
+            .iter()
+            .any(|(t, s)| *t == Tone::Keyword && s == "true")
+    );
+    assert!(tones.iter().any(|(t, s)| *t == Tone::Number && s == "42"));
 }

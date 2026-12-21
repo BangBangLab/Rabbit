@@ -3,10 +3,10 @@ use super::*;
 impl Engine<'_> {
     pub(super) fn art_key(&self, b: &syntax::Block) -> ArtKey {
         let source = self.edit.buf.text(b.body.clone());
-        if matches!(b.kind, BlockKind::Mermaid) {
-            ArtKey::Diagram(source, self.theme.dark)
-        } else {
-            ArtKey::Math(source, true, self.theme.dark)
+        match b.kind {
+            BlockKind::Mermaid => ArtKey::Diagram(source, self.theme.dark),
+            BlockKind::OpenUi => ArtKey::OpenUi(source, self.theme.dark),
+            _ => ArtKey::Math(source, true, self.theme.dark),
         }
     }
     pub(super) fn figure(&mut self, row: &mut Row, b: &syntax::Block) {
@@ -100,7 +100,12 @@ impl Engine<'_> {
         }
         let (width, tip) = match status {
             Status::Ready(tex) => {
-                let size = tex.fit(z, vec2(self.width, 540. * z));
+                let max_h = if matches!(key, ArtKey::OpenUi(..)) {
+                    960. * z
+                } else {
+                    540. * z
+                };
+                let size = tex.fit(z, vec2(self.width, max_h));
                 let rect =
                     Rect::from_min_size(pos2((self.width - size.x) * 0.5, start + 6. * z), size);
                 row.paint.push(Paint::Image(rect, tex));

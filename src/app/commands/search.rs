@@ -263,7 +263,17 @@ impl Search<'_> {
                 SPLIT.title()
             },
         );
-        for item in [DIAGRAM, EQUATION, MERMAID, MATH, INLINE_MATH, TABLE] {
+        for item in [
+            DIAGRAM,
+            OPENUI_TEMPLATE,
+            EQUATION,
+            MERMAID,
+            OPENUI,
+            MATH,
+            INLINE_MATH,
+            TABLE,
+            HTML_TABLE,
+        ] {
             self.add(item);
         }
         if tab.edit.in_table() {

@@ -60,6 +60,22 @@ const ITEMS: &[Item] = &[
         "项目",
     ),
     item(
+        ph::TABLE,
+        "HTML 合并表格",
+        "合并单元格",
+        "htmltable html colspan rowspan hebing biaoge",
+        "<table>\n  <thead>\n    <tr>\n      <th rowspan=\"2\">分组</th>\n      <th colspan=\"2\">季度统计</th>\n    </tr>\n    <tr>\n      <th>Q1</th>\n      <th>Q2</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>示例</td>\n      <td>120</td>\n      <td>150</td>\n    </tr>\n  </tbody>\n</table>",
+        "分组",
+    ),
+    item(
+        ph::LAYOUT,
+        "OpenUI 界面",
+        "OpenUI",
+        "openui oui ui dashboard card kanban jiemian",
+        "```openui\nroot = Card([header, chart])\nheader = CardHeader(\"月度概览\", \"最近 4 个月\")\nchart = BarChart([\"1月\", \"2月\", \"3月\", \"4月\"], [Series(\"收入\", [120, 150, 180, 210])])\n```",
+        "月度概览",
+    ),
+    item(
         ph::CODE_BLOCK,
         "代码块",
         "代码",

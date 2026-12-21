@@ -23,7 +23,9 @@ pub enum Format {
     Code,
     Math,
     Mermaid,
+    OpenUi,
     Table,
+    HtmlTable,
 }
 
 impl Editor {
@@ -99,11 +101,21 @@ impl Editor {
                 text("内容"),
                 text(" | 说明 | 进行中 |\n| 示例 | 备注 | 已完成 |"),
             ),
+            HtmlTable => self.insert_block(
+                text("<table>\n  <thead>\n    <tr>\n      <th rowspan=\"2\">"),
+                text("分组"),
+                text("</th>\n      <th colspan=\"2\">季度统计</th>\n    </tr>\n    <tr>\n      <th>Q1</th>\n      <th>Q2</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>示例</td>\n      <td>120</td>\n      <td>150</td>\n    </tr>\n  </tbody>\n</table>"),
+            ),
             Code => self.toggle_code(text),
             Math => self.insert_block("$$\n", r"\frac{a}{b}", "\n$$"),
             Mermaid => self.insert_block(
                 "```mermaid\n",
                 text("flowchart LR\n    A[开始] --> B[写作] --> C[完成]"),
+                "\n```",
+            ),
+            OpenUi => self.insert_block(
+                "```openui\n",
+                text("root = Card([header, chart])\nheader = CardHeader(\"月度概览\", \"最近 4 个月\")\nchart = BarChart([\"1月\", \"2月\", \"3月\", \"4月\"], [Series(\"收入\", [120, 150, 180, 210])])"),
                 "\n```",
             ),
         }

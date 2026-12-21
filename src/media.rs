@@ -59,6 +59,9 @@ impl Artwork {
 pub fn diagram_markup(code: &str) -> String {
     format!("```mermaid\n{}\n```", code.trim_end())
 }
+pub fn openui_markup(code: &str) -> String {
+    format!("```openui\n{}\n```", code.trim_end())
+}
 pub fn math_markup(tex: &str, display: bool) -> String {
     if display {
         format!("$$\n{}\n$$", tex.trim())
@@ -85,6 +88,8 @@ pub fn valid_markup(s: String) -> Option<String> {
     }
     if let Some(body) = s
         .strip_prefix("```mermaid\n")
+        .or_else(|| s.strip_prefix("```openui\n"))
+        .or_else(|| s.strip_prefix("```openui-lang\n"))
         .and_then(|x| x.strip_suffix("\n```"))
     {
         if body.lines().any(|l| l.trim_start().starts_with("```")) {
@@ -361,6 +366,12 @@ pub fn mermaid_svg(source: &str, dark: bool) -> Result<String> {
 }
 pub fn diagram(source: &str, dark: bool) -> Result<Artwork> {
     svg(&mermaid_svg(source, dark)?, 2.4)
+}
+pub fn openui_svg(source: &str, dark: bool) -> Result<String> {
+    crate::openui::render_svg(source, dark)
+}
+pub fn openui(source: &str, dark: bool) -> Result<Artwork> {
+    svg(&openui_svg(source, dark)?, 2.0)
 }
 
 pub fn image_bytes(url: &str, base: &Path) -> Result<Vec<u8>> {

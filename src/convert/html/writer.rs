@@ -30,6 +30,28 @@ fn emit_code(
         events.push(formula(src.trim_end(), true, notes, clipboard));
         return;
     }
+    if ["openui", "openui-lang", "oui"]
+        .iter()
+        .any(|v| lang.eq_ignore_ascii_case(v))
+    {
+        match media::openui(&src, false)
+            .and_then(|a| Ok((a.editable_uri(&media::openui_markup(&src))?, a.size[0])))
+        {
+            Ok((uri, width)) => events.push(Event::Html(
+                format!(r#"<figure><img alt="OpenUI" width="{width:.0}" src="{uri}"></figure>"#)
+                    .into(),
+            )),
+            Err(e) => {
+                notes.push(e.to_string());
+                events.push(Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(
+                    lang.into(),
+                ))));
+                events.push(Event::Text(src.into()));
+                events.push(Event::End(TagEnd::CodeBlock));
+            }
+        }
+        return;
+    }
     if !lang.eq_ignore_ascii_case("mermaid") {
         events.push(Event::Html(highlighted_block(&src, &lang).into()));
         return;
@@ -120,6 +142,7 @@ pub(in crate::convert) fn render(
     let options = options();
     let mut events = vec![];
     let mut media_block = None;
+    let mut html_block: Option<String> = None;
     let mut heading = None;
     let mut anchors = syntax::Anchors::default();
     let mut slots = Vec::new();
@@ -191,6 +214,32 @@ pub(in crate::convert) fn render(
                     notes,
                     clipboard,
                 ));
+            }
+            Event::Start(Tag::HtmlBlock) => {
+                html_block = Some(String::new());
+            }
+            Event::Html(t) if html_block.is_some() => {
+                html_block.as_mut().unwrap().push_str(&t);
+            }
+            Event::End(TagEnd::HtmlBlock) if html_block.is_some() => {
+                let raw = html_block.take().unwrap();
+                if raw.trim() == syntax::TOC_BLOCK {
+                    slots.push(events.len());
+                    events.push(Event::Html("".into()));
+                } else if syntax::page_break(&raw) {
+                    let marker = "<div class=\"page-break\" style=\"break-after:page;page-break-after:always\"></div>\n";
+                    events.push(Event::Html(marker.into()));
+                } else if crate::html_table::is_table_html(&raw) {
+                    match crate::html_table::parse(&raw) {
+                        Ok(table) => events.push(Event::Html(table.to_safe_html().into())),
+                        Err(e) => {
+                            notes.push(e.to_string());
+                            events.push(Event::Text(raw.into()));
+                        }
+                    }
+                } else {
+                    events.push(Event::Text(raw.into()));
+                }
             }
             Event::InlineHtml(ref t) if allowed_inline(t) => events.push(e),
             Event::Html(t) if t.trim() == syntax::TOC_BLOCK => {

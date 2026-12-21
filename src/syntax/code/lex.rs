@@ -30,6 +30,7 @@ fn comment(lang: Grammar, text: &str) -> bool {
         Sql | Lua => text.starts_with("--"),
         Tex => text.starts_with('%'),
         Mermaid => text.starts_with("%%"),
+        OpenUi => text.starts_with("//") || text.starts_with('#'),
         Generic => text.starts_with("//") || text.starts_with("# ") || text.starts_with("-- "),
         Php => text.starts_with("//") || text.starts_with('#'),
         _ => text.starts_with("//"),
@@ -70,6 +71,9 @@ fn keyword(lang: Grammar, w: &str) -> bool {
                 w,
                 "graph flowchart sequenceDiagram classDiagram erDiagram gantt timeline mindmap stateDiagram pie journey gitGraph quadrantChart requirementDiagram xychart block packet architecture kanban sankey participant actor Note note loop activate deactivate title subgraph end rect autonumber alt else opt par and section classDef class style linkStyle click direction",
             );
+        }
+        OpenUi => {
+            return follows(w, "true false null Query Mutation Action");
         }
         Sql => {
             return follows(
@@ -177,6 +181,21 @@ fn word(lang: Grammar, w: &str, after: &str) -> Tone {
         || matches!(lang, Toml | Markup) && next.starts_with('=')
     {
         return Tone::Variable;
+    }
+    if lang == OpenUi {
+        if w.starts_with('@') {
+            return Tone::Function;
+        }
+        if w.starts_with('$') {
+            return Tone::Variable;
+        }
+        if keyword(lang, w) {
+            return Tone::Keyword;
+        }
+        if w.as_bytes().first().is_some_and(u8::is_ascii_uppercase) {
+            return Tone::Type;
+        }
+        return Tone::Plain;
     }
     if w.starts_with('$') || matches!(lang, Python | Java | TypeScript) && w.starts_with('@') {
         return Tone::Variable;

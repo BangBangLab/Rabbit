@@ -17,6 +17,7 @@ use std::ops::Range;
 pub(super) enum Kind {
     Equation,
     Diagram,
+    OpenUi,
 }
 
 struct Entry {
@@ -112,7 +113,9 @@ impl Gallery {
             && range.end <= block.next
             && matches!(
                 (kind, &block.kind),
-                (Kind::Diagram, BlockKind::Mermaid) | (Kind::Equation, BlockKind::Math)
+                (Kind::Diagram, BlockKind::Mermaid)
+                    | (Kind::Equation, BlockKind::Math)
+                    | (Kind::OpenUi, BlockKind::OpenUi)
             )
         {
             range = block.start..block.next;
@@ -211,6 +214,7 @@ impl Gallery {
         }
         let block = match self.kind {
             Kind::Diagram => media::diagram_markup(&source),
+            Kind::OpenUi => media::openui_markup(&source),
             Kind::Equation => {
                 if self.inline && source.contains('\n') {
                     return Err(tr!("多行公式请使用独立公式"));
