@@ -115,12 +115,7 @@ impl Editor {
             }
             *p = self.buf.floor(*p);
         });
-        self.navigation.unfold_all();
-        self.pairs.clear();
-        self.fields.clear();
-        self.scanning = None;
-        self.syntax = done.syntax;
-        self.indexed_full = self.buf.len() <= syntax::FOREGROUND;
+        self.reset_index(done.syntax, self.buf.len() <= syntax::FOREGROUND);
         self.revision += 1;
         true
     }

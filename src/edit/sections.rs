@@ -205,13 +205,9 @@ impl Editor {
         };
         self.checkpoint();
         self.navigation.positions(|p| *p = map(*p));
-        self.navigation.unfold_all();
-        self.scanning = None;
         self.visual = None;
-        self.fields.clear();
-        self.pairs.clear();
         self.buf = result;
-        self.syntax = next;
+        self.reset_index(next, self.indexed_full);
         self.sel = sel;
         self.revision += 1;
         Ok(heading)

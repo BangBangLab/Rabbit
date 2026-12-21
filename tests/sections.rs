@@ -50,6 +50,45 @@ fn section_export_rejects_duplicate_labels_and_incomplete_boundaries() {
     assert!(Scope::Section("开篇".into()).select(over_budget).is_err());
 }
 
+#[test]
+fn replacing_the_outline_discards_in_flight_scans_and_folds() {
+    let mut editor = Editor::text("# A\none\n# B\ntwo");
+    for reorder in [true, false] {
+        assert!(editor.toggle_section(0));
+        let before = editor.buf.clone();
+        let revision = editor.revision;
+        editor.begin_scan();
+        if reorder {
+            editor.move_section(0, "# A\none\n".len(), true).unwrap();
+        } else {
+            editor.change_section_depth(0, true).unwrap();
+        }
+        assert_eq!(editor.navigation.fold_count(), 0);
+        assert!(!editor.install_scan(revision, Structure::scan(&before)));
+        assert_structure(&editor);
+    }
+}
+
+#[test]
+fn outline_replay_is_bounded_for_noncontiguous_edits() {
+    for edits in [64, 65] {
+        let mut editor = Editor::text("# Original\n");
+        let before = editor.buf.clone();
+        let revision = editor.revision;
+        editor.begin_scan();
+        for i in 0..edits {
+            // Always prepend so adjacent insertions cannot be coalesced.
+            editor.replace(0..0, &format!("# {i}\n"));
+        }
+        assert_eq!(editor.scanning(revision), edits == 64);
+        assert_eq!(
+            editor.install_scan(revision, Structure::scan(&before)),
+            edits == 64
+        );
+        assert_structure(&editor);
+    }
+}
+
 fn assert_structure(e: &Editor) {
     let fresh = Structure::scan_until(&e.buf, e.buf.len(), || false);
     assert_eq!(
