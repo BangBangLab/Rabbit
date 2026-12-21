@@ -53,6 +53,32 @@ fn tables_lists_and_footnotes() -> Result<()> {
 }
 
 #[test]
+fn tex_command_fallback_preserves_unrecognized_options_and_list_state() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("命令.tex");
+    fs::write(
+        &path,
+        r"\unknown[extra]{source}
+\begin{enumerate}
+\setcounter{enumi}{9}
+\item \hyperref[sec]{参阅}
+\item \textbf{重点} \( a + b \)
+\end{enumerate}
+\hyperref[missing]",
+    )?;
+    let markdown = convert::import(&path)?.text;
+    for expected in [
+        r"\unknown[extra]{source}",
+        "10. [参阅](#sec)",
+        "11. **重点** $a + b$",
+        r"\hyperref[missing]",
+    ] {
+        assert!(markdown.contains(expected), "{expected}: {markdown}");
+    }
+    Ok(())
+}
+
+#[test]
 fn rich_external_tex() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let file = dir.path().join("book.tex");

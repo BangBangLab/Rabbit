@@ -7,7 +7,7 @@ use htmd::{
 };
 use std::fmt::Write as _;
 
-fn has_class(node: &Node<'_>, name: &str) -> bool {
+pub(super) fn has_class(node: &Node<'_>, name: &str) -> bool {
     node.attr("class")
         .is_some_and(|s| s.split_whitespace().any(|part| part == name))
 }

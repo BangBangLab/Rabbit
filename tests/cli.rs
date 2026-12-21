@@ -13,6 +13,47 @@ fn run(dir: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn invalid_options_are_reported_before_opening_sources_or_creating_output() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let cases: &[(&[&str], &str)] = &[
+        (
+            &[
+                "convert",
+                "missing.md",
+                "out.md",
+                "--lines",
+                "1:2",
+                "--section",
+                "重复",
+            ],
+            "请只指定一个导出范围",
+        ),
+        (
+            &["batch", "missing", "out", "???", "--jobs", "9"],
+            "并行任务数应为 0 至 8",
+        ),
+        (
+            &["split", "missing.md", "out", "html", "--paper", "A4"],
+            "仅适用于 PDF 输出",
+        ),
+        (
+            &["bundle", "missing.md", "out.md", "--invalid"],
+            "未知打包参数",
+        ),
+    ];
+    for &(args, expected) in cases {
+        let result = run(directory.path(), args);
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(
+            !result.status.success() && stderr.contains(expected),
+            "{args:?}: {stderr}"
+        );
+    }
+    assert_eq!(fs::read_dir(directory.path())?.count(), 0);
+    Ok(())
+}
+
+#[test]
 fn an_unavailable_ocr_model_preserves_the_page_and_reports_the_failure() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let d = dir.path();
