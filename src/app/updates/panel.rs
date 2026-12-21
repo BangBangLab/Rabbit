@@ -21,6 +21,16 @@ fn primary(label: &str, t: Palette) -> Button<'_> {
 }
 
 impl Rabbit {
+    pub(in crate::app) fn set_auto_updates(&mut self, checking: bool) {
+        if checking != self.prefs.check_updates {
+            self.prefs.check_updates = checking;
+            if !checking && self.updates.task() == Some(Task::Check { manual: false }) {
+                self.updates.cancel();
+            }
+            self.persist();
+        }
+    }
+
     pub(in crate::app) fn show_updates(&mut self, ui: &Ui, t: Palette) {
         let ctx = ui.ctx();
         let mut checking = self.prefs.check_updates;
@@ -71,13 +81,7 @@ impl Rabbit {
                     action = self.update_actions(ui, t).or(status_action);
                 });
             });
-        if checking != self.prefs.check_updates {
-            self.prefs.check_updates = checking;
-            if !checking && self.updates.task() == Some(Task::Check { manual: false }) {
-                self.updates.cancel();
-            }
-            self.persist();
-        }
+        self.set_auto_updates(checking);
         if response.should_close() || matches!(action, Some(Action::Close)) {
             if self.updates.task() == Some(Task::Verify) || self.updates.awaiting_drafts() {
                 self.updates.cancel();

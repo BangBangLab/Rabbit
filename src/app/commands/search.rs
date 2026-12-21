@@ -346,6 +346,7 @@ impl Search<'_> {
     }
     fn appearance(&mut self, context: &Context<'_>) {
         for item in [
+            SETTINGS,
             COLORS,
             DARK,
             FOCUS,

@@ -122,12 +122,7 @@ pub(super) fn more(at: Pos2, active: usize, split: bool) -> Vec<Entry> {
         Entry::command(FOCUS, "专注模式"),
         Entry::command(SPLIT, "源码与排版分栏").on(split),
         Entry::command(FULL, "全屏"),
-        Entry::new(
-            ph::GEAR_SIX,
-            "偏好设置",
-            "",
-            Cmd::Menu(Menu::Settings, at, true),
-        ),
+        Entry::new(ph::GEAR_SIX, "偏好设置", "", Cmd::Settings),
         Entry::command(HELP, "快捷键"),
         Entry::command(GUIDE, "快速入门"),
         close(active),

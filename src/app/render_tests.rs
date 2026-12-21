@@ -1,6 +1,8 @@
 //! No native handles, window server, or graphics driver needed. Test the same
 //! layout code egui sends to the desktop renderer. The small software painter
 //! below writes optional visual regression fixtures for local development.
+mod settings;
+
 use super::*;
 use rabbit_markdown::{convert::Format as Export, edit::Format};
 use std::collections::HashMap;
@@ -317,6 +319,12 @@ fn editor_rendering() {
     code.view.focused = false;
     app.add_tab(code);
     render(&ctx, &mut app, &mut canvas, [1130, 912], "code");
+    let fence = app.tab().edit.syntax.blocks[0].start;
+    assert!(app.tab_mut().edit.toggle_code_fold(fence));
+    app.tab_mut().view.invalidate();
+    render(&ctx, &mut app, &mut canvas, [940, 680], "code-folded");
+    assert!(app.tab_mut().edit.toggle_code_fold(fence));
+    app.tab_mut().view.invalidate();
     let caret = app.tab().edit.syntax.blocks[0].body.start;
     app.tab_mut().edit.mov(caret, false);
     app.apply(Cmd::Language);

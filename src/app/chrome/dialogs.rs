@@ -187,6 +187,7 @@ impl Rabbit {
             return;
         };
         let title = match dialog {
+            Dialog::Settings(page) => return self.show_settings(ui, t, page),
             Dialog::Updates => return self.show_updates(ui, t),
             Dialog::Bundle(panel) => {
                 self.show_bundle(panel, t);
@@ -237,7 +238,10 @@ impl Rabbit {
                             );
                         }
                     }
-                    Dialog::Review(_) | Dialog::Bundle(_) | Dialog::Updates => (),
+                    Dialog::Settings(_)
+                    | Dialog::Review(_)
+                    | Dialog::Bundle(_)
+                    | Dialog::Updates => (),
                     Dialog::Reports => {
                         retry =
                             self.report_panel(ui, t, (screen.height() - 234.).clamp(120., 550.));

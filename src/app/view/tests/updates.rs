@@ -14,6 +14,7 @@ fn notifications_and_check_preferences_are_user_controlled() {
     assert!(marker(&mut h));
     assert!(h.app.overlays.dialog.is_none() && h.app.overlays.toast.is_none());
     h.click(pos2(202., 730.));
+    h.click_label("应用与更新");
     h.click_label("检查更新…");
     assert!(matches!(h.app.overlays.dialog, Some(Dialog::Updates)));
     h.click_label("忽略这个版本");

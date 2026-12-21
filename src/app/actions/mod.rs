@@ -60,6 +60,8 @@ pub(super) enum Cmd {
     Zoom(i8),
     Scale(u16),
     Guide,
+    Settings,
+    AutoUpdates,
     DefaultEditor,
     Updates,
     Help,
@@ -194,6 +196,10 @@ impl Rabbit {
             Cmd::Scale(amount) => self.set_zoom(amount),
             Cmd::Refresh => self.refresh_media(),
             Cmd::Guide => self.open_guide(),
+            Cmd::Settings => {
+                self.overlays.dialog = Some(Dialog::Settings(Default::default()));
+            }
+            Cmd::AutoUpdates => self.set_auto_updates(!self.prefs.check_updates),
             Cmd::DefaultEditor => self.overlays.dialog = Some(Dialog::DefaultEditor(true)),
             Cmd::Updates => self.overlays.dialog = Some(Dialog::Updates),
             Cmd::Help => self.overlays.dialog = Some(Dialog::Help),

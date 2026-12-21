@@ -13,7 +13,6 @@ fn menu_rect(screen: Rect, menu: OpenMenu, rows: usize) -> Rect {
         Menu::Zoom => 152.,
         Menu::Heading => 177.,
         Menu::Recent | Menu::Tabs | Menu::Encoding | Menu::File => 277.,
-        Menu::Settings => 270.,
         _ => 249.,
     };
     let width = room.width().min(width);

@@ -442,6 +442,12 @@ pub const BODY: Definition = command(
     "body 清除标题",
 );
 
+pub const SETTINGS: Definition = command(
+    Cmd::Settings,
+    ph::GEAR_SIX,
+    "偏好设置",
+    "设置 选项 settings preferences options",
+);
 pub const COLORS: Definition = command(
     Cmd::Colors,
     ph::PALETTE,

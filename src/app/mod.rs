@@ -27,6 +27,7 @@ mod reports;
 mod resume;
 mod review;
 mod session;
+mod settings;
 mod theme;
 pub(crate) mod updates;
 mod view;
@@ -67,7 +68,6 @@ enum Menu {
     Context,
     Insert,
     Recent,
-    Settings,
     Zoom,
     BodyWidth,
     Colors,
@@ -81,6 +81,7 @@ struct OpenMenu {
     align_right: bool,
 }
 enum Dialog {
+    Settings(settings::Page),
     Review(Box<review::Panel>),
     Bundle(Box<bundle::Panel>),
     Reports,
@@ -379,7 +380,9 @@ impl Rabbit {
             }
             area.min.y += 44.;
         }
-        if self.find.visible {
+        // Hide the search controls while a dialog owns keyboard input. Keep
+        // the query and any background replacement alive until it completes.
+        if self.find.visible && self.overlays.dialog.is_none() {
             let h = self
                 .find
                 .bar(ui, t, area, self.session.current_mut(), &send);

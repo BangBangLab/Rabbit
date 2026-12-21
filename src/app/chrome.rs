@@ -39,7 +39,7 @@ impl Rabbit {
                 .circle_filled(center, 5.4, if in_header { t.paper } else { t.side });
             ui.painter().circle_filled(center, 3.8, t.error);
         }
-        clicked.then(|| menu_at(Menu::Settings, rect, in_header))
+        clicked.then_some(Cmd::Settings)
     }
 
     pub(super) fn reading_bar(&self, ui: &Ui, t: Palette, area: Rect) {
