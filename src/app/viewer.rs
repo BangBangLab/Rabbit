@@ -25,6 +25,61 @@ enum Action {
     Localize,
     EnableDocument,
 }
+
+struct ZoomInput {
+    factor: f32,
+    fit: bool,
+    original: bool,
+}
+impl ZoomInput {
+    fn controls(&mut self, ui: &Ui, t: Palette, tools: Rect) {
+        let y = tools.center().y;
+        let mid = tools.center().x;
+        if icon_button(
+            ui,
+            t,
+            "zoom-out-image",
+            bounds(mid - 96., y - 15., 30., 30.),
+            ph::MINUS,
+            "缩小",
+            false,
+        ) {
+            self.factor = 0.8;
+        }
+        if icon_button(
+            ui,
+            t,
+            "zoom-in-image",
+            bounds(mid + 10., y - 15., 30., 30.),
+            ph::PLUS,
+            "放大",
+            false,
+        ) {
+            self.factor = 1.25;
+        }
+        if icon_button(
+            ui,
+            t,
+            "fit-image",
+            bounds(mid + 52., y - 15., 30., 30.),
+            ph::CORNERS_OUT,
+            "适应窗口  0",
+            false,
+        ) {
+            self.fit = true;
+        }
+        if hover(
+            ui,
+            "actual-size",
+            bounds(mid - 66., y - 15., 74., 30.),
+            "原始大小  1",
+        )
+        .clicked()
+        {
+            self.original = true;
+        }
+    }
+}
 impl Viewer {
     pub fn new(key: Arc<ArtKey>, image_at: Option<usize>) -> Self {
         Self {
@@ -41,6 +96,212 @@ impl Viewer {
             ArtKey::Picture(..) | ArtKey::Thumbnail(_) => "图片预览",
             ArtKey::Remote(_) => "远程图片",
         }
+    }
+
+    fn header(&self, ui: &mut Ui, t: Palette, width: f32, ready: bool) -> Option<Action> {
+        let mut action = None;
+        let (header, _) = ui.allocate_exact_size(vec2(width, 32.), Sense::hover());
+        let p = ui.painter();
+        label(
+            p,
+            header.left_center() + vec2(5., 0.),
+            self.title(),
+            bold(16.),
+            t.ink,
+        );
+        let mid = header.center().y;
+        let x = header.right();
+        let btn = |r: Rect, s: &str, tip: &str| {
+            let hit = hover(ui, ("view", s), r, tip);
+            p.rect_filled(
+                r,
+                6,
+                if hit.hovered() && ready {
+                    t.selected
+                } else {
+                    t.code_bg
+                },
+            );
+            p.text(
+                r.center(),
+                Align2::CENTER_CENTER,
+                s,
+                font(13.),
+                if ready { t.text } else { t.muted },
+            );
+            ready && hit.clicked()
+        };
+        if icon_button(
+            ui,
+            t,
+            "exit-viewer",
+            bounds(x - 31., mid - 15., 30., 30.),
+            ph::X,
+            "关闭  Esc",
+            false,
+        ) {
+            action = Some(Action::Close);
+        }
+        let remote = matches!(&*self.key, ArtKey::Remote(_));
+        if (!remote || ready)
+            && btn(
+                bounds(x - 127., mid - 15., 86., 30.),
+                "保存 PNG",
+                "另存为 PNG",
+            )
+        {
+            action = Some(Action::Save(false));
+        }
+        if !matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
+            if btn(
+                bounds(x - 220., mid - 15., 86., 30.),
+                "保存 SVG",
+                "保存为矢量图",
+            ) {
+                action = Some(Action::Save(true));
+            }
+            if btn(
+                bounds(x - 391., mid - 15., 78., 30.),
+                "复制源码",
+                "复制 Markdown 源码",
+            ) && let Some(src) = self.key.source()
+            {
+                ui.ctx().copy_text(src);
+            }
+        }
+        if let ArtKey::Remote(url) = &*self.key {
+            if ready && width >= 570. {
+                short(
+                    p,
+                    pos2(header.left() + 85., mid),
+                    &super::remote::host(url),
+                    font(12.),
+                    t.minor,
+                    width - 460.,
+                );
+            }
+            if ready
+                && self.image_at.is_some()
+                && btn(
+                    bounds(x - 323., mid - 15., 104., 30.),
+                    "转为本地图片",
+                    "只替换此处的图片地址。保存文稿时将当前画面存为 PNG",
+                )
+            {
+                action = Some(Action::Localize);
+            }
+            if icon_button(
+                ui,
+                t,
+                "image-link",
+                bounds(x - if ready { 360. } else { 68. }, mid - 15., 30., 30.),
+                ph::LINK,
+                "复制图片链接",
+                false,
+            ) {
+                ui.ctx().copy_text(url.to_string());
+            }
+        }
+        let dx = if matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
+            212.
+        } else {
+            305.
+        };
+        if (!remote || ready)
+            && btn(
+                bounds(x - dx, mid - 15., 78., 30.),
+                "复制图片",
+                "复制到剪贴板  Ctrl + C",
+            )
+        {
+            action = Some(Action::Copy);
+        }
+
+        action
+    }
+
+    fn draw_image(
+        &mut self,
+        ui: &Ui,
+        t: Palette,
+        hit: &Response,
+        tools: Rect,
+        tex: &super::art::Texture,
+        input: ZoomInput,
+    ) {
+        let ZoomInput {
+            factor: mut zoom,
+            fit: mut reset,
+            original,
+        } = input;
+        let area = hit.rect;
+        let painter = ui.painter().with_clip_rect(area);
+        let y = tools.center().y;
+        let mid = tools.center().x;
+        let fit = ((area.width() - 36.) / tex.size.x)
+            .min((area.height() - 36.) / tex.size.y)
+            .clamp(0.001, 2.5);
+        let old = self.scale.unwrap_or(fit);
+        if hit.hovered() {
+            let (scroll, factor) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            zoom *= factor * (scroll * 0.004).exp();
+            if hit.double_clicked() {
+                if self.scale.is_some() {
+                    reset = true;
+                } else {
+                    zoom = 2.;
+                }
+            }
+            ui.ctx().set_cursor_icon(if hit.dragged() {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::Grab
+            });
+        }
+        if reset {
+            self.scale = None;
+            self.pan = Vec2::ZERO;
+        } else if original {
+            self.scale = Some(1.);
+            self.pan = Vec2::ZERO;
+        } else if zoom != 1. && zoom.is_finite() {
+            let new = (old * zoom).clamp((fit * 0.2).min(0.10), 16.);
+            let delta = hit.hover_pos().unwrap_or(area.center()) - area.center();
+            self.pan = delta + (self.pan - delta) * (new / old);
+            self.scale = Some(new);
+        }
+        let scale = self.scale.unwrap_or(fit);
+        let size = tex.size * scale;
+        let allowed = ((size - area.size()) * 0.5).max(Vec2::ZERO);
+        self.pan = (self.pan + hit.drag_delta()).clamp(-allowed, allowed);
+        let rect = Rect::from_center_size(area.center() + self.pan, size);
+        painter.image(
+            tex.handle.id(),
+            rect,
+            bounds(0., 0., 1., 1.),
+            Color32::WHITE,
+        );
+        ui.painter().text(
+            pos2(mid - 29., y),
+            Align2::CENTER_CENTER,
+            format!("{:.0}%", scale * 100.),
+            font(13.),
+            t.text,
+        );
+        label(
+            ui.painter(),
+            pos2(tools.left() + 5., y),
+            &format!("{:.0} × {:.0}", tex.size.x, tex.size.y),
+            font(12.),
+            t.muted,
+        );
+        ui.painter().text(
+            pos2(tools.right() - 6., y),
+            Align2::RIGHT_CENTER,
+            "滚轮缩放，拖动查看",
+            font(12.),
+            t.muted,
+        );
     }
     fn show(&mut self, ui: &Ui, t: Palette, media: &mut ArtCache) -> Option<Action> {
         let ctx = ui.ctx().clone();
@@ -86,122 +347,9 @@ impl Viewer {
             .show(&ctx, |ui| {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing = vec2(7., 8.);
-                let (header, _) = ui.allocate_exact_size(vec2(width, 32.), Sense::hover());
-                let p = ui.painter();
-                label(
-                    p,
-                    header.left_center() + vec2(5., 0.),
-                    self.title(),
-                    bold(16.),
-                    t.ink,
-                );
-                let mid = header.center().y;
-                let x = header.right();
-                let ready = matches!(status, Status::Ready(_));
-                let btn = |r: Rect, s: &str, tip: &str| {
-                    let hit = hover(ui, ("view", s), r, tip);
-                    p.rect_filled(
-                        r,
-                        6,
-                        if hit.hovered() && ready {
-                            t.selected
-                        } else {
-                            t.code_bg
-                        },
-                    );
-                    p.text(
-                        r.center(),
-                        Align2::CENTER_CENTER,
-                        s,
-                        font(13.),
-                        if ready { t.text } else { t.muted },
-                    );
-                    ready && hit.clicked()
-                };
-                if icon_button(
-                    ui,
-                    t,
-                    "exit-viewer",
-                    bounds(x - 31., mid - 15., 30., 30.),
-                    ph::X,
-                    "关闭  Esc",
-                    false,
-                ) {
-                    action = Some(Action::Close);
-                }
-                let remote = matches!(&*self.key, ArtKey::Remote(_));
-                if (!remote || ready)
-                    && btn(
-                        bounds(x - 127., mid - 15., 86., 30.),
-                        "保存 PNG",
-                        "另存为 PNG",
-                    )
-                {
-                    action = Some(Action::Save(false));
-                }
-                if !matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
-                    if btn(
-                        bounds(x - 220., mid - 15., 86., 30.),
-                        "保存 SVG",
-                        "保存为矢量图",
-                    ) {
-                        action = Some(Action::Save(true));
-                    }
-                    if btn(
-                        bounds(x - 391., mid - 15., 78., 30.),
-                        "复制源码",
-                        "复制 Markdown 源码",
-                    ) && let Some(src) = self.key.source()
-                    {
-                        ctx.copy_text(src);
-                    }
-                }
-                if let ArtKey::Remote(url) = &*self.key {
-                    if ready && width >= 570. {
-                        short(
-                            p,
-                            pos2(header.left() + 85., mid),
-                            &super::remote::host(url),
-                            font(12.),
-                            t.minor,
-                            width - 460.,
-                        );
-                    }
-                    if ready
-                        && self.image_at.is_some()
-                        && btn(
-                            bounds(x - 323., mid - 15., 104., 30.),
-                            "转为本地图片",
-                            "只替换此处的图片地址。保存文稿时将当前画面存为 PNG",
-                        )
-                    {
-                        action = Some(Action::Localize);
-                    }
-                    if icon_button(
-                        ui,
-                        t,
-                        "image-link",
-                        bounds(x - if ready { 360. } else { 68. }, mid - 15., 30., 30.),
-                        ph::LINK,
-                        "复制图片链接",
-                        false,
-                    ) {
-                        ctx.copy_text(url.to_string());
-                    }
-                }
-                let dx = if matches!(&*self.key, ArtKey::Picture(..) | ArtKey::Remote(_)) {
-                    212.
-                } else {
-                    305.
-                };
-                if (!remote || ready)
-                    && btn(
-                        bounds(x - dx, mid - 15., 78., 30.),
-                        "复制图片",
-                        "复制到剪贴板  Ctrl + C",
-                    )
-                {
-                    action = Some(Action::Copy);
+
+                if let Some(choice) = self.header(ui, t, width, rendered) {
+                    action = Some(choice);
                 }
                 let (area, hit) =
                     ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
@@ -209,126 +357,17 @@ impl Viewer {
                 painter.rect_filled(area, 8, t.paper);
                 stroke(&painter, area, 8, t.border);
                 let (tools, _) = ui.allocate_exact_size(vec2(width, 33.), Sense::hover());
-                let y = tools.center().y;
-                let mid = tools.center().x;
-                if rendered
-                    && icon_button(
-                        ui,
-                        t,
-                        "zoom-out-image",
-                        bounds(mid - 96., y - 15., 30., 30.),
-                        ph::MINUS,
-                        "缩小",
-                        false,
-                    )
-                {
-                    zoom = 0.8;
-                }
-                if rendered
-                    && icon_button(
-                        ui,
-                        t,
-                        "zoom-in-image",
-                        bounds(mid + 10., y - 15., 30., 30.),
-                        ph::PLUS,
-                        "放大",
-                        false,
-                    )
-                {
-                    zoom = 1.25;
-                }
-                if rendered
-                    && icon_button(
-                        ui,
-                        t,
-                        "fit-image",
-                        bounds(mid + 52., y - 15., 30., 30.),
-                        ph::CORNERS_OUT,
-                        "适应窗口  0",
-                        false,
-                    )
-                {
-                    reset = true;
-                }
-                if rendered
-                    && hover(
-                        ui,
-                        "actual-size",
-                        bounds(mid - 66., y - 15., 74., 30.),
-                        "原始大小  1",
-                    )
-                    .clicked()
-                {
-                    original = true;
+
+                let mut input = ZoomInput {
+                    factor: zoom,
+                    fit: reset,
+                    original,
+                };
+                if rendered {
+                    input.controls(ui, t, tools);
                 }
                 match (&status, &*self.key) {
-                    (Status::Ready(tex), _) => {
-                        let fit = ((area.width() - 36.) / tex.size.x)
-                            .min((area.height() - 36.) / tex.size.y)
-                            .clamp(0.001, 2.5);
-                        let old = self.scale.unwrap_or(fit);
-                        if hit.hovered() {
-                            let (scroll, factor) =
-                                ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
-                            zoom *= factor * (scroll * 0.004).exp();
-                            if hit.double_clicked() {
-                                if self.scale.is_some() {
-                                    reset = true;
-                                } else {
-                                    zoom = 2.;
-                                }
-                            }
-                            ctx.set_cursor_icon(if hit.dragged() {
-                                CursorIcon::Grabbing
-                            } else {
-                                CursorIcon::Grab
-                            });
-                        }
-                        if reset {
-                            self.scale = None;
-                            self.pan = Vec2::ZERO;
-                        } else if original {
-                            self.scale = Some(1.);
-                            self.pan = Vec2::ZERO;
-                        } else if zoom != 1. && zoom.is_finite() {
-                            let new = (old * zoom).clamp((fit * 0.2).min(0.10), 16.);
-                            let delta = hit.hover_pos().unwrap_or(area.center()) - area.center();
-                            self.pan = delta + (self.pan - delta) * (new / old);
-                            self.scale = Some(new);
-                        }
-                        let scale = self.scale.unwrap_or(fit);
-                        let size = tex.size * scale;
-                        let allowed = ((size - area.size()) * 0.5).max(Vec2::ZERO);
-                        self.pan = (self.pan + hit.drag_delta()).clamp(-allowed, allowed);
-                        let rect = Rect::from_center_size(area.center() + self.pan, size);
-                        painter.image(
-                            tex.handle.id(),
-                            rect,
-                            bounds(0., 0., 1., 1.),
-                            Color32::WHITE,
-                        );
-                        ui.painter().text(
-                            pos2(mid - 29., y),
-                            Align2::CENTER_CENTER,
-                            format!("{:.0}%", scale * 100.),
-                            font(13.),
-                            t.text,
-                        );
-                        label(
-                            ui.painter(),
-                            pos2(tools.left() + 5., y),
-                            &format!("{:.0} × {:.0}", tex.size.x, tex.size.y),
-                            font(12.),
-                            t.muted,
-                        );
-                        ui.painter().text(
-                            pos2(tools.right() - 6., y),
-                            Align2::RIGHT_CENTER,
-                            "滚轮缩放，拖动查看",
-                            font(12.),
-                            t.muted,
-                        );
-                    }
+                    (Status::Ready(tex), _) => self.draw_image(ui, t, &hit, tools, tex, input),
                     (Status::Waiting, _) => {
                         painter.text(
                             area.center(),

@@ -6,6 +6,13 @@ use eframe::egui::*;
 use egui_phosphor::regular as ph;
 impl Rabbit {
     pub(super) fn status(&self, ui: &Ui, t: Palette, r: Rect) -> Option<Cmd> {
+        let (x, progress) = self.progress_status(ui, t, r);
+        let width_space = if r.width() >= 725. { 94. } else { 36. };
+        self.document_status(ui.painter(), t, r, x, width_space);
+        self.display_controls(ui, t, r, width_space).or(progress)
+    }
+
+    fn progress_status(&self, ui: &Ui, t: Palette, r: Rect) -> (f32, Option<Cmd>) {
         let tab = self.tab();
         let edit = &tab.edit;
         let p = ui.painter();
@@ -133,7 +140,14 @@ impl Rabbit {
                 .right()
                 + 18.;
         }
-        let width_space = if r.width() >= 725. { 94. } else { 36. };
+
+        (x, cmd)
+    }
+
+    fn document_status(&self, p: &Painter, t: Palette, r: Rect, mut x: f32, width_space: f32) {
+        let tab = self.tab();
+        let edit = &tab.edit;
+        let y = r.center().y;
         let limit = r.right()
             - width_space
             - if r.width() > 595. {
@@ -181,6 +195,14 @@ impl Rabbit {
         {
             text(&format!("{n} 行"));
         }
+    }
+
+    fn display_controls(&self, ui: &Ui, t: Palette, r: Rect, width_space: f32) -> Option<Cmd> {
+        let tab = self.tab();
+        let edit = &tab.edit;
+        let p = ui.painter();
+        let y = r.center().y;
+        let mut cmd = None;
         let right = r.right() - 13.;
         let focus = bounds(right - 29., y - 13., 27., 26.);
         if icon_button(
