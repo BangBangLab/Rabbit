@@ -2,23 +2,12 @@
 //! This also handles saves that atomically replaced the original file:
 //! offsets are defined relative to the last saved piece tree, not the file
 //! handle the editor happened to start with.
-use super::*;
-use std::collections::BTreeMap;
-
-impl Node {
-    pub(super) fn leaves(
-        &self,
-        f: &mut impl FnMut(&Arc<Source>, Range<usize>) -> io::Result<()>,
-    ) -> io::Result<()> {
-        match &self.content {
-            Content::Leaf(src, start) => f(src, *start..*start + self.len),
-            Content::Branch(a, b) => {
-                a.leaves(f)?;
-                b.leaves(f)
-            }
-        }
-    }
-}
+use super::{Buffer, Node, PAGE, Source};
+use std::{
+    collections::BTreeMap,
+    io::{self, Read, Write},
+    sync::Arc,
+};
 
 fn put(w: &mut dyn Write, v: usize) -> io::Result<()> {
     w.write_all(&(v as u64).to_le_bytes())

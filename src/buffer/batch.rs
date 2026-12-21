@@ -1,6 +1,8 @@
 //! Single-pass construction of a replacement snapshot. Copy only tiny gaps
 //! between dense matches. Keep the untouched parts of large files shared.
-use super::*;
+use super::{Buffer, Link, Node, PAGE, Source};
+use std::{io, ops::Range, sync::Arc};
+
 const MEMORY: usize = 160 * 1024 * 1024;
 
 pub(crate) struct Builder {

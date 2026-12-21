@@ -1,9 +1,14 @@
 //! Variable-width pages for legacy text. Keep only a pair of offsets and
 //! a cumulative newline count per page. Pages begin on character boundaries
 //! in both encodings; the original file stays the backing store.
-use super::*;
+use super::{Buffer, Node, PAGE, Source, disk::Disk};
 use encoding_rs::{DecoderResult, Encoding};
-use std::io::BufReader;
+use memchr::{memchr, memchr_iter};
+use std::{
+    fs::File,
+    io::{self, BufReader, Read, Seek, SeekFrom, Write},
+    ops::Range,
+};
 
 #[derive(Clone, Copy)]
 struct Point {
@@ -39,7 +44,6 @@ impl Map {
             || read != raw.len()
             || written != to.utf8 - from.utf8
         {
-            disk.bad_read.store(true, Ordering::Release);
             return Err(invalid());
         }
         data.truncate(written);
@@ -94,19 +98,8 @@ impl Buffer {
             prefix.push(prefix.last().unwrap() + memchr_iter(b'\n', line.as_bytes()).count());
             raw.copy_within(consumed..size, 0);
         }
-        let disk = Disk {
-            file: Mutex::new(reader.into_inner()),
-            skip,
-            legacy: Some(Map { codec, points }),
-            cache: Mutex::new(LruCache::new(NonZeroUsize::new(CACHE_PAGES).unwrap())),
-            bad_read: AtomicBool::new(false),
-            bad_utf8: AtomicBool::new(false),
-        };
-        let source = Arc::new(Source {
-            data: Backing::File(disk),
-            len: at.utf8,
-            prefix: RwLock::new(prefix),
-        });
+        let disk = Disk::new(reader.into_inner(), skip, Some(Map { codec, points }));
+        let source = Source::from_disk(disk, at.utf8, prefix);
         Ok(Self {
             root: Node::leaf(source.clone(), 0, at.utf8),
             disk: Some(source),
@@ -166,7 +159,7 @@ impl Buffer {
         };
         if let Some(root) = &self.root {
             root.leaves(&mut |source, r| {
-                if let Backing::File(disk) = &source.data
+                if let Some(disk) = source.as_disk()
                     && let Some(map) = &disk.legacy
                     && codec == map.codec
                 {
@@ -192,6 +185,32 @@ impl Buffer {
         if !self.writable() {
             return Err(invalid());
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_that_no_longer_decodes_invalidates_every_snapshot() -> io::Result<()> {
+        let mut file = tempfile::tempfile()?;
+        file.write_all(b"A\0B\0")?;
+        let buffer =
+            Buffer::from_encoded_file(file.try_clone()?, 0, 4, encoding_rs::UTF_16LE, |_, _| {
+                Ok(())
+            })?;
+        let snapshot = buffer.clone();
+        assert!(buffer.writable());
+
+        // Replace the first code unit with an unpaired high surrogate
+        // between the initial scan and the first uncached page read.
+        file.rewind()?;
+        file.write_all(&0xd800u16.to_le_bytes())?;
+        assert!(snapshot.try_bytes(0..2).is_err());
+        assert!(buffer.failed());
+        assert!(!buffer.writable());
         Ok(())
     }
 }
