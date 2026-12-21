@@ -4,7 +4,7 @@
 
 Rabbit Markdown is a free, open-source Markdown editor for **Windows, macOS and Linux**. Write directly in the formatted document, edit the Markdown source or work in both views side by side.
 
-Click a LaTeX equation or Mermaid diagram to edit its source. Export Markdown to Word (DOCX), PDF or HTML, or turn scanned PDFs into Markdown with local OCR. Editing and conversion work offline. Rabbit is written in Rust.
+Click a LaTeX equation, Mermaid diagram, OpenUI block or HTML merged-cell table to edit its source. Export Markdown to Word (DOCX), PDF, LaTeX or HTML, or turn scanned PDFs into Markdown with local OCR. Editing and conversion work offline. Rabbit is written in Rust.
 
 [**Download the latest release**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee installers](https://gitee.com/anbang_wang/Rabbit/releases) · [Choose a package](#download-and-install) · [Keyboard shortcuts](#editing-and-navigation) · [Build from source](#build-from-source) · [![Cross-platform tests](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml)
 
@@ -28,17 +28,17 @@ Use `⌘` in place of `Ctrl` for most shortcuts on macOS.
 | Find a command | Press `Ctrl + Shift + P` and type part of its name. |
 | Edit the Markdown source | Press `Ctrl + /` to switch views or `Ctrl + Shift + /` to show both. Both panes support editing and share scrolling and undo history. |
 | Reorganize a document | Drag headings in the outline to move entire sections. Insert `[TOC]` to create a table of contents that follows your headings. |
-| Edit a table | Paste cells from a spreadsheet and use `Tab` to move between cells. |
+| Edit a table | Paste cells from a spreadsheet and use `Tab` to move between cells. For complex merged headers, insert an HTML `<table>` with `colspan` and `rowspan` — click any cell to edit source with live preview. [View example](assets/screenshots/html-table.png) |
 | Work with code | Click the language name to change highlighting. Click the arrow next to it to collapse or expand just that block. Source view always shows the code. |
 | Adjust the page | Open **Text width** in the status bar. Drag the slider or choose Auto, Reading, Wide or Full. Choose one of six accent colors under **Preferences → Appearance**. |
 
 ![Rendered Markdown and editable source side by side](assets/screenshots/split-en.png)
 
-## LaTeX math and Mermaid diagrams
+## LaTeX math, Mermaid diagrams and OpenUI
 
 Write inline math with `$x^2$` or `\(x^2\)` and display math with `$$x^2$$` or `\[x^2\]`. In a formula, type `\fr` and press `Tab` to insert a fraction. Press `Tab` again to move between its arguments.
 
-Choose a Mermaid template for a flowchart, sequence diagram, mind map or Gantt chart, then edit its source. You can zoom in on diagrams and equations, copy them or save them as SVG.
+Choose a Mermaid template for a flowchart, sequence diagram, mind map or Gantt chart, or render declarative **OpenUI Lang** (`openui` / `openui-lang`) dashboards, charts, tables and forms completely offline in pure Rust. You can zoom in on diagrams, equations and OpenUI blocks, copy them or save them as SVG. [View OpenUI example](assets/screenshots/openui.png)
 
 ## Convert Markdown to Word, PDF, HTML and LaTeX
 
@@ -69,24 +69,24 @@ Editing, conversion, diagrams and OCR run locally without a browser, Node.js, Of
 
 ## Download and install
 
-[GitHub](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.4) hosts every installer and portable archive for v1.0.4. The [Gitee mirror](https://gitee.com/anbang_wang/Rabbit/releases) carries the latest MSI, PKG and DEB files. Choose one file for your computer. Most Intel and AMD PCs use **AMD64**. Apple Silicon and Snapdragon PCs use **ARM64**. Choose **x86** for 32-bit systems only. Use a 64-bit build for multi-gigabyte files.
+[GitHub](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.5) hosts every installer and portable archive for v1.0.5. The [Gitee mirror](https://gitee.com/anbang_wang/Rabbit/releases) carries the latest MSI, PKG and DEB files. Choose one file for your computer. Most Intel and AMD PCs use **AMD64**. Apple Silicon and Snapdragon PCs use **ARM64**. Choose **x86** for 32-bit systems only. Use a 64-bit build for multi-gigabyte files.
 
 | System | Processor | Installer | Portable archive |
 | --- | --- | --- | --- |
-| Windows | AMD64 (64-bit Intel / AMD) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-amd64.zip) |
-| Windows | x86 (32-bit) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-x86.zip) |
-| Windows | ARM64 | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-windows-arm64.zip) |
-| macOS | Apple Silicon (M series) | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-arm64.zip) |
-| macOS | Intel | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-macos-amd64.zip) |
-| Linux | AMD64 (64-bit Intel / AMD) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-amd64.tar.gz) |
-| Linux | ARM64 | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-arm64.tar.gz) |
-| Linux | x86 (32-bit) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-linux-x86.tar.gz) |
+| Windows | AMD64 (64-bit Intel / AMD) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64.zip) |
+| Windows | x86 (32-bit) | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86.zip) |
+| Windows | ARM64 | [EXE setup](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64.zip) |
+| macOS | Apple Silicon (M series) | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.zip) |
+| macOS | Intel | [DMG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.zip) |
+| Linux | AMD64 (64-bit Intel / AMD) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-amd64.tar.gz) |
+| Linux | ARM64 | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-arm64.tar.gz) |
+| Linux | x86 (32-bit) | [DEB](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-x86.tar.gz) |
 
 - **Windows** — Run the EXE or MSI. For the portable edition, extract the entire ZIP and open `Rabbit.exe`.
 - **macOS** — Open the DMG and drag Rabbit to Applications, or run the PKG. macOS 12 or later is recommended.
 - **Linux** — Install the DEB on Ubuntu 24.04 or a compatible system with glibc 2.39 and the desktop libraries. For a portable install, extract the TAR.GZ, enter the `Rabbit` directory and run `./rabbit`.
 
-Keep the included fonts and OCR models with the application. The Windows downloads are unsigned. The macOS app is signed locally and has not been notarized by Apple. Your operating system may show a security warning. Verify the source and compare your download with [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/SHA256SUMS.txt) using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux.
+Keep the included fonts and OCR models with the application. The Windows downloads are unsigned. The macOS app is signed locally and has not been notarized by Apple. Your operating system may show a security warning. Verify the source and compare your download with [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/SHA256SUMS.txt) using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux.
 
 **Default editor** — The Windows installer and the first standalone launch of the installed macOS and Linux editions offer to make Rabbit the default Markdown editor. Clear the checkbox to keep your current choice. Windows asks for confirmation in Default apps. You can revisit this under **Preferences → App & updates**.
 
@@ -106,7 +106,7 @@ See the [CLI reference in Chinese](docs/使用指南.md#命令行) for batch con
 
 ## Build from source
 
-Download the [v1.0.4 source ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.4/Rabbit-1.0.4-source.zip) or clone the repository. Install [Rust](https://rustup.rs/) 1.100 or later and the platform toolchain. Use Visual Studio C++ Build Tools and the Windows SDK on Windows, Xcode Command Line Tools on macOS, or GCC and the desktop libraries on Linux. The repository includes the OCR models. See the [development guide in Chinese](docs/开发指南.md) for font setup and tests.
+Download the [v1.0.5 source ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-source.zip) or clone the repository. Install [Rust](https://rustup.rs/) 1.100 or later and the platform toolchain. Use Visual Studio C++ Build Tools and the Windows SDK on Windows, Xcode Command Line Tools on macOS, or GCC and the desktop libraries on Linux. The repository includes the OCR models. See the [development guide in Chinese](docs/开发指南.md) for font setup and tests.
 
 ```sh
 git clone https://github.com/BangBangLab/Rabbit-Markdown.git
