@@ -76,8 +76,8 @@ fn marker(buf: &Buffer, at: usize, next: usize, line: &str) -> Option<Marker> {
                 Arc::from(&lang[..lang.floor_char_boundary(48.min(lang.len()))]),
             )
         }
-        _ if let Some(token) = display::parse(line) => Item::Display(token),
         _ if let Some(tag) = html_table::parse(line) => Item::HtmlTable(tag),
+        _ if let Some(token) = display::parse(line) => Item::Display(token),
         _ if s.contains('|')
             && s.bytes()
                 .all(|b| matches!(b, b'-' | b':' | b'|' | b' ' | b'\t')) =>

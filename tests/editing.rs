@@ -697,3 +697,99 @@ fn html_tables_and_openui_blocks_scan_incrementally_and_respect_fences() {
     fresh.undo();
     assert_eq!(content(&fresh), "正文");
 }
+
+#[test]
+fn markdown_table_cells_keep_math_pipes_intact_without_merging_prices() {
+    use rabbit_markdown::syntax::{cells, unescape_table_math};
+
+    fn split(line: &str) -> Vec<&str> {
+        cells(line).into_iter().map(|r| &line[r]).collect()
+    }
+
+    assert_eq!(split("| 绝对值 | $|x|$ |"), vec!["绝对值", "$|x|$"]);
+    assert_eq!(
+        split(r"| 绝对值与条件概率 | $|x|$ 与 $P(A|B) = \frac{P(A \cap B)}{P(B)}$ | 价格 $50 |"),
+        vec![
+            "绝对值与条件概率",
+            r"$|x|$ 与 $P(A|B) = \frac{P(A \cap B)}{P(B)}$",
+            "价格 $50"
+        ]
+    );
+    assert_eq!(
+        split(r"| 转义与范数 | $\|x\|$ 与 $\\|x\\|_2$ | 欧氏范数 |"),
+        vec!["转义与范数", r"$\|x\|$ 与 $\\|x\\|_2$", "欧氏范数"]
+    );
+    assert_eq!(
+        split(r"| 条件概率 | $P(A|B) = \frac{P(A \cap B)}{P(B)}$ |"),
+        vec!["条件概率", r"$P(A|B) = \frac{P(A \cap B)}{P(B)}$"]
+    );
+    assert_eq!(split("| 条件 | $P(A | B)$ |"), vec!["条件", "$P(A | B)$"]);
+    assert_eq!(
+        split(r"| 集合 | $\{x | x > 0\}$ |"),
+        vec!["集合", r"$\{x | x > 0\}$"]
+    );
+    assert_eq!(
+        split(r"| 增广 | $\begin{array}{c|c} 1 & 2 \\ 3 & 4 \end{array}$ |"),
+        vec!["增广", r"$\begin{array}{c|c} 1 & 2 \\ 3 & 4 \end{array}$"]
+    );
+    assert_eq!(split("| 范数 | $||x||_2$ |"), vec!["范数", "$||x||_2$"]);
+    assert_eq!(split(r"| 转义 | $\|x\|$ |"), vec!["转义", r"$\|x\|$"]);
+    assert_eq!(
+        split(r"| 双竖线 | $\\|x\\|_2$ |"),
+        vec!["双竖线", r"$\\|x\\|_2$"]
+    );
+    assert_eq!(
+        split("| 块级 | $$|x| + |y|$$ |"),
+        vec!["块级", "$$|x| + |y|$$"]
+    );
+    assert_eq!(
+        split(r"| 括号 | \(P(A|B)\) | \[|x|\] |"),
+        vec!["括号", r"\(P(A|B)\)", r"\[|x|\]"]
+    );
+    assert_eq!(split("| 空格公式 | $ |x| $ |"), vec!["空格公式", "$ |x| $"]);
+    assert_eq!(
+        split("| 相邻 | $|x|$$|y|$ | 尾 |"),
+        vec!["相邻", "$|x|$$|y|$", "尾"]
+    );
+    assert_eq!(split("|$|x|$|$|y|$|"), vec!["$|x|$", "$|y|$"]);
+    assert_eq!(split("| 代码 | ``a`b|c`` |"), vec!["代码", "``a`b|c``"]);
+
+    // Prices across cells must never merge into a fake math formula.
+    assert_eq!(split("| 价格 | $50 | $80 |"), vec!["价格", "$50", "$80"]);
+    assert_eq!(split("| 价格 | $50 | $x$ |"), vec!["价格", "$50", "$x$"]);
+    assert_eq!(
+        split("| 价格 | $50 (USD) | $x$ |"),
+        vec!["价格", "$50 (USD)", "$x$"]
+    );
+    assert_eq!(
+        split("| 价格 | $50 + tax | $x$ |"),
+        vec!["价格", "$50 + tax", "$x$"]
+    );
+    assert_eq!(split("|$50|$x$|"), vec!["$50", "$x$"]);
+    assert_eq!(
+        split("| 价格 | $ 50 | $ x $ |"),
+        vec!["价格", "$ 50", "$ x $"]
+    );
+    assert_eq!(split("| 未闭合 | $x | y |"), vec!["未闭合", "$x", "y"]);
+
+    assert_eq!(unescape_table_math("|x|"), "|x|");
+    assert_eq!(unescape_table_math(r"\|x\|"), "|x|");
+    assert_eq!(unescape_table_math(r"\\|x\\|"), r"\|x\|");
+    assert_eq!(
+        unescape_table_math(r"\begin{array}{c\|c} a & b \end{array}"),
+        r"\begin{array}{c|c} a & b \end{array}"
+    );
+
+    // Table navigation and HTML table starting with display math delimiter on same line.
+    let mut e = Editor::text("| 名称 | 公式 |\n| --- | --- |\n| 绝对值 | $|x|$ |\n");
+    e.mov(content(&e).find("绝对值").unwrap(), false);
+    assert!(e.table_next(false));
+    assert_eq!(e.selected(), "$|x|$");
+
+    let html_with_display = Editor::text("<table><tr><td>$$\nx+1\n$$</td></tr></table>\n");
+    assert_eq!(html_with_display.syntax.blocks.len(), 1);
+    assert!(matches!(
+        html_with_display.syntax.blocks[0].kind,
+        BlockKind::HtmlTable
+    ));
+}

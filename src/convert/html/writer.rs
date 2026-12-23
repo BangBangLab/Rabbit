@@ -231,7 +231,12 @@ pub(in crate::convert) fn render(
                     events.push(Event::Html(marker.into()));
                 } else if crate::html_table::is_table_html(&raw) {
                     match crate::html_table::parse(&raw) {
-                        Ok(table) => events.push(Event::Html(table.to_safe_html().into())),
+                        Ok(table) => {
+                            let html = table.to_safe_html_with_math(|tex, display| {
+                                formula_html(tex, display, notes, clipboard)
+                            });
+                            events.push(Event::Html(html.into()));
+                        }
                         Err(e) => {
                             notes.push(e.to_string());
                             events.push(Event::Text(raw.into()));
@@ -318,14 +323,12 @@ fn allowed_inline(tag: &str) -> bool {
     )
 }
 
-// SVG paths keep formulae sharp when a standalone page is zoomed or printed.
-// Both image and accessible alternative travel with the file.
-fn formula(
+fn render_formula_img(
     tex: &str,
     display: bool,
     notes: &mut Vec<String>,
     clipboard: bool,
-) -> pulldown_cmark::Event<'static> {
+) -> Option<String> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let rendered = if clipboard {
         media::formula(tex, display, false)
@@ -349,12 +352,34 @@ fn formula(
             } else {
                 format!(r#" style="vertical-align:-{:.2}px""#, descent.max(0.))
             };
-            Event::InlineHtml(format!(r#"<img class="{class}" data-rabbit-math="1" alt="{}" width="{w:.2}"{alignment} src="{uri}">"#,escape(tex)).into())
+            Some(format!(
+                r#"<img class="{class}" data-rabbit-math="1" alt="{}" width="{w:.2}"{alignment} src="{uri}">"#,
+                escape(tex)
+            ))
         }
         Err(e) => {
             notes.push(e.to_string());
-            Event::Code(media::math_markup(tex, display).into())
+            None
         }
+    }
+}
+
+fn formula_html(tex: &str, display: bool, notes: &mut Vec<String>, clipboard: bool) -> String {
+    render_formula_img(tex, display, notes, clipboard)
+        .unwrap_or_else(|| format!("<code>{}</code>", escape(&media::math_markup(tex, display))))
+}
+
+// SVG paths keep formulae sharp when a standalone page is zoomed or printed.
+// Both image and accessible alternative travel with the file.
+fn formula(
+    tex: &str,
+    display: bool,
+    notes: &mut Vec<String>,
+    clipboard: bool,
+) -> pulldown_cmark::Event<'static> {
+    match render_formula_img(tex, display, notes, clipboard) {
+        Some(img) => Event::InlineHtml(img.into()),
+        None => Event::Code(media::math_markup(tex, display).into()),
     }
 }
 fn highlighted_block(text: &str, tag: &str) -> String {

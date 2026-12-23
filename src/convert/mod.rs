@@ -25,6 +25,7 @@ pub use format::{
     DOCUMENT_INPUTS, Format, OCR_INPUTS, PRESENTATION_INPUTS, SHEET_INPUTS, TEXT_INPUTS,
     all_inputs, ext, needs_import,
 };
+pub(crate) use html::math_from_html;
 pub use import::{Imported, import};
 pub use normalize::normalize;
 use normalize::{code_block, normalize_for, table_delimiter, word_cleanup};

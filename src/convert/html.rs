@@ -86,6 +86,20 @@ pub(super) fn parse(html: &str, fragment: bool) -> Result<String> {
     Ok(word_cleanup(&md))
 }
 
+/// Extract `(tex, display)` from a standalone HTML math element (such as `<math>...</math>`).
+pub(crate) fn math_from_html(fragment: &str) -> Option<(String, bool)> {
+    let md = parse(fragment, true).ok()?;
+    let trimmed = md.trim();
+    let marks = crate::syntax::math_marks(trimmed);
+    let mark = marks.first()?;
+    let tex = trimmed[mark.inner.clone()].trim();
+    if tex.is_empty() {
+        return None;
+    }
+    let display = matches!(mark.style, crate::syntax::Style::Math { display: true });
+    Some((tex.to_owned(), display))
+}
+
 fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() < 1000

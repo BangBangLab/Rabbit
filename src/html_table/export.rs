@@ -7,10 +7,21 @@ impl HtmlTable {
     /// Emit sanitized, standards-compliant HTML preserving merged cells,
     /// sections, caption, alignments, and safe inline formatting.
     pub fn to_safe_html(&self) -> String {
+        self.to_safe_html_with_math(|tex, display| {
+            esc_html(&crate::media::math_markup(tex, display))
+        })
+    }
+
+    /// Emit sanitized HTML while delegating embedded formulas to `render_math`,
+    /// which returns a safe inline HTML fragment (e.g. an SVG/PNG `<img>`).
+    pub fn to_safe_html_with_math(
+        &self,
+        mut render_math: impl FnMut(&str, bool) -> String,
+    ) -> String {
         let mut out = String::from("<table>\n");
         if let Some(caption) = &self.caption {
             out.push_str("  <caption>");
-            write_runs_html(caption, &mut out);
+            write_runs_html(caption, &mut out, &mut render_math);
             out.push_str("</caption>\n");
         }
         let mut by_row: Vec<Vec<usize>> = vec![Vec::new(); self.rows];
@@ -59,7 +70,7 @@ impl HtmlTable {
                         let _ = write!(out, r#" style="{style}""#);
                     }
                     out.push('>');
-                    write_runs_html(&cell.runs, &mut out);
+                    write_runs_html(&cell.runs, &mut out, &mut render_math);
                     let _ = write!(out, "</{tag}>");
                 }
                 out.push_str("</tr>\n");
@@ -72,10 +83,17 @@ impl HtmlTable {
     }
 }
 
-fn write_runs_html(runs: &[CellRun], out: &mut String) {
+fn write_runs_html(
+    runs: &[CellRun],
+    out: &mut String,
+    render_math: &mut impl FnMut(&str, bool) -> String,
+) {
     for run in runs {
         match run {
             CellRun::Break => out.push_str("<br>"),
+            CellRun::Math { tex, display, .. } => {
+                out.push_str(&render_math(tex, *display));
+            }
             CellRun::Text { text, style, link } => {
                 if let Some(url) = link.as_deref().filter(|u| crate::convert::safe_link(u)) {
                     let _ = write!(out, r#"<a href="{}">"#, esc_html(url));
@@ -150,6 +168,10 @@ pub fn to_ast_inlines(runs: &[CellRun]) -> Vec<Inline> {
     for run in runs {
         match run {
             CellRun::Break => out.push(Inline::HardBreak),
+            CellRun::Math { tex, display, .. } => out.push(Inline::Math {
+                display: *display,
+                tex: tex.clone(),
+            }),
             CellRun::Text { text, style, link } => {
                 let mut node = if style.code {
                     Inline::Code(text.clone())

@@ -28,7 +28,7 @@ pub struct Mark {
     pub style: Style,
 }
 
-fn math_dollars(raw: &str) -> bool {
+pub(super) fn math_dollars(raw: &str) -> bool {
     let t = raw.trim();
     if t.is_empty() {
         return false;
@@ -46,8 +46,10 @@ fn math_dollars(raw: &str) -> bool {
         || (t.chars().count() == 1 && t.starts_with(char::is_alphanumeric))
         || (raw.starts_with(char::is_whitespace)
             && raw.ends_with(char::is_whitespace)
-            && t.chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, 'α'..='ω')))
+            && (t
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, 'α'..='ω'))
+                || (t.starts_with('|') && t.ends_with('|') && t.len() > 2)))
 }
 
 /// Math boundaries recognized by both the editor and converters. Escaped

@@ -27,6 +27,7 @@ td,th { border: 1px solid var(--line); padding: .4em .8em; text-align: left; }
 th { background: var(--soft); }
 img { max-width:100%; height:auto; }
 figure,.display { display:block; text-align:center; margin:1.2em auto; break-inside:avoid; }
+td .display, th .display { margin:.4em auto; }
 li:has(>input[type=checkbox]) { list-style:none; }
 input[type=checkbox] { margin-left: -1.2em; accent-color:var(--accent); }
 hr { height:1px; border:none; background:var(--line); margin:2.2em auto; }

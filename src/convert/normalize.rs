@@ -178,6 +178,101 @@ pub(super) fn normalize_headings(text: &mut String) {
     out.push_str(&text[start..]);
     *text = out;
 }
+fn escape_table_math_pipes(tex: &str) -> std::borrow::Cow<'_, str> {
+    if !tex.contains('|') {
+        return std::borrow::Cow::Borrowed(tex);
+    }
+    let bytes = tex.as_bytes();
+    let mut out = String::with_capacity(tex.len() + 4);
+    let mut start = 0;
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'|' && (i == 0 || bytes[i - 1] != b'\\') {
+            out.push_str(&tex[start..i]);
+            out.push_str(r"\|");
+            start = i + 1;
+        }
+    }
+    if start == 0 {
+        return std::borrow::Cow::Borrowed(tex);
+    }
+    out.push_str(&tex[start..]);
+    std::borrow::Cow::Owned(out)
+}
+
+fn normalize_inline_segment(seg: &str, html: bool, in_table: bool, out: &mut String) {
+    if !(seg.contains(['\\', '=', '$']) || (html && seg.contains(['^', '~']))) {
+        out.push_str(seg);
+        return;
+    }
+    let marks = if seg.contains("==") || (html && seg.contains(['^', '~'])) {
+        syntax::inline(seg)
+    } else {
+        syntax::math_marks(seg)
+    };
+    let mut changes: Vec<(std::ops::Range<usize>, std::borrow::Cow<'static, str>)> = vec![];
+    for m in marks {
+        let (open, close) = match m.style {
+            syntax::Style::Highlight => ("<mark>", "</mark>"),
+            syntax::Style::Superscript if html => ("<sup>", "</sup>"),
+            syntax::Style::Subscript if html => ("<sub>", "</sub>"),
+            syntax::Style::Math { display } => {
+                // A display environment surrounded by prose separates
+                // punctuation onto its own line in Word and LaTeX.
+                let standalone = !in_table
+                    && display
+                    && seg[..m.whole.start].trim().is_empty()
+                    && seg[m.whole.end..].trim().is_empty();
+                let delim = if standalone { "$$" } else { "$" };
+                let tex = &seg[m.inner.clone()];
+                let trimmed = tex.trim();
+                let escaped_pipes = if in_table {
+                    escape_table_math_pipes(trimmed)
+                } else {
+                    std::borrow::Cow::Borrowed(trimmed)
+                };
+                if seg[m.whole.start..m.inner.start] == *delim
+                    && trimmed == tex
+                    && matches!(escaped_pipes, std::borrow::Cow::Borrowed(_))
+                {
+                    continue;
+                }
+                if matches!(escaped_pipes, std::borrow::Cow::Owned(_)) {
+                    changes.push((
+                        m.whole.clone(),
+                        std::borrow::Cow::Owned(format!("{delim}{escaped_pipes}{delim}")),
+                    ));
+                } else {
+                    changes.push((
+                        m.whole.start..m.inner.start + tex.len() - tex.trim_start().len(),
+                        std::borrow::Cow::Borrowed(delim),
+                    ));
+                    changes.push((
+                        m.inner.start + tex.trim_end().len()..m.whole.end,
+                        std::borrow::Cow::Borrowed(delim),
+                    ));
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        changes.push((
+            m.whole.start..m.inner.start,
+            std::borrow::Cow::Borrowed(open),
+        ));
+        changes.push((m.inner.end..m.whole.end, std::borrow::Cow::Borrowed(close)));
+    }
+    changes.sort_unstable_by_key(|(r, _)| r.start);
+    let mut last = 0;
+    for (range, t) in changes {
+        if range.start >= last {
+            out.push_str(&seg[last..range.start]);
+            out.push_str(&t);
+            last = range.end;
+        }
+    }
+    out.push_str(&seg[last..]);
+}
+
 /// Canonicalize the alternative LaTeX delimiters outside code. pulldown-cmark
 /// then understands them in the same way as dollar-delimited math.
 pub fn normalize(markdown: &str) -> String {
@@ -186,6 +281,7 @@ pub fn normalize(markdown: &str) -> String {
 pub(super) fn normalize_for(markdown: &str, html: bool) -> String {
     let mut out = String::with_capacity(markdown.len());
     let mut fenced = None;
+    let mut in_table = false;
     let mut lines = markdown.lines();
     while let Some(line) = lines.next() {
         let s = line.trim();
@@ -195,64 +291,55 @@ pub(super) fn normalize_for(markdown: &str, html: bool) -> String {
             }
             out.push_str(line);
         } else if s.starts_with("```") || s.starts_with("~~~") {
+            in_table = false;
             let ch = s.as_bytes()[0];
             fenced = Some((ch, s.bytes().take_while(|&c| c == ch).count()));
             out.push_str(line);
         } else if syntax::contents(line) {
+            in_table = false;
             out.push_str(syntax::TOC_BLOCK);
         } else if (s.starts_with('<')
             && syntax::html_table::continuation(line, &mut lines, &mut out))
             || (s.starts_with(['$', '\\'])
                 && syntax::display::continuation(line, &mut lines, &mut out))
         {
+            in_table = false;
             continue;
-        } else if line.contains(['\\', '=', '$']) || (html && line.contains(['^', '~'])) {
-            let mut last = 0;
-            let marks = if line.contains("==") || (html && line.contains(['^', '~'])) {
-                syntax::inline(line)
-            } else {
-                syntax::math_marks(line)
-            };
-            let mut changes = vec![];
-            for m in marks {
-                let (open, close) = match m.style {
-                    syntax::Style::Highlight => ("<mark>", "</mark>"),
-                    syntax::Style::Superscript if html => ("<sup>", "</sup>"),
-                    syntax::Style::Subscript if html => ("<sub>", "</sub>"),
-                    syntax::Style::Math { display } => {
-                        // A display environment surrounded by prose separates
-                        // punctuation onto its own line in Word and LaTeX.
-                        let standalone = display
-                            && line[..m.whole.start].trim().is_empty()
-                            && line[m.whole.end..].trim().is_empty();
-                        let delim = if standalone { "$$" } else { "$" };
-                        let tex = &line[m.inner.clone()];
-                        if line[m.whole.start..m.inner.start] == *delim && tex.trim() == tex {
-                            continue;
-                        }
-                        changes.push((
-                            m.whole.start..m.inner.start + tex.len() - tex.trim_start().len(),
-                            delim,
-                        ));
-                        changes.push((m.inner.start + tex.trim_end().len()..m.whole.end, delim));
-                        continue;
-                    }
-                    _ => continue,
-                };
-                changes.push((m.whole.start..m.inner.start, open));
-                changes.push((m.inner.end..m.whole.end, close));
-            }
-            changes.sort_unstable_by_key(|(r, _)| r.start);
-            for (range, t) in changes {
-                if range.start >= last {
-                    out.push_str(&line[last..range.start]);
-                    out.push_str(t);
-                    last = range.end;
-                }
-            }
-            out.push_str(&line[last..]);
         } else {
-            out.push_str(line);
+            if in_table {
+                if s.is_empty()
+                    || !line.contains('|')
+                    || matches!(
+                        syntax::lead(line).kind,
+                        syntax::Prefix::Heading(_) | syntax::Prefix::Rule
+                    )
+                {
+                    in_table = false;
+                }
+            } else if !s.is_empty()
+                && line.contains('|')
+                && lines.clone().next().is_some_and(syntax::is_table_delimiter)
+            {
+                in_table = true;
+            }
+            if in_table && !syntax::is_table_delimiter(line) {
+                let cells = syntax::cells(line);
+                if cells.is_empty() {
+                    normalize_inline_segment(line, html, false, &mut out);
+                } else {
+                    let mut pos = 0;
+                    for r in cells {
+                        out.push_str(&line[pos..r.start]);
+                        normalize_inline_segment(&line[r.clone()], html, true, &mut out);
+                        pos = r.end;
+                    }
+                    out.push_str(&line[pos..]);
+                }
+            } else if in_table {
+                out.push_str(line);
+            } else {
+                normalize_inline_segment(line, html, false, &mut out);
+            }
         }
         out.push('\n');
     }

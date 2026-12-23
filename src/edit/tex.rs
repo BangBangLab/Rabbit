@@ -148,7 +148,7 @@ fn context(editor: &Editor, line: &str, line_start: usize, slash: usize) -> bool
             BlockKind::Math => {
                 return (block.body.start..=block.body.end).contains(&(line_start + slash));
             }
-            BlockKind::Code(_) | BlockKind::Mermaid | BlockKind::OpenUi | BlockKind::HtmlTable => {
+            BlockKind::Code(_) | BlockKind::Mermaid | BlockKind::OpenUi => {
                 return false;
             }
             _ => {}

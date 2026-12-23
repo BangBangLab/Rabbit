@@ -34,15 +34,124 @@ enum Token<'a> {
         name: String,
         attrs: Vec<(String, String)>,
         self_closing: bool,
+        start_offset: usize,
         end_offset: usize,
     },
     Close {
         name: String,
+        start_offset: usize,
+        end_offset: usize,
     },
     Text {
         raw: &'a str,
         start_offset: usize,
     },
+}
+
+fn find_math_stop(s: &str) -> usize {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while let Some(rel) = memchr::memchr(b'<', &bytes[i..]) {
+        let at = i + rel;
+        let rest = &bytes[at + 1..];
+        let closing = rest.first() == Some(&b'/');
+        let name_bytes = if closing { &rest[1..] } else { rest };
+        let name_len = name_bytes
+            .iter()
+            .take_while(|b| b.is_ascii_alphabetic())
+            .count();
+        if name_len > 0 {
+            let after = name_bytes.get(name_len).copied();
+            if matches!(
+                after,
+                Some(b'>' | b' ' | b'\t' | b'\r' | b'\n' | b'/') | None
+            ) {
+                let start = at + 1 + usize::from(closing);
+                let name = &s[start..start + name_len];
+                if matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "td" | "th"
+                        | "tr"
+                        | "table"
+                        | "thead"
+                        | "tbody"
+                        | "tfoot"
+                        | "caption"
+                        | "br"
+                        | "hr"
+                        | "img"
+                        | "p"
+                        | "div"
+                        | "code"
+                        | "script"
+                        | "style"
+                        | "math"
+                ) {
+                    return at;
+                }
+            }
+        }
+        i = at + 1;
+    }
+    s.len()
+}
+
+fn contains_html_tag(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while let Some(rel) = memchr::memchr(b'<', &bytes[i..]) {
+        let at = i + rel;
+        let rest = &bytes[at + 1..];
+        let closing = rest.first() == Some(&b'/');
+        let name_bytes = if closing { &rest[1..] } else { rest };
+        let name_len = name_bytes
+            .iter()
+            .take_while(|b| b.is_ascii_alphabetic())
+            .count();
+        if name_len > 0 {
+            let after = name_bytes.get(name_len).copied();
+            if closing && matches!(after, Some(b'>' | b' ' | b'\t')) {
+                return true;
+            }
+            if !closing && matches!(after, Some(b'>' | b' ' | b'\t' | b'/')) {
+                let name = &s[at + 1..at + 1 + name_len];
+                if matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "a" | "b"
+                        | "i"
+                        | "u"
+                        | "s"
+                        | "em"
+                        | "strong"
+                        | "span"
+                        | "del"
+                        | "ins"
+                        | "strike"
+                        | "mark"
+                        | "sup"
+                        | "sub"
+                        | "kbd"
+                        | "tt"
+                        | "samp"
+                ) && let Some(gt) = memchr::memchr(b'>', &name_bytes[name_len..])
+                    && {
+                        let attr_part = &name_bytes[name_len..name_len + gt];
+                        !attr_part
+                            .iter()
+                            .any(|b| matches!(b, b'\\' | b'{' | b'}' | b'$'))
+                            && (attr_part
+                                .iter()
+                                .all(|b| b.is_ascii_whitespace() || *b == b'/')
+                                || attr_part.contains(&b'='))
+                    }
+                {
+                    return true;
+                }
+            }
+        }
+        i = at + 1;
+    }
+    false
 }
 
 struct Tokenizer<'a> {
@@ -62,7 +171,22 @@ impl<'a> Tokenizer<'a> {
         let rest = &self.src[self.pos..];
         if !rest.starts_with('<') {
             let start = self.pos;
-            let len = rest.find('<').unwrap_or(rest.len());
+            let mut len = rest.find('<').unwrap_or(rest.len());
+            // Keep `<` inside LaTeX math (e.g. `$a<b$`, `$0<x<1$`) as text
+            // instead of letting it open a bogus HTML tag and corrupt the cell.
+            if len < rest.len() && memchr::memchr2(b'$', b'\\', &rest.as_bytes()[..len]).is_some() {
+                let stop = find_math_stop(rest);
+                if stop > len {
+                    let window = &rest[..stop];
+                    if let Some(m) = crate::syntax::math_marks(window)
+                        .into_iter()
+                        .find(|m| m.whole.start < len && m.whole.end > len)
+                        && !contains_html_tag(&window[m.inner.clone()])
+                    {
+                        len = m.whole.end;
+                    }
+                }
+            }
             self.pos += len;
             return Some(Token::Text {
                 raw: &rest[..len],
@@ -88,22 +212,27 @@ impl<'a> Tokenizer<'a> {
                 .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b':'))
                 .count();
             if name_len > 0 {
+                let start = self.pos;
                 let name = after[..name_len].to_ascii_lowercase();
                 let close = after[name_len..]
                     .find('>')
                     .map_or(rest.len(), |i| 2 + name_len + i + 1);
                 self.pos += close;
-                return Some(Token::Close { name });
+                return Some(Token::Close {
+                    name,
+                    start_offset: start,
+                    end_offset: self.pos,
+                });
             }
         }
         // Opening tag
+        let start = self.pos;
         let after_lt = &rest[1..];
         let name_len = after_lt
             .bytes()
             .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b':'))
             .count();
         if name_len == 0 {
-            let start = self.pos;
             self.pos += 1;
             return Some(Token::Text {
                 raw: &rest[..1],
@@ -183,6 +312,7 @@ impl<'a> Tokenizer<'a> {
             name,
             attrs,
             self_closing,
+            start_offset: start,
             end_offset: self.pos,
         })
     }
@@ -249,10 +379,11 @@ struct RawRow {
 }
 
 struct InlineBuilder {
-    runs: Vec<CellRun>,
-    style_stack: Vec<(String, RunStyle, Option<String>)>,
+    runs: Vec<(CellRun, usize)>,
+    style_stack: Vec<(String, RunStyle, Option<String>, bool)>,
     current_style: RunStyle,
     current_link: Option<String>,
+    katex_display: bool,
     skip_depth: usize,
     skip_tag: Option<String>,
     first_text_offset: Option<usize>,
@@ -266,6 +397,7 @@ impl InlineBuilder {
             style_stack: Vec::new(),
             current_style: RunStyle::default(),
             current_link: None,
+            katex_display: false,
             skip_depth: 0,
             skip_tag: None,
             first_text_offset: None,
@@ -273,11 +405,54 @@ impl InlineBuilder {
         }
     }
 
+    fn flush_pending_space(&mut self, offset: usize) {
+        if self.need_space
+            && !self.runs.is_empty()
+            && !matches!(self.runs.last(), Some((CellRun::Break, _)))
+        {
+            if let Some((CellRun::Text { text, style, link }, _)) = self.runs.last_mut()
+                && *style == self.current_style
+                && *link == self.current_link
+                && !style.code
+            {
+                text.push(' ');
+            } else {
+                self.runs.push((
+                    CellRun::Text {
+                        text: " ".into(),
+                        style: self.current_style,
+                        link: self.current_link.clone(),
+                    },
+                    offset,
+                ));
+            }
+            self.need_space = false;
+        }
+    }
+
     fn push_break(&mut self) {
         self.need_space = false;
-        if !self.runs.is_empty() && !matches!(self.runs.last(), Some(CellRun::Break)) {
-            self.runs.push(CellRun::Break);
+        if !self.runs.is_empty() && !matches!(self.runs.last(), Some((CellRun::Break, _))) {
+            self.runs.push((CellRun::Break, 0));
         }
+    }
+
+    fn push_math(&mut self, tex: String, display: bool, offset: usize) {
+        if self.skip_depth > 0 || tex.trim().is_empty() {
+            return;
+        }
+        self.flush_pending_space(offset);
+        if self.first_text_offset.is_none() {
+            self.first_text_offset = Some(offset);
+        }
+        self.runs.push((
+            CellRun::Math {
+                tex: tex.trim().to_owned(),
+                display: display || self.katex_display,
+                offset,
+            },
+            offset,
+        ));
     }
 
     fn push_text(&mut self, raw: &str, offset: usize) {
@@ -287,10 +462,14 @@ impl InlineBuilder {
         let decoded = decode_entities(raw);
         let preserve = self.current_style.code;
         let text = if preserve {
-            decoded
+            if decoded.contains('\r') {
+                decoded.replace("\r\n", "\n").replace('\r', "\n")
+            } else {
+                decoded
+            }
         } else {
             let has_prev_run =
-                !self.runs.is_empty() && !matches!(self.runs.last(), Some(CellRun::Break));
+                !self.runs.is_empty() && !matches!(self.runs.last(), Some((CellRun::Break, _)));
             let mut out = String::with_capacity(decoded.len());
             let mut ws = false;
             for ch in decoded.chars() {
@@ -314,29 +493,42 @@ impl InlineBuilder {
         if text.is_empty() {
             return;
         }
+        let trim = raw.len() - raw.trim_start().len();
+        let text_offset = offset + trim;
         if self.first_text_offset.is_none() {
-            let trim = raw.len() - raw.trim_start().len();
-            self.first_text_offset = Some(offset + trim);
+            self.first_text_offset = Some(text_offset);
         }
-        if let Some(CellRun::Text {
-            text: prev,
-            style,
-            link,
-        }) = self.runs.last_mut()
+        if let Some((
+            CellRun::Text {
+                text: prev,
+                style,
+                link,
+            },
+            _,
+        )) = self.runs.last_mut()
             && *style == self.current_style
             && *link == self.current_link
         {
             prev.push_str(&text);
             return;
         }
-        self.runs.push(CellRun::Text {
-            text,
-            style: self.current_style,
-            link: self.current_link.clone(),
-        });
+        self.runs.push((
+            CellRun::Text {
+                text,
+                style: self.current_style,
+                link: self.current_link.clone(),
+            },
+            text_offset,
+        ));
     }
 
-    fn open_tag(&mut self, name: &str, attrs: &[(String, String)], self_closing: bool) {
+    fn open_tag(
+        &mut self,
+        name: &str,
+        attrs: &[(String, String)],
+        self_closing: bool,
+        start_offset: usize,
+    ) {
         if self.skip_depth > 0 {
             if !self_closing && self.skip_tag.as_deref() == Some(name) {
                 self.skip_depth += 1;
@@ -346,7 +538,10 @@ impl InlineBuilder {
         if matches!(
             name,
             "script" | "style" | "template" | "noscript" | "iframe"
-        ) {
+        ) || (name == "span"
+            && attr(attrs, "class")
+                .is_some_and(|c| c.split_whitespace().any(|w| w == "katex-html")))
+        {
             if !self_closing {
                 self.skip_depth = 1;
                 self.skip_tag = Some(name.to_owned());
@@ -355,42 +550,54 @@ impl InlineBuilder {
         }
         match name {
             "br" => self.push_break(),
+            "img" => {
+                if attr(attrs, "data-rabbit-math").is_some()
+                    && let Some(alt) = attr(attrs, "alt").map(str::trim).filter(|s| !s.is_empty())
+                {
+                    let display = attr(attrs, "class")
+                        .is_some_and(|c| c.split_whitespace().any(|w| w == "display"));
+                    self.push_math(alt.to_owned(), display, start_offset);
+                }
+            }
             "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" => {
                 if !self.runs.is_empty() {
                     self.push_break();
                 }
                 if name == "li" {
-                    self.runs.push(CellRun::Text {
-                        text: "• ".into(),
-                        style: self.current_style,
-                        link: None,
-                    });
+                    self.runs.push((
+                        CellRun::Text {
+                            text: "• ".into(),
+                            style: self.current_style,
+                            link: None,
+                        },
+                        start_offset,
+                    ));
+                }
+                if !self_closing
+                    && attr(attrs, "class")
+                        .is_some_and(|c| c.split_whitespace().any(|w| w == "katex-display"))
+                {
+                    self.style_stack.push((
+                        name.to_owned(),
+                        self.current_style,
+                        self.current_link.clone(),
+                        self.katex_display,
+                    ));
+                    self.katex_display = true;
                 }
             }
             "hr" => self.push_break(),
             _ if self_closing => {}
             _ => {
-                if self.need_space
-                    && !self.runs.is_empty()
-                    && !matches!(self.runs.last(), Some(CellRun::Break))
-                {
-                    if let Some(CellRun::Text { text, style, link }) = self.runs.last_mut()
-                        && *style == self.current_style
-                        && *link == self.current_link
-                        && !style.code
-                    {
-                        text.push(' ');
-                    } else {
-                        self.runs.push(CellRun::Text {
-                            text: " ".into(),
-                            style: self.current_style,
-                            link: self.current_link.clone(),
-                        });
-                    }
-                    self.need_space = false;
-                }
+                self.flush_pending_space(start_offset);
                 let mut next = self.current_style;
                 let mut next_link = self.current_link.clone();
+                let mut next_katex_display = self.katex_display;
+                if attr(attrs, "class")
+                    .is_some_and(|c| c.split_whitespace().any(|w| w == "katex-display"))
+                {
+                    next_katex_display = true;
+                }
                 match name {
                     "b" | "strong" => next.bold = true,
                     "i" | "em" => next.italic = true,
@@ -413,9 +620,11 @@ impl InlineBuilder {
                     name.to_owned(),
                     self.current_style,
                     self.current_link.clone(),
+                    self.katex_display,
                 ));
                 self.current_style = next;
                 self.current_link = next_link;
+                self.katex_display = next_katex_display;
             }
         }
     }
@@ -430,27 +639,98 @@ impl InlineBuilder {
             }
             return;
         }
+        if let Some(pos) = self
+            .style_stack
+            .iter()
+            .rposition(|(tag, _, _, _)| tag == name)
+        {
+            let (_, style, link, katex_display) = self.style_stack[pos].clone();
+            self.style_stack.truncate(pos);
+            self.current_style = style;
+            self.current_link = link;
+            self.katex_display = katex_display;
+            if matches!(
+                name,
+                "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+            ) {
+                self.push_break();
+            }
+            return;
+        }
         if matches!(
             name,
             "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
         ) {
             self.push_break();
-            return;
-        }
-        if let Some(pos) = self.style_stack.iter().rposition(|(tag, _, _)| tag == name) {
-            let (_, style, link) = self.style_stack[pos].clone();
-            self.style_stack.truncate(pos);
-            self.current_style = style;
-            self.current_link = link;
         }
     }
 
-    fn finish(mut self) -> (Vec<CellRun>, Option<usize>) {
-        while matches!(self.runs.last(), Some(CellRun::Break)) {
+    fn finish(mut self, html: &str, end_offset: usize) -> (Vec<CellRun>, Option<usize>) {
+        while matches!(self.runs.last(), Some((CellRun::Break, _))) {
             self.runs.pop();
         }
-        (self.runs, self.first_text_offset)
+        let end_offset = end_offset.min(html.len());
+        let mut out = Vec::with_capacity(self.runs.len());
+        for (run, run_off) in self.runs {
+            match run {
+                CellRun::Text { text, style, link } if !style.code => {
+                    let marks = crate::syntax::math_marks(&text);
+                    if marks.is_empty() {
+                        out.push(CellRun::Text { text, style, link });
+                    } else {
+                        let mut cursor = 0;
+                        let mut search_from = run_off.min(end_offset);
+                        for m in marks {
+                            if m.whole.start > cursor {
+                                out.push(CellRun::Text {
+                                    text: text[cursor..m.whole.start].to_owned(),
+                                    style,
+                                    link: link.clone(),
+                                });
+                            }
+                            let display =
+                                matches!(m.style, crate::syntax::Style::Math { display: true });
+                            let tex = text[m.inner.clone()].trim();
+                            if !tex.is_empty() {
+                                let needle = &tex[..tex.floor_char_boundary(24.min(tex.len()))];
+                                let found = html
+                                    .get(search_from..end_offset)
+                                    .and_then(|slice| slice.find(needle))
+                                    .map(|rel| search_from + rel);
+                                let offset = found
+                                    .unwrap_or_else(|| (run_off + m.inner.start).min(end_offset));
+                                if let Some(at) = found {
+                                    search_from = (at + needle.len()).min(end_offset);
+                                }
+                                out.push(CellRun::Math {
+                                    tex: tex.to_owned(),
+                                    display,
+                                    offset,
+                                });
+                            }
+                            cursor = m.whole.end;
+                        }
+                        if cursor < text.len() {
+                            out.push(CellRun::Text {
+                                text: text[cursor..].to_owned(),
+                                style,
+                                link,
+                            });
+                        }
+                    }
+                }
+                other => out.push(other),
+            }
+        }
+        (out, self.first_text_offset)
     }
+}
+
+struct MathCapture {
+    depth: usize,
+    start: usize,
+    display: bool,
+    alttext: Option<String>,
 }
 
 /// Parse an HTML `<table>...</table>` block into a resolved merged-cell grid.
@@ -468,26 +748,50 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
     let mut finished_caption: Option<(Vec<CellRun>, usize)> = None;
     let mut skip_outer_depth = 0usize;
     let mut skip_outer_tag: Option<String> = None;
+    let mut math_capture: Option<MathCapture> = None;
 
-    let flush_cell =
-        |current_cell: &mut Option<(RawCell, InlineBuilder)>,
-         current_row: &mut Option<(RowSection, Align, VAlign, Vec<RawCell>)>| {
-            if let Some((mut cell, builder)) = current_cell.take() {
-                let (runs, offset) = builder.finish();
-                cell.runs = runs;
-                if let Some(off) = offset {
-                    cell.content_offset = off;
-                }
-                if let Some((_, _, _, cells)) = current_row {
-                    cells.push(cell);
-                }
-            }
+    let finish_math = |capture: MathCapture,
+                       end_offset: usize,
+                       caption: &mut Option<(InlineBuilder, usize)>,
+                       current_cell: &mut Option<(RawCell, InlineBuilder)>| {
+        let target = caption
+            .as_mut()
+            .map(|(b, _)| b)
+            .or_else(|| current_cell.as_mut().map(|(_, b)| b));
+        let Some(builder) = target else {
+            return;
         };
+        if let Some(alt) = capture.alttext.filter(|s| !s.trim().is_empty()) {
+            builder.push_math(alt, capture.display, capture.start);
+            return;
+        }
+        if let Some(fragment) = html.get(capture.start..end_offset.min(html.len()))
+            && let Some((tex, disp)) = crate::convert::math_from_html(fragment)
+        {
+            builder.push_math(tex, capture.display || disp, capture.start);
+        }
+    };
+
+    let flush_cell = |current_cell: &mut Option<(RawCell, InlineBuilder)>,
+                      current_row: &mut Option<(RowSection, Align, VAlign, Vec<RawCell>)>,
+                      end_offset: usize| {
+        if let Some((mut cell, builder)) = current_cell.take() {
+            let (runs, offset) = builder.finish(html, end_offset);
+            cell.runs = runs;
+            if let Some(off) = offset {
+                cell.content_offset = off;
+            }
+            if let Some((_, _, _, cells)) = current_row {
+                cells.push(cell);
+            }
+        }
+    };
 
     let flush_row = |current_cell: &mut Option<(RawCell, InlineBuilder)>,
                      current_row: &mut Option<(RowSection, Align, VAlign, Vec<RawCell>)>,
-                     rows: &mut Vec<RawRow>| {
-        flush_cell(current_cell, current_row);
+                     rows: &mut Vec<RawRow>,
+                     end_offset: usize| {
+        flush_cell(current_cell, current_row, end_offset);
         if let Some((sec, _, _, cells)) = current_row.take()
             && !cells.is_empty()
         {
@@ -504,8 +808,23 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                 name,
                 attrs,
                 self_closing,
+                start_offset,
                 end_offset,
             } => {
+                if let Some(cap) = &mut math_capture {
+                    if matches!(
+                        name.as_str(),
+                        "td" | "th" | "tr" | "table" | "thead" | "tbody" | "tfoot" | "caption"
+                    ) {
+                        let cap = math_capture.take().unwrap();
+                        finish_math(cap, start_offset, &mut caption, &mut current_cell);
+                    } else {
+                        if name == "math" && !self_closing {
+                            cap.depth += 1;
+                        }
+                        continue;
+                    }
+                }
                 if skip_outer_depth > 0 {
                     if !self_closing && skip_outer_tag.as_deref() == Some(name.as_str()) {
                         skip_outer_depth += 1;
@@ -531,13 +850,42 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                             "tr" => builder.push_break(),
                             "td" | "th" => {
                                 if !builder.runs.is_empty()
-                                    && !matches!(builder.runs.last(), Some(CellRun::Break))
+                                    && !matches!(builder.runs.last(), Some((CellRun::Break, _)))
                                 {
                                     builder.push_text(" ", end_offset);
                                 }
                             }
-                            _ => builder.open_tag(&name, &attrs, self_closing),
+                            _ => builder.open_tag(&name, &attrs, self_closing, start_offset),
                         }
+                    }
+                    continue;
+                }
+                if name == "math"
+                    && (caption.is_some() || current_cell.is_some())
+                    && caption
+                        .as_ref()
+                        .map(|(b, _)| b)
+                        .or_else(|| current_cell.as_ref().map(|(_, b)| b))
+                        .is_some_and(|b| b.skip_depth == 0 && !b.current_style.code)
+                {
+                    let display =
+                        attr(&attrs, "display").is_some_and(|d| d.eq_ignore_ascii_case("block"));
+                    let alttext = attr(&attrs, "alttext").map(str::to_owned);
+                    if self_closing {
+                        if let Some(alt) = alttext {
+                            if let Some((b, _)) = &mut caption {
+                                b.push_math(alt, display, start_offset);
+                            } else if let Some((_, b)) = &mut current_cell {
+                                b.push_math(alt, display, start_offset);
+                            }
+                        }
+                    } else {
+                        math_capture = Some(MathCapture {
+                            depth: 1,
+                            start: start_offset,
+                            display,
+                            alttext,
+                        });
                     }
                     continue;
                 }
@@ -547,10 +895,10 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                         "thead" | "tbody" | "tfoot" | "tr" | "colgroup"
                     ) {
                         let (b, fallback_off) = caption.take().unwrap();
-                        let (runs, off) = b.finish();
+                        let (runs, off) = b.finish(html, start_offset);
                         finished_caption = Some((runs, off.unwrap_or(fallback_off)));
                     } else {
-                        builder.open_tag(&name, &attrs, self_closing);
+                        builder.open_tag(&name, &attrs, self_closing, start_offset);
                         continue;
                     }
                 }
@@ -567,26 +915,26 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                         }
                     }
                     "thead" => {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         section = RowSection::Head;
                     }
                     "tbody" => {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         section = RowSection::Body;
                     }
                     "tfoot" => {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         section = RowSection::Foot;
                     }
                     "tr" => {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         ensure!(rows.len() < MAX_ROWS, "HTML 表格行数过多");
                         let row_align = parse_align(&attrs);
                         let row_valign = parse_valign(&attrs).unwrap_or(VAlign::Middle);
                         current_row = Some((section, row_align, row_valign, Vec::new()));
                     }
                     "td" | "th" => {
-                        flush_cell(&mut current_cell, &mut current_row);
+                        flush_cell(&mut current_cell, &mut current_row, start_offset);
                         if current_row.is_none() {
                             ensure!(rows.len() < MAX_ROWS, "HTML 表格行数过多");
                             current_row =
@@ -630,12 +978,35 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                     "colgroup" | "col" => {}
                     _ => {
                         if let Some((_, builder)) = &mut current_cell {
-                            builder.open_tag(&name, &attrs, self_closing);
+                            builder.open_tag(&name, &attrs, self_closing, start_offset);
                         }
                     }
                 }
             }
-            Token::Close { name } => {
+            Token::Close {
+                name,
+                start_offset,
+                end_offset,
+            } => {
+                if let Some(cap) = &mut math_capture {
+                    if name == "math" {
+                        cap.depth -= 1;
+                        if cap.depth == 0 {
+                            let cap = math_capture.take().unwrap();
+                            finish_math(cap, end_offset, &mut caption, &mut current_cell);
+                        }
+                        continue;
+                    }
+                    if matches!(
+                        name.as_str(),
+                        "td" | "th" | "tr" | "table" | "thead" | "tbody" | "tfoot" | "caption"
+                    ) {
+                        let cap = math_capture.take().unwrap();
+                        finish_math(cap, start_offset, &mut caption, &mut current_cell);
+                    } else {
+                        continue;
+                    }
+                }
                 if skip_outer_depth > 0 {
                     if skip_outer_tag.as_deref() == Some(name.as_str()) {
                         skip_outer_depth -= 1;
@@ -651,7 +1022,7 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                         continue;
                     }
                     if table_depth == 1 {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         break;
                     }
                     continue;
@@ -667,7 +1038,7 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                 }
                 if name == "caption" {
                     if let Some((b, fallback_off)) = caption.take() {
-                        let (runs, off) = b.finish();
+                        let (runs, off) = b.finish(html, start_offset);
                         finished_caption = Some((runs, off.unwrap_or(fallback_off)));
                     }
                     continue;
@@ -677,10 +1048,10 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                     continue;
                 }
                 match name.as_str() {
-                    "td" | "th" => flush_cell(&mut current_cell, &mut current_row),
-                    "tr" => flush_row(&mut current_cell, &mut current_row, &mut rows),
+                    "td" | "th" => flush_cell(&mut current_cell, &mut current_row, start_offset),
+                    "tr" => flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset),
                     "thead" | "tbody" | "tfoot" => {
-                        flush_row(&mut current_cell, &mut current_row, &mut rows);
+                        flush_row(&mut current_cell, &mut current_row, &mut rows, start_offset);
                         section = RowSection::Body;
                     }
                     _ => {
@@ -691,7 +1062,7 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
                 }
             }
             Token::Text { raw, start_offset } => {
-                if skip_outer_depth > 0 || table_depth == 0 {
+                if math_capture.is_some() || skip_outer_depth > 0 || table_depth == 0 {
                     continue;
                 }
                 if let Some((builder, _)) = &mut caption {
@@ -703,7 +1074,10 @@ pub fn parse(html: &str) -> Result<HtmlTable> {
         }
     }
 
-    flush_row(&mut current_cell, &mut current_row, &mut rows);
+    if let Some(cap) = math_capture.take() {
+        finish_math(cap, html.len(), &mut caption, &mut current_cell);
+    }
+    flush_row(&mut current_cell, &mut current_row, &mut rows, html.len());
     if rows.is_empty() {
         bail!("HTML 表格不包含任何单元格");
     }

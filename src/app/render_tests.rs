@@ -599,3 +599,76 @@ fn html_tables_and_openui_rendering() {
     render(&ctx, &mut app, &mut canvas, [1120, 780], "openui-gallery");
     app.overlays.gallery = None;
 }
+
+#[test]
+fn table_formulas_rendering() {
+    let ctx = Context::default();
+    let mut app = Rabbit::build(ctx.clone(), false);
+    let mut canvas = Canvas::default();
+    let doc = concat!(
+        "# 表格中的公式排版\n\n",
+        "## Markdown 表格\n\n",
+        "| 名称 | 公式 | 说明 |\n",
+        "| :--- | :---: | ---: |\n",
+        "| 绝对值与条件概率 | $|x|$ 与 $P(A|B) = \\frac{P(A \\cap B)}{P(B)}$ | 价格 $50 |\n",
+        "| 转义与范数 | $\\|x\\|$ 与 $\\\\|x\\\\|_2$ | 欧氏范数 |\n",
+        "| 二次求根 | 解：$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$ | 紧邻文本 |\n",
+        "| 增广矩阵 | $\\begin{array}{c|c} 1 & 2 \\\\ 3 & 4 \\end{array}$ | 含竖线 |\n\n",
+        "## HTML 合并表格\n\n",
+        "<table>\n",
+        "  <caption>常用公式汇总：$E = mc^2$</caption>\n",
+        "  <thead>\n",
+        "    <tr><th rowspan=\"2\">类别</th><th colspan=\"2\" align=\"center\">表达式</th></tr>\n",
+        "    <tr><th align=\"center\">行内公式</th><th align=\"right\">独立公式</th></tr>\n",
+        "  </thead>\n",
+        "  <tbody>\n",
+        "    <tr>\n",
+        "      <td><strong>不等式</strong></td>\n",
+        "      <td align=\"center\">$0<x<1$ 且 $a<b$</td>\n",
+        "      <td align=\"right\">$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$</td>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <td><strong>分段与积分</strong></td>\n",
+        "      <td align=\"center\">$\\int_0^1 x^2\\,dx = \\frac{1}{3}$</td>\n",
+        "      <td align=\"right\">$$f(x) = \\begin{cases} -x & x<0 \\\\ x & x \\ge 0 \\end{cases}$$</td>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <td><strong>代码与 MathML</strong></td>\n",
+        "      <td align=\"center\"><code>$a<b$</code></td>\n",
+        "      <td align=\"right\"><math><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></mfrac></math></td>\n",
+        "    </tr>\n",
+        "  </tbody>\n",
+        "</table>\n",
+    );
+    let mut tab = Tab::blank(1);
+    tab.edit = rabbit_markdown::edit::Editor::text(doc);
+    tab.id = 1;
+    tab.view.reveal = false;
+    tab.view.focused = false;
+    app.session.restore(vec![tab], 0);
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [1180, 960],
+        "table-formulas-light",
+    );
+    app.apply(Cmd::Dark);
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [1180, 960],
+        "table-formulas-dark",
+    );
+    app.apply(Cmd::Dark);
+    app.prefs.zoom = 140;
+    app.tab_mut().view.invalidate();
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [680, 960],
+        "table-formulas-zoom",
+    );
+}

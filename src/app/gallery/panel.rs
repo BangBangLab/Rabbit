@@ -67,7 +67,7 @@ impl Gallery {
                 }
                 if let Some(i) = clicked {
                     self.index = i;
-                    if self.entries[i].draft.contains('\n') {
+                    if !self.table && self.entries[i].draft.contains('\n') {
                         self.inline = false;
                     }
                     self.reset_edit();

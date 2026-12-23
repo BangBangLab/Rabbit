@@ -85,6 +85,7 @@ pub(super) struct Gallery {
     range: Range<usize>,
     existing: bool,
     inline: bool,
+    table: bool,
     entries: Vec<Entry>,
     index: usize,
     focus: bool,
@@ -106,6 +107,8 @@ impl Gallery {
         let mut custom = None;
         let mut existing = false;
         let mut inline = false;
+        let block_kind = editor.syntax.block(editor.sel.head).map(|b| &b.kind);
+        let in_markdown_table = matches!(block_kind, Some(BlockKind::Table));
         if let Some(block) = editor.syntax.block(editor.sel.head)
             && block.closed
             && block.body.len() <= 96 * 1024
@@ -121,15 +124,35 @@ impl Gallery {
             range = block.start..block.next;
             custom = Some(editor.buf.text(block.body.clone()).trim().to_owned());
             existing = true;
-        } else if kind == Kind::Equation && editor.syntax.block(editor.sel.head).is_none() {
+        } else if kind == Kind::Equation
+            && matches!(
+                block_kind,
+                None | Some(BlockKind::Table | BlockKind::HtmlTable)
+            )
+        {
+            if in_markdown_table {
+                inline = true;
+            }
             let line = editor.current();
-            if let Some(m) = syntax::math_marks(&line.text).into_iter().find(|m| {
-                range.start >= line.start + m.whole.start && range.end <= line.start + m.whole.end
+            let search_slice = if in_markdown_table {
+                let rel = editor.sel.head.saturating_sub(line.start);
+                syntax::cells(&line.text)
+                    .into_iter()
+                    .find(|r| rel >= r.start && rel <= r.end)
+                    .unwrap_or(0..line.text.len())
+            } else {
+                0..line.text.len()
+            };
+            let segment = &line.text[search_slice.clone()];
+            let seg_offset = line.start + search_slice.start;
+            if let Some(m) = syntax::math_marks(segment).into_iter().find(|m| {
+                range.start >= seg_offset + m.whole.start && range.end <= seg_offset + m.whole.end
             }) {
-                range = line.start + m.whole.start..line.start + m.whole.end;
-                inline = matches!(m.style, Style::Math { display: false })
-                    || line.text.trim() != &line.text[m.whole];
-                custom = Some(line.text[m.inner].trim().to_owned());
+                range = seg_offset + m.whole.start..seg_offset + m.whole.end;
+                inline = in_markdown_table
+                    || matches!(m.style, Style::Math { display: false })
+                    || line.text.trim() != &segment[m.whole];
+                custom = Some(segment[m.inner].trim().to_owned());
                 existing = true;
             }
         }
@@ -196,6 +219,7 @@ impl Gallery {
             range,
             existing,
             inline,
+            table: in_markdown_table,
             entries,
             index: 0,
             focus: true,
@@ -216,10 +240,23 @@ impl Gallery {
             Kind::Diagram => media::diagram_markup(&source),
             Kind::OpenUi => media::openui_markup(&source),
             Kind::Equation => {
-                if self.inline && source.contains('\n') {
+                if self.table {
+                    let single = source
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    if self.inline {
+                        format!("${single}$")
+                    } else {
+                        format!("$${single}$$")
+                    }
+                } else if self.inline && source.contains('\n') {
                     return Err(tr!("多行公式请使用独立公式"));
+                } else {
+                    media::math_markup(&source, !self.inline)
                 }
-                media::math_markup(&source, !self.inline)
             }
         };
         media::valid_markup(block).ok_or(tr!("请只输入内容，去掉外层的 Markdown 标记"))
@@ -230,7 +267,7 @@ impl Gallery {
         }
         let mut value = self.markup()?;
         let e = &mut tab.edit;
-        if !self.inline {
+        if !self.inline && !self.table {
             if self.range.start > 0 && e.buf.byte(self.range.start - 1) != Some(b'\n') {
                 value.insert(0, '\n');
             }

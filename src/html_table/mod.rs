@@ -52,6 +52,12 @@ pub enum CellRun {
         style: RunStyle,
         link: Option<String>,
     },
+    Math {
+        tex: String,
+        display: bool,
+        /// Byte offset inside the table's HTML source where the formula starts.
+        offset: usize,
+    },
     Break,
 }
 
@@ -127,6 +133,7 @@ pub fn plain_text(runs: &[CellRun]) -> String {
     for run in runs {
         match run {
             CellRun::Text { text, .. } => out.push_str(text),
+            CellRun::Math { tex, .. } => out.push_str(tex),
             CellRun::Break => out.push('\n'),
         }
     }
@@ -229,5 +236,129 @@ mod tests {
         assert_eq!(table.rows, 2);
         assert_eq!(table.cells[0].rowspan, 2);
         assert!(parse("<div>not a table</div>").is_err());
+    }
+
+    #[test]
+    fn parses_latex_mathml_katex_and_inequalities_in_html_tables() {
+        let html = r#"
+<table>
+  <caption>公式汇总：$E = mc^2$</caption>
+  <thead>
+    <tr>
+      <th>项目</th>
+      <th>表达式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>不等式</td>
+      <td>$a<b$ 与 $0<x<1$，条件 $x<a and b>y$</td>
+    </tr>
+    <tr>
+      <td>多行块级</td>
+      <td>
+        $$
+        \begin{cases}
+        -x & x<a \\
+        x & x>a
+        \end{cases}
+        $$
+      </td>
+    </tr>
+    <tr>
+      <td>实体与代码</td>
+      <td>$a &lt; b$ 和 <code>$a<b$</code></td>
+    </tr>
+    <tr>
+      <td>价格混排</td>
+      <td>$50 and <b>$60</b> / $50 <b>bold</b> $x$ / $50 <br> $y$</td>
+    </tr>
+    <tr>
+      <td>MathML与KaTeX</td>
+      <td><math><mfrac><mi>a</mi><mi>b</mi></mfrac></math> <span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">\alpha+\beta</annotation></semantics></math></span><span class="katex-html">α+β</span></span> <img data-rabbit-math="1" class="formula" alt="z^2" src="x"></td>
+    </tr>
+  </tbody>
+</table>
+"#;
+        let table = parse(html).unwrap();
+        assert_eq!(table.rows, 6);
+        assert_eq!(table.cols, 2);
+        let cap = table.caption.as_ref().unwrap();
+        assert!(
+            cap.iter().any(
+                |r| matches!(r, CellRun::Math { tex, display: false, .. } if tex == "E = mc^2")
+            )
+        );
+
+        let grid = table.grid();
+        let ineq = &table.cells[grid[1][1].unwrap()];
+        let ineq_maths: Vec<_> = ineq
+            .runs
+            .iter()
+            .filter_map(|r| match r {
+                CellRun::Math { tex, .. } => Some(tex.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ineq_maths, vec!["a<b", "0<x<1", "x<a and b>y"]);
+
+        let multi = &table.cells[grid[2][1].unwrap()];
+        assert!(matches!(
+            multi.runs.as_slice(),
+            [CellRun::Math { tex, display: true, .. }] if tex.contains(r"\begin{cases}") && tex.contains("x<a") && tex.contains("x>a")
+        ));
+
+        let code_cell = &table.cells[grid[3][1].unwrap()];
+        assert!(
+            code_cell
+                .runs
+                .iter()
+                .any(|r| matches!(r, CellRun::Math { tex, .. } if tex == "a < b"))
+        );
+        assert!(code_cell.runs.iter().any(
+            |r| matches!(r, CellRun::Text { text, style, .. } if text == "$a<b$" && style.code)
+        ));
+
+        let price_cell = &table.cells[grid[4][1].unwrap()];
+        assert!(price_cell.runs.iter().any(
+            |r| matches!(r, CellRun::Text { text, style, .. } if text == "$60" && style.bold)
+        ));
+        assert!(price_cell.runs.iter().any(
+            |r| matches!(r, CellRun::Text { text, style, .. } if text == "bold" && style.bold)
+        ));
+        let price_maths: Vec<_> = price_cell
+            .runs
+            .iter()
+            .filter_map(|r| match r {
+                CellRun::Math { tex, .. } => Some(tex.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(price_maths, vec!["x", "y"]);
+
+        let html_math_cell = &table.cells[grid[5][1].unwrap()];
+        let html_maths: Vec<_> = html_math_cell
+            .runs
+            .iter()
+            .filter_map(|r| match r {
+                CellRun::Math { tex, .. } => Some(tex.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(html_maths, vec![r"\frac{a}{b}", r"\alpha+\beta", "z^2"]);
+        assert!(
+            !html_math_cell.plain_text().contains("α+β"),
+            "katex-html duplicate must be skipped: {}",
+            html_math_cell.plain_text()
+        );
+
+        let ast_inlines = to_ast_inlines(&ineq.runs);
+        assert!(ast_inlines.iter().any(
+            |i| matches!(i, md2star_rs::ast::Inline::Math { display: false, tex } if tex == "a<b")
+        ));
+        let rendered =
+            table.to_safe_html_with_math(|tex, display| format!("<m d='{display}'>{tex}</m>"));
+        assert!(rendered.contains("<m d='false'>E = mc^2</m>"));
+        assert!(rendered.contains("<code>$a&lt;b$</code>"));
     }
 }

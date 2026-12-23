@@ -9,6 +9,7 @@ impl Engine<'_> {
             width,
             format,
             marks,
+            table_cell,
         } = spec;
         let t = self.theme;
         let mut job = LayoutJob::default();
@@ -54,7 +55,11 @@ impl Engine<'_> {
                 if !editing && lo == m.whole.start {
                     let key = match &m.style {
                         MarkStyle::Math { display } => Some(ArtKey::Math(
-                            content[m.inner.clone()].to_owned(),
+                            if table_cell {
+                                syntax::unescape_table_math(&content[m.inner.clone()])
+                            } else {
+                                content[m.inner.clone()].to_owned()
+                            },
                             *display,
                             t.dark,
                         )),
@@ -173,27 +178,41 @@ impl Engine<'_> {
                 }
             }
             if let Some((tex, range, inner, key)) = art {
-                let size = tex.fit(
-                    format.font_id.size / 16.5,
-                    vec2((width - 7.).max(1.), 130. * self.zoom),
-                );
+                let mut placeholder = fmt;
+                placeholder.font_id = font(12. * self.zoom);
+                placeholder.color = Color32::TRANSPARENT;
+                let advance = (self
+                    .p
+                    .layout_no_wrap("\u{00a0}".repeat(16), placeholder.font_id.clone(), t.text)
+                    .size()
+                    .x
+                    / 16.)
+                    .max(1.);
+                let max_count = (((width - 0.5) / advance).floor().max(1.) as usize).min(1500);
+                let max_w = (max_count as f32 * advance - 3.)
+                    .max(1.)
+                    .min((width - 3.).max(1.));
+                let size = tex.fit(format.font_id.size / 16.5, vec2(max_w, 130. * self.zoom));
+                placeholder.line_height =
+                    Some((size.y + 6. * self.zoom).max(format.line_height.unwrap_or_default()));
+                if !job.text.is_empty()
+                    && !job.text.ends_with(|c: char| {
+                        c == '\n'
+                            || (c.is_whitespace()
+                                && !matches!(c, '\u{00a0}' | '\u{2007}' | '\u{202f}'))
+                    })
+                {
+                    let mut brk = placeholder.clone();
+                    brk.line_height = format.line_height;
+                    job.append("\u{2009}", 0., brk);
+                    stops.push(range.start);
+                }
                 let index = stops.len() - 1;
                 *stops.last_mut().unwrap() = range.start;
                 // A run of non-breaking spaces reserves the formula's advance.
                 // epaint applies letter-spacing *before* a cluster, so using
                 // one widely spaced glyph would put its caret at the far edge.
-                let mut placeholder = fmt;
-                placeholder.font_id = font(12. * self.zoom);
-                placeholder.color = Color32::TRANSPARENT;
-                placeholder.line_height =
-                    Some((size.y + 6. * self.zoom).max(format.line_height.unwrap_or_default()));
-                let advance = self
-                    .p
-                    .layout_no_wrap("\u{00a0}".repeat(16), placeholder.font_id.clone(), t.text)
-                    .size()
-                    .x
-                    / 16.;
-                let count = (((size.x + 3.) / advance.max(1.)).ceil() as usize).clamp(1, 1500);
+                let count = (((size.x + 3.) / advance).ceil() as usize).clamp(1, max_count);
                 job.append(&"\u{00a0}".repeat(count), 0., placeholder);
                 stops.extend(std::iter::repeat_n(range.start, count - 1));
                 stops.push(range.end);
@@ -243,7 +262,8 @@ impl Engine<'_> {
             let base = (tex.baseline * size.y / tex.size.y).clamp(0., size.y);
             let y = (caret.center().y + format.font_id.size * 0.33 - base)
                 .clamp(caret.top(), (caret.bottom() - size.y).max(caret.top()));
-            let r = Rect::from_min_size(pos2(caret.left() + 1.5, y), size);
+            let x = (caret.left() + 1.5).min((pos.x + width - size.x).max(pos.x));
+            let r = Rect::from_min_size(pos2(x, y), size);
             row.paint.push(Paint::Image(r, tex));
             row.target(
                 r.expand(3.),

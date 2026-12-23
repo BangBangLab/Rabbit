@@ -23,6 +23,7 @@ fn suggestions_are_inside_math_only() {
         r"\\[\fra|",
         "~~~math\n\\fra|\n~~~",
         r"之前 $x$ 后面 $\fra|$",
+        "<table><tr><td>$\\fra|$</td></tr></table>",
     ] {
         let mut e = at_marker(s);
         let menu = e.math_completion().unwrap_or_else(|| panic!("{s}"));
@@ -37,6 +38,14 @@ fn suggestions_are_inside_math_only() {
         assert_eq!(e.buf.full_text().unwrap(), s.replace('|', ""));
         assert!(!e.math_step(false));
     }
+    let table = "| 名称 | 公式 |\n| --- | --- |\n| 分数 | $\\fra$ |";
+    let mut e = Editor::text(table);
+    e.mov(table.find(r"\fra").unwrap() + 4, false);
+    let menu = e.math_completion().unwrap();
+    assert_eq!(menu.choices[0].name, "frac");
+    assert!(e.accept_math(&menu, 0));
+    assert!(e.buf.full_text().unwrap().contains(r"$\frac{a}{b}$"));
+
     for s in [
         r"C:\Folder\fra|",
         r"金额 $42，地点 C:\fra|",

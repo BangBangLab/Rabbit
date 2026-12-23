@@ -185,6 +185,12 @@ impl ArtCache {
             }
         }
     }
+    pub fn peek(&self, key: &Key) -> Option<&Texture> {
+        match self.cache.peek(key)? {
+            Cached::Ready(texture) => Some(texture),
+            Cached::Error(_) => None,
+        }
+    }
     pub fn get(&mut self, key: Key) -> Status {
         if let Key::Remote(url) = &key {
             return self.remote.status(url);

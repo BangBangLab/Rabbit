@@ -184,6 +184,7 @@ impl Engine<'_> {
             width: (self.width - x - 4. * z).max(36.),
             format,
             marks: &marks,
+            table_cell: false,
         };
         let height = self.rich(row, spec);
         row.height = pad + if l.text.is_empty() { h } else { height.max(h) } + bottom;

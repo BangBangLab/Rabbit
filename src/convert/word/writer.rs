@@ -196,7 +196,13 @@ fn word_span_table(raw: &str) -> Option<md2star_rs::options::SpanTable> {
                         content: if vmerge == VMerge::Continue {
                             Vec::new()
                         } else {
-                            to_ast_inlines(&cell.runs)
+                            let mut inlines = to_ast_inlines(&cell.runs);
+                            for item in &mut inlines {
+                                if let Inline::Math { display, .. } = item {
+                                    *display = false;
+                                }
+                            }
+                            inlines
                         },
                     });
                     c += colspan;

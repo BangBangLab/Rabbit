@@ -4,6 +4,20 @@ use super::*;
 use md2star_rs::ast::Align as TableAlign;
 use rabbit_markdown::html_table::{self, CellRun, HtmlTable, RowSection, VAlign};
 
+struct FormulaEmbed {
+    char_index: usize,
+    tex: Texture,
+    size: Vec2,
+    offset: usize,
+    key: ArtKey,
+}
+
+struct LaidOutRuns {
+    galley: Arc<Galley>,
+    embeds: Vec<FormulaEmbed>,
+    base_size: f32,
+}
+
 impl Engine<'_> {
     pub(super) fn html_table_block(&mut self, row: &mut Row, b: &syntax::Block) {
         self.render_html_table(row, b, true);
@@ -59,18 +73,40 @@ impl Engine<'_> {
 
         let mut y = start + 6. * z;
         if let Some(caption) = &table.caption {
-            let job = self.runs_layout_job(
-                caption,
-                false,
-                TableAlign::Center,
-                (self.width - 12. * z).max(24.),
-                13.5 * z,
-                t.minor,
-            );
-            let galley = self.p.layout_job(job);
+            let cap_w = (self.width - 12. * z).max(24.);
+            let laid =
+                self.layout_runs(caption, false, TableAlign::Center, cap_w, 13.5 * z, t.minor);
             let cx = self.width * 0.5;
-            let ch = galley.size().y;
-            row.paint.push(Paint::Galley(pos2(cx, y), galley, t.minor));
+            let ch = laid.galley.size().y;
+            row.paint
+                .push(Paint::Galley(pos2(cx, y), laid.galley.clone(), t.minor));
+            for embed in laid.embeds {
+                let caret = laid
+                    .galley
+                    .pos_from_cursor(CCursor {
+                        index: CharIndex(embed.char_index),
+                        prefer_next_row: true,
+                    })
+                    .translate(vec2(cx, y));
+                let base =
+                    (embed.tex.baseline * embed.size.y / embed.tex.size.y).clamp(0., embed.size.y);
+                let iy = (caret.center().y + laid.base_size * 0.33 - base).clamp(
+                    caret.top(),
+                    (caret.bottom() - embed.size.y).max(caret.top()),
+                );
+                let ix = (caret.left() + 1.5)
+                    .clamp(6. * z, (self.width - 6. * z - embed.size.x).max(6. * z));
+                let r = Rect::from_min_size(pos2(ix, iy), embed.size);
+                row.paint.push(Paint::Image(r, embed.tex));
+                if editable {
+                    let target_byte = b.start + embed.offset.min(source.len());
+                    row.target(
+                        r.expand(3.),
+                        Action::Media(target_byte, Arc::new(embed.key)),
+                        tr!("点击编辑源码，Ctrl + 点击放大查看"),
+                    );
+                }
+            }
             if editable {
                 let target_byte = b.start + table.caption_offset.unwrap_or(0).min(source.len());
                 row.target(
@@ -82,9 +118,9 @@ impl Engine<'_> {
             y += ch + 6. * z;
         }
 
-        let col_x = column_positions(&table, self.width, z);
+        let col_x = column_positions(&table, self.width, z, self.media, t.dark);
         let pad_v = 7. * z;
-        let mut galleys = Vec::with_capacity(table.cells.len());
+        let mut laid_cells = Vec::with_capacity(table.cells.len());
         let mut row_heights = vec![34. * z; table.rows];
 
         for cell in &table.cells {
@@ -94,7 +130,7 @@ impl Engine<'_> {
             let pad_h = (10. * z).min(cw * 0.25);
             let wrap_w = (cw - 2. * pad_h).max(12.);
             let color = if cell.header { t.ink } else { t.text };
-            let job = self.runs_layout_job(
+            let laid = self.layout_runs(
                 &cell.runs,
                 cell.header,
                 cell.effective_align(),
@@ -102,22 +138,21 @@ impl Engine<'_> {
                 14.5 * z,
                 color,
             );
-            let galley = self.p.layout_job(job);
-            let needed = galley.size().y + 2. * pad_v;
+            let needed = laid.galley.size().y + 2. * pad_v;
             if cell.rowspan == 1 {
                 row_heights[cell.row] = row_heights[cell.row].max(needed);
             }
-            galleys.push((galley, pad_h, color));
+            laid_cells.push((laid, pad_h, color));
         }
 
         // Distribute excess height of multi-row cells evenly across their spanned rows.
-        for (cell, (galley, _, _)) in table.cells.iter().zip(&galleys) {
+        for (cell, (laid, _, _)) in table.cells.iter().zip(&laid_cells) {
             if cell.rowspan <= 1 {
                 continue;
             }
             let end_r = (cell.row + cell.rowspan).min(table.rows);
             let current: f32 = row_heights[cell.row..end_r].iter().sum();
-            let needed = galley.size().y + 2. * pad_v;
+            let needed = laid.galley.size().y + 2. * pad_v;
             if needed > current {
                 let extra = (needed - current) / (end_r - cell.row).max(1) as f32;
                 for h in &mut row_heights[cell.row..end_r] {
@@ -139,8 +174,8 @@ impl Engine<'_> {
         let table_rect = Rect::from_min_max(pos2(0., table_top), pos2(self.width, cur_y));
         row.paint.push(Paint::Fill(table_rect, 0, t.paper));
 
-        // Paint each cell: fill, text, exact cell border (never cutting merged interiors), click target.
-        for (cell, (galley, pad_h, color)) in table.cells.iter().zip(galleys) {
+        // Paint each cell: fill, text, embedded formulas, exact cell border, click targets.
+        for (cell, (laid, pad_h, color)) in table.cells.iter().zip(laid_cells) {
             let r0 = cell.row.min(table.rows);
             let r1 = (cell.row + cell.rowspan).min(table.rows);
             let c0 = cell.col.min(table.cols);
@@ -158,7 +193,7 @@ impl Engine<'_> {
 
             let content_w = (rect.width() - 2. * pad_h).max(0.);
             let content_h = (rect.height() - 2. * pad_v).max(0.);
-            let gsize = galley.size();
+            let gsize = laid.galley.size();
             let gx = match cell.effective_align() {
                 TableAlign::Center => rect.left() + pad_h + content_w * 0.5,
                 TableAlign::Right => rect.right() - pad_h,
@@ -169,11 +204,38 @@ impl Engine<'_> {
                 VAlign::Middle => ((content_h - gsize.y) * 0.5).max(0.),
                 VAlign::Bottom => (content_h - gsize.y).max(0.),
             };
-            row.paint.push(Paint::Galley(
-                pos2(gx, rect.top() + pad_v + dy),
-                galley,
-                color,
-            ));
+            let gy = rect.top() + pad_v + dy;
+            row.paint
+                .push(Paint::Galley(pos2(gx, gy), laid.galley.clone(), color));
+
+            let min_x = rect.left() + pad_h;
+            let max_x = (rect.right() - pad_h).max(min_x);
+            for embed in laid.embeds {
+                let caret = laid
+                    .galley
+                    .pos_from_cursor(CCursor {
+                        index: CharIndex(embed.char_index),
+                        prefer_next_row: true,
+                    })
+                    .translate(vec2(gx, gy));
+                let base =
+                    (embed.tex.baseline * embed.size.y / embed.tex.size.y).clamp(0., embed.size.y);
+                let iy = (caret.center().y + laid.base_size * 0.33 - base).clamp(
+                    caret.top(),
+                    (caret.bottom() - embed.size.y).max(caret.top()),
+                );
+                let ix = (caret.left() + 1.5).clamp(min_x, (max_x - embed.size.x).max(min_x));
+                let r = Rect::from_min_size(pos2(ix, iy), embed.size);
+                row.paint.push(Paint::Image(r, embed.tex));
+                if editable {
+                    let target_byte = b.start + embed.offset.min(source.len());
+                    row.target(
+                        r.expand(3.),
+                        Action::Media(target_byte, Arc::new(embed.key)),
+                        tr!("点击编辑源码，Ctrl + 点击放大查看"),
+                    );
+                }
+            }
 
             if editable {
                 let target_byte = b.start + cell.content_offset.min(source.len());
@@ -190,16 +252,17 @@ impl Engine<'_> {
         row.height = cur_y + 8. * z;
     }
 
-    fn runs_layout_job(
-        &self,
+    fn layout_runs(
+        &mut self,
         runs: &[CellRun],
         header: bool,
         align: TableAlign,
         max_width: f32,
         base_size: f32,
         base_color: Color32,
-    ) -> LayoutJob {
+    ) -> LaidOutRuns {
         let t = self.theme;
+        let z = self.zoom;
         let mut job = LayoutJob::default();
         job.wrap.max_width = max_width;
         job.halign = match align {
@@ -208,6 +271,9 @@ impl Engine<'_> {
             _ => Align::Min,
         };
         let line_height = Some(base_size * 1.52);
+        let mut char_count = 0usize;
+        let mut embeds = Vec::new();
+        let mut placeholder_advance = None;
 
         for run in runs {
             match run {
@@ -222,6 +288,96 @@ impl Engine<'_> {
                             ..Default::default()
                         },
                     );
+                    char_count += 1;
+                }
+                CellRun::Math {
+                    tex,
+                    display,
+                    offset,
+                } => {
+                    let key = ArtKey::Math(tex.clone(), *display, t.dark);
+                    if let Status::Ready(texture) = self.media.get(key.clone()) {
+                        let placeholder_font = font(12. * z);
+                        let advance = *placeholder_advance.get_or_insert_with(|| {
+                            (self
+                                .p
+                                .layout_no_wrap("i".repeat(16), placeholder_font.clone(), t.text)
+                                .size()
+                                .x
+                                / 16.)
+                                .max(1.)
+                        });
+                        let max_count =
+                            (((max_width - 0.5) / advance).floor().max(1.) as usize).min(1500);
+                        let max_w = (max_count as f32 * advance - 3.)
+                            .max(1.)
+                            .min((max_width - 3.).max(1.));
+                        let size = texture.fit(base_size / 16.5, vec2(max_w, 130. * z));
+                        let count = (((size.x + 3.) / advance).ceil() as usize).clamp(1, max_count);
+                        if !job.text.is_empty()
+                            && !job.text.ends_with(|c: char| {
+                                c == '\n'
+                                    || (c.is_whitespace()
+                                        && !matches!(c, '\u{00a0}' | '\u{2007}' | '\u{202f}'))
+                            })
+                        {
+                            job.append(
+                                "\u{2009}",
+                                0.,
+                                TextFormat {
+                                    font_id: placeholder_font.clone(),
+                                    color: Color32::TRANSPARENT,
+                                    line_height,
+                                    ..Default::default()
+                                },
+                            );
+                            char_count += 1;
+                        }
+                        let embed_idx = char_count;
+                        // Use a non-whitespace transparent glyph so epaint's center/right
+                        // halign never trims leading or trailing formula placeholders.
+                        job.append(
+                            &"i".repeat(count),
+                            0.,
+                            TextFormat {
+                                font_id: placeholder_font,
+                                color: Color32::TRANSPARENT,
+                                line_height: Some((size.y + 6. * z).max(base_size * 1.52)),
+                                ..Default::default()
+                            },
+                        );
+                        char_count += count;
+                        embeds.push(FormulaEmbed {
+                            char_index: embed_idx,
+                            tex: texture,
+                            size,
+                            offset: *offset,
+                            key,
+                        });
+                    } else {
+                        let delim = if *display { "$$" } else { "$" };
+                        let delim_fmt = TextFormat {
+                            font_id: font(base_size),
+                            color: t.muted,
+                            line_height,
+                            valign: Align::Center,
+                            ..Default::default()
+                        };
+                        let code_fmt = TextFormat {
+                            font_id: mono(base_size * 0.94),
+                            color: t.code,
+                            line_height,
+                            valign: Align::Center,
+                            background: t.code_bg,
+                            background_corner_radius: 4.into(),
+                            background_margin: Margin::symmetric(2, 0),
+                            ..Default::default()
+                        };
+                        job.append(delim, 0., delim_fmt.clone());
+                        job.append(tex, 0., code_fmt);
+                        job.append(delim, 0., delim_fmt);
+                        char_count += delim.chars().count() * 2 + tex.chars().count();
+                    }
                 }
                 CellRun::Text { text, style, link } => {
                     let is_bold = header || style.bold;
@@ -272,6 +428,7 @@ impl Engine<'_> {
                         fmt.background_margin = Margin::symmetric(2, 0);
                     }
                     job.append(text, 0., fmt);
+                    char_count += text.chars().count();
                 }
             }
         }
@@ -291,39 +448,75 @@ impl Engine<'_> {
                 },
             );
         }
-        job
-    }
-}
-
-fn estimate_cell_width(text: &str, z: f32) -> f32 {
-    let mut best = 0.0f32;
-    for line in text.lines() {
-        let mut units = 0.0f32;
-        for c in line.chars().take(64) {
-            units += match c {
-                'i' | 'l' | '1' | ' ' | '*' | '`' | '(' | ')' | '.' | ',' => 0.52,
-                _ if c.is_ascii() => 1.0,
-                _ => 1.83,
-            };
+        LaidOutRuns {
+            galley: self.p.layout_job(job),
+            embeds,
+            base_size,
         }
-        best = best.max(units);
     }
-    (best.min(36.) * 8.2 + 24.) * z
 }
 
-fn column_positions(table: &HtmlTable, total_width: f32, z: f32) -> Vec<f32> {
+fn estimate_runs_width(runs: &[CellRun], z: f32, media: &ArtCache, dark: bool) -> f32 {
+    let mut best = 0.0f32;
+    let mut current = 0.0f32;
+    for run in runs {
+        match run {
+            CellRun::Break => {
+                best = best.max(current);
+                current = 0.0;
+            }
+            CellRun::Math { tex, display, .. } => {
+                let key = ArtKey::Math(tex.clone(), *display, dark);
+                let w = if let Some(texture) = media.peek(&key) {
+                    (texture.size.x * (14.5 * z / 16.5) + 6. * z).min(300. * z)
+                } else {
+                    let units = (tex.chars().take(40).count() as f32 * 0.72).clamp(4.0, 28.0);
+                    units * 8.2 * z
+                };
+                current += w;
+            }
+            CellRun::Text { text, .. } => {
+                for (i, line) in text.split('\n').enumerate() {
+                    if i > 0 {
+                        best = best.max(current);
+                        current = 0.0;
+                    }
+                    let mut units = 0.0f32;
+                    for c in line.chars().take(64) {
+                        units += match c {
+                            'i' | 'l' | '1' | ' ' | '*' | '`' | '(' | ')' | '.' | ',' => 0.52,
+                            _ if c.is_ascii() => 1.0,
+                            _ => 1.83,
+                        };
+                    }
+                    current += units * 8.2 * z;
+                }
+            }
+        }
+    }
+    best = best.max(current);
+    (best.min(36. * 8.2 * z) + 24. * z).max(44. * z)
+}
+
+fn column_positions(
+    table: &HtmlTable,
+    total_width: f32,
+    z: f32,
+    media: &ArtCache,
+    dark: bool,
+) -> Vec<f32> {
     let cols = table.cols.max(1);
     let mut wants = vec![44. * z; cols];
     for cell in &table.cells {
         if cell.colspan == 1 && cell.col < cols {
-            wants[cell.col] = wants[cell.col].max(estimate_cell_width(&cell.plain_text(), z));
+            wants[cell.col] = wants[cell.col].max(estimate_runs_width(&cell.runs, z, media, dark));
         }
     }
     for cell in &table.cells {
         if cell.colspan > 1 && cell.col < cols {
             let end = (cell.col + cell.colspan).min(cols);
             let current: f32 = wants[cell.col..end].iter().sum();
-            let desired = estimate_cell_width(&cell.plain_text(), z);
+            let desired = estimate_runs_width(&cell.runs, z, media, dark);
             if desired > current {
                 let extra = (desired - current) / (end - cell.col).max(1) as f32;
                 for w in &mut wants[cell.col..end] {

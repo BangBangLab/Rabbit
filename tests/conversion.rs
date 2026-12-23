@@ -631,3 +631,124 @@ tbl = Table([Col("项目", "string"), Col("状态", "string")], [["解析器", T
 
     Ok(())
 }
+
+#[test]
+fn formulas_in_markdown_and_html_tables_export_across_all_formats() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let source = concat!(
+        "# 表格公式测试\n\n",
+        "| 概念 | 公式 | 价格说明 |\n",
+        "| :--- | :---: | ---: |\n",
+        "| 绝对值 | $|x|$ | $50 (USD) |\n",
+        "| 条件概率 | $P(A|B) = \\frac{P(A \\cap B)}{P(B)}$ | $x^2$ |\n",
+        "| GFM转义 | $\\|x\\|$ | 正常 |\n",
+        "| 欧氏范数 | $\\\\|x\\\\|_2$ | 正常 |\n",
+        "| 增广矩阵 | $\\begin{array}{c|c} 1 & 2 \\\\ 3 & 4 \\end{array}$ | 正常 |\n",
+        "| 块级写法 | $$\\frac{a+b}{2}$$ | \\(y^2\\) |\n\n",
+        "<table>\n",
+        "  <caption>核心公式 $E = mc^2$</caption>\n",
+        "  <thead>\n",
+        "    <tr><th rowspan=\"2\">类型</th><th colspan=\"2\" align=\"center\">表达式</th></tr>\n",
+        "    <tr><th>行内</th><th>块级</th></tr>\n",
+        "  </thead>\n",
+        "  <tbody>\n",
+        "    <tr>\n",
+        "      <td>不等式</td>\n",
+        "      <td>$0<x<1$ 与 $a<b$</td>\n",
+        "      <td>$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$</td>\n",
+        "    </tr>\n",
+        "    <tr>\n",
+        "      <td>代码与MathML</td>\n",
+        "      <td><code>$raw$</code></td>\n",
+        "      <td><math><mfrac><mi>u</mi><mi>v</mi></mfrac></math></td>\n",
+        "    </tr>\n",
+        "  </tbody>\n",
+        "</table>\n",
+    );
+
+    // 1. HTML export (and clipboard HTML export)
+    let html_path = dir.path().join("tables-math.html");
+    let notes = convert::export(source, dir.path(), &html_path, Format::Html)?;
+    assert!(notes.is_empty(), "{notes:?}");
+    let html = std::fs::read_to_string(&html_path)?;
+    for expected in [
+        r#"alt="|x|""#,
+        r#"alt="P(A|B) = \frac{P(A \cap B)}{P(B)}""#,
+        r#"alt="\|x\|_2""#,
+        r#"alt="\begin{array}{c|c} 1 &amp; 2 \\ 3 &amp; 4 \end{array}""#,
+        r#"alt="E = mc^2""#,
+        r#"alt="0&lt;x&lt;1""#,
+        r#"alt="a&lt;b""#,
+        r#"alt="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}""#,
+        r#"alt="\frac{u}{v}""#,
+        "<code>$raw$</code>",
+        "$50 (USD)",
+        "data:image/svg+xml;base64,",
+    ] {
+        assert!(html.contains(expected), "missing {expected} in:\n{html}");
+    }
+    // Re-importing exported HTML must not produce broken `$$<br>...<br>$$` cells.
+    let reimported = convert::import(&html_path)?.text;
+    assert!(
+        !reimported.contains("$$<br>"),
+        "display math in HTML table was broken on import:\n{reimported}"
+    );
+    assert!(
+        reimported.contains(r"\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"),
+        "{reimported}"
+    );
+
+    let clip = convert::clipboard::export(source.into(), dir.path())?;
+    assert!(clip.notes.is_empty(), "{:?}", clip.notes);
+    assert!(clip.html.contains(r#"alt="E = mc^2""#));
+    assert!(clip.html.contains("data:image/png;base64,"));
+
+    // 2. Word (DOCX) export: native OMML math in both Markdown and merged HTML tables.
+    let docx_path = dir.path().join("tables-math.docx");
+    let notes = convert::export(source, dir.path(), &docx_path, Format::Word)?;
+    assert!(notes.is_empty(), "{notes:?}");
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&docx_path)?)?;
+    let mut xml = String::new();
+    std::io::Read::read_to_string(&mut zip.by_name("word/document.xml")?, &mut xml)?;
+    for expected in [
+        r#"rb:tex="|x|""#,
+        r#"rb:tex="\|x\|_2""#,
+        r#"rb:tex="E = mc^2""#,
+        r#"rb:tex="0&lt;x&lt;1""#,
+        r#"rb:tex="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}""#,
+        r#"rb:tex="\frac{u}{v}""#,
+        "<w:gridSpan w:val=\"2\"/>",
+        "<w:vMerge w:val=\"restart\"/>",
+    ] {
+        assert!(xml.contains(expected), "missing {expected} in DOCX XML");
+    }
+
+    // 3. LaTeX export: real math in both table kinds and no `\[...\]` inside table cells.
+    let tex_path = dir.path().join("tables-math.tex");
+    let notes = convert::export(source, dir.path(), &tex_path, Format::Latex)?;
+    assert!(notes.is_empty(), "{notes:?}");
+    let tex = std::fs::read_to_string(&tex_path)?;
+    assert!(tex.contains("$|x|$"), "{tex}");
+    assert!(tex.contains(r"$\|x\|_2$"), "{tex}");
+    assert!(tex.contains("$0<x<1$"), "{tex}");
+    assert!(
+        tex.contains(r"$\displaystyle x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$"),
+        "{tex}"
+    );
+    assert!(tex.contains(r"\texttt{\$raw\$}"), "{tex}");
+    assert!(
+        !tex.contains("\\[\nx = \\frac"),
+        "display math delimiter \\[ must not appear inside a LaTeX table cell:\n{tex}"
+    );
+
+    // 4. PDF export (when body font is available)
+    if media::font_path(media::Face::Body).is_some() {
+        let pdf_path = dir.path().join("tables-math.pdf");
+        let notes = convert::export(source, dir.path(), &pdf_path, Format::Pdf)?;
+        assert!(notes.is_empty(), "{notes:?}");
+        let pdf = lopdf::Document::load(&pdf_path)?;
+        assert!(!pdf.get_pages().is_empty());
+    }
+
+    Ok(())
+}

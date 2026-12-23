@@ -208,17 +208,30 @@ impl Editor {
     }
     pub(super) fn marks_at(&self, pos: usize) -> Vec<Mark> {
         let line = self.buf.line_at(pos);
-        if self.syntax.block(line.start).is_some_and(|b| {
-            matches!(
-                b.kind,
+        if let Some(b) = self.syntax.block(line.start) {
+            match b.kind {
                 BlockKind::Math
-                    | BlockKind::Code(_)
-                    | BlockKind::Mermaid
-                    | BlockKind::OpenUi
-                    | BlockKind::HtmlTable
-            )
-        }) {
-            return vec![];
+                | BlockKind::Code(_)
+                | BlockKind::Mermaid
+                | BlockKind::OpenUi
+                | BlockKind::HtmlTable => return vec![],
+                BlockKind::Table => {
+                    let rel = pos.saturating_sub(line.start);
+                    if let Some(cell) = syntax::cells(&line.text)
+                        .into_iter()
+                        .find(|r| rel >= r.start && rel <= r.end)
+                    {
+                        let offset = line.start + cell.start;
+                        let mut marks = self.syntax.inline(&line.text[cell]);
+                        for m in &mut marks {
+                            m.whole = offset + m.whole.start..offset + m.whole.end;
+                            m.inner = offset + m.inner.start..offset + m.inner.end;
+                        }
+                        return marks;
+                    }
+                }
+                _ => {}
+            }
         }
         let lead = syntax::content_lead(&line.text).lead;
         let offset = line.start + lead.body;

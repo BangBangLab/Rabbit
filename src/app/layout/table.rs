@@ -37,6 +37,7 @@ impl Engine<'_> {
                 font_id: if first { bold(15. * z) } else { font(15. * z) },
                 color: if first { t.ink } else { t.text },
                 line_height: Some(23. * z),
+                valign: Align::Center,
                 ..Default::default()
             };
             let spec = TextSpec {
@@ -46,6 +47,7 @@ impl Engine<'_> {
                 width: (width - 2. * pad).max(20.),
                 format,
                 marks: &self.edit.syntax.inline(text),
+                table_cell: true,
             };
             let p0 = row.paint.len();
             let t0 = row.targets.len();

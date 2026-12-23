@@ -146,20 +146,47 @@ fn escaped(bytes: &[u8], i: usize) -> bool {
 }
 
 pub fn cells(s: &str) -> Vec<Range<usize>> {
+    let bytes = s.as_bytes();
     let mut ranges = vec![];
     let mut last = 0;
-    let mut code = false;
-    for (i, c) in s.char_indices() {
-        if c == '`' && !escaped(s.as_bytes(), i) {
-            code = !code;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'`' if !escaped(bytes, i) => {
+                let n = bytes[i..].iter().take_while(|&&c| c == b'`').count();
+                let mut end = i + n;
+                let mut closed = false;
+                while let Some(k) = memchr::memchr(b'`', &bytes[end..]) {
+                    end += k;
+                    let m = bytes[end..].iter().take_while(|&&c| c == b'`').count();
+                    end += m;
+                    if m == n {
+                        closed = true;
+                        break;
+                    }
+                }
+                i = if closed { end } else { i + n };
+                continue;
+            }
+            b'$' | b'\\' if !escaped(bytes, i) => {
+                if let Some(end) = skip_table_math(s, i) {
+                    i = end;
+                    continue;
+                }
+                if bytes[i] == b'\\' {
+                    i += 1 + usize::from(bytes.get(i + 1).is_some_and(u8::is_ascii_punctuation));
+                    continue;
+                }
+            }
+            b'|' if !escaped(bytes, i) => {
+                if last > 0 || !s[..i].trim().is_empty() {
+                    ranges.push(trim_range(s, last..i));
+                }
+                last = i + 1;
+            }
+            _ => {}
         }
-        if c != '|' || code || escaped(s.as_bytes(), i) {
-            continue;
-        }
-        if last > 0 || !s[..i].trim().is_empty() {
-            ranges.push(trim_range(s, last..i));
-        }
-        last = i + 1;
+        i += 1;
     }
     if last == 0 {
         return vec![];
@@ -168,6 +195,127 @@ pub fn cells(s: &str) -> Vec<Range<usize>> {
         ranges.push(trim_range(s, last..s.len()));
     }
     ranges
+}
+
+fn starts_tight_cell_math(s: &str, from: usize) -> bool {
+    let b = s.as_bytes();
+    if b.get(from) != Some(&b'$')
+        || b.get(from + 1)
+            .is_none_or(|&c| c == b'$' || c.is_ascii_whitespace())
+    {
+        return false;
+    }
+    let rest = &s[from + 1..];
+    let pipe = memchr::memchr(b'|', rest.as_bytes()).unwrap_or(rest.len());
+    let cell_rest = &rest[..pipe];
+    if let Some((rel, _)) = cell_rest
+        .match_indices('$')
+        .find(|&(p, _)| !escaped(cell_rest.as_bytes(), p))
+    {
+        let j = from + 1 + rel;
+        let inner = &s[from + 1..j];
+        return rel > 0
+            && !inner.ends_with(char::is_whitespace)
+            && !b.get(j + 1).is_some_and(u8::is_ascii_digit)
+            && spans::math_dollars(inner);
+    }
+    false
+}
+
+fn looks_like_currency_prefix(s: &str) -> bool {
+    let digits = s.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','));
+    digits.len() != s.len()
+        && (digits.is_empty() || digits.starts_with(|c: char| c.is_whitespace() || c == '|'))
+}
+
+fn skip_table_math(s: &str, i: usize) -> Option<usize> {
+    let b = s.as_bytes();
+    let (open, close, single_dollar) = match b[i] {
+        b'$' if b.get(i + 1) == Some(&b'$') => (2, "$$", false),
+        b'$' => (1, "$", true),
+        b'\\' if b[i..].starts_with(br"\(") => (2, r"\)", false),
+        b'\\' if b[i..].starts_with(br"\[") => (2, r"\]", false),
+        b'\\' if b[i..].starts_with(br"\\(") => (3, r"\\)", false),
+        b'\\' if b[i..].starts_with(br"\\[") => (3, r"\\]", false),
+        _ => return None,
+    };
+    let begin = i + open;
+    let j = s[begin..]
+        .match_indices(close)
+        .map(|(p, _)| begin + p)
+        .find(|&p| !escaped(b, p))?;
+    if j <= begin {
+        return None;
+    }
+    let raw = &s[begin..j];
+    if !single_dollar {
+        return (!raw.trim().is_empty()).then_some(j + close.len());
+    }
+    if b.get(j + 1).is_some_and(u8::is_ascii_digit) || !spans::math_dollars(raw) {
+        return None;
+    }
+    if raw.contains('|') {
+        let lead_ws = raw.starts_with(char::is_whitespace);
+        let trail_ws = raw.ends_with(char::is_whitespace);
+        // Reject asymmetric whitespace across a pipe (e.g. "| $50 (USD) | $x$ |"),
+        // currency prefixes followed by a pipe, or a closing `$` immediately after an
+        // unescaped single trailing pipe that opens a formula in the next cell ("|$50|$x$|").
+        if lead_ws != trail_ws {
+            return None;
+        }
+        if lead_ws && looks_like_currency_prefix(raw.trim_start()) {
+            return None;
+        }
+        if raw.ends_with('|')
+            && !escaped(raw.as_bytes(), raw.len() - 1)
+            && !raw[..raw.len() - 1].contains('|')
+            && starts_tight_cell_math(s, j)
+        {
+            return None;
+        }
+    }
+    Some(j + 1)
+}
+
+/// Unescape GFM table pipe escapes (`\|` -> `|`, `\\|` -> `\|`) inside math
+/// appearing in a Markdown pipe table cell, matching `pulldown-cmark`.
+pub fn unescape_table_math(tex: &str) -> String {
+    if !tex.contains(r"\|") {
+        return tex.to_owned();
+    }
+    let bytes = tex.as_bytes();
+    let mut out = String::with_capacity(tex.len());
+    let mut start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && bytes.get(i + 1) == Some(&b'|') {
+            out.push_str(&tex[start..i]);
+            out.push('|');
+            i += 2;
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    out.push_str(&tex[start..]);
+    out
+}
+
+pub(crate) fn is_table_delimiter(line: &str) -> bool {
+    let s = line.trim();
+    if !s.contains('|')
+        || !s
+            .bytes()
+            .all(|b| matches!(b, b'-' | b':' | b'|' | b' ' | b'\t'))
+    {
+        return false;
+    }
+    let row = cells(s);
+    !row.is_empty()
+        && row.iter().all(|r| {
+            let t = s[r.clone()].trim_matches(':');
+            !t.is_empty() && t.bytes().all(|c| c == b'-')
+        })
 }
 fn trim_range(s: &str, range: Range<usize>) -> Range<usize> {
     let raw = &s[range.clone()];

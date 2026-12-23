@@ -157,7 +157,11 @@ impl Writer<'_> {
                 )?),
                 Inline::Math { display, tex } => {
                     if *display {
-                        out.push_str(&format!("\\[\n{}\n\\]", tex.trim()));
+                        if self.in_cell {
+                            out.push_str(&format!("$\\displaystyle {}$", tex.trim()));
+                        } else {
+                            out.push_str(&format!("\\[\n{}\n\\]", tex.trim()));
+                        }
                     } else {
                         out.push_str(&format!("${}$", tex.trim()));
                     }

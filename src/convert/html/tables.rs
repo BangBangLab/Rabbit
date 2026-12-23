@@ -71,8 +71,9 @@ impl Table {
                 self.occupied[i] = until;
             }
             let content = h.walk_children_content(&n, Context::INLINE);
+            let content = flatten_cell_display_math(content.trim());
             let mut value = String::new();
-            for line in content.trim().lines() {
+            for line in content.lines() {
                 if line.trim().is_empty() {
                     continue;
                 }
@@ -101,6 +102,33 @@ impl Table {
         Some(())
     }
 }
+fn flatten_cell_display_math(s: &str) -> String {
+    if !s.contains("$$") || !s.contains('\n') {
+        return s.to_owned();
+    }
+    let marks = crate::syntax::math_marks(s);
+    if marks.is_empty() {
+        return s.to_owned();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut pos = 0;
+    for m in marks {
+        out.push_str(&s[pos..m.whole.start]);
+        let inner = &s[m.inner.clone()];
+        if inner.contains('\n') {
+            out.push_str(&s[m.whole.start..m.inner.start]);
+            let collapsed = inner.split_whitespace().collect::<Vec<_>>().join(" ");
+            out.push_str(&collapsed);
+            out.push_str(&s[m.inner.end..m.whole.end]);
+        } else {
+            out.push_str(&s[m.whole.clone()]);
+        }
+        pos = m.whole.end;
+    }
+    out.push_str(&s[pos..]);
+    out
+}
+
 pub(super) fn read(h: &dyn Handlers, e: &Element) -> Option<HandlerResult> {
     let mut table = Table::default();
     let mut out = String::from("\n\n");

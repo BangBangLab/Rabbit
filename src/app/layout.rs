@@ -278,11 +278,18 @@ impl Row {
                 theme.found
             };
             let column = bounds(0., 0., self.width, self.height);
-            let rect = self
+            let rect = if self
                 .targets
                 .iter()
-                .find(|t| matches!(t.action, Action::Media(..)))
-                .map_or(column, |t| column.intersect(t.rect));
+                .any(|t| matches!(t.action, Action::Edit(_)))
+            {
+                column
+            } else {
+                self.targets
+                    .iter()
+                    .find(|t| matches!(t.action, Action::Media(..)))
+                    .map_or(column, |t| column.intersect(t.rect))
+            };
             p.rect_filled(rect.translate(off), 4, fill);
         }
     }
@@ -426,4 +433,5 @@ struct TextSpec<'a> {
     width: f32,
     format: TextFormat,
     marks: &'a [syntax::Mark],
+    table_cell: bool,
 }
