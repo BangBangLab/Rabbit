@@ -13,7 +13,7 @@
 - **选择界面语言**　在 1.0.4 中，点齿轮打开[偏好设置弹窗](assets/screenshots/settings.png)，在 **外观 → 界面语言** 中选择简体中文、英语、日语、韩语、法语、德语、意大利语或乌克兰语。切换后立即生效，内置指南和示例保留中文。
 - **直接编辑**　选中文字就能加粗、插入链接或改成标题。在空行输入 `/`，搜“表格”“目录”或“图表”就能插入。也可以用拼音和英文搜索。
 - **源码和分栏**　按 `Ctrl + /` 切到源码，按 `Ctrl + Shift + /` 左右对照。两栏都能输入，滚动位置同步，共用同一份撤销历史。
-- **切换主题色**　在 **偏好设置 → 外观 → 主题配色** 选择默认紫、雾蓝、浅绿、杏茶、蔷薇或石墨。每款都能切换深浅模式，正文背景保持一致。[查看配色面板](docs/screenshots/colors-mist.png) · [查看深色分栏](docs/screenshots/colors-split.png)
+- **切换主题色**　在 **偏好设置 → 外观 → 主题配色** 选择默认紫、雾蓝、浅绿、杏茶、蔷薇或石墨。每款都能切换深浅模式，界面 Logo 也会随主题同步变色，正文背景保持一致。[查看配色面板](docs/screenshots/colors-mist.png) · [查看深色分栏](docs/screenshots/colors-split.png)
 - **调整正文宽度**　高分屏全屏时自动加宽正文。点底栏 **↔ 正文宽度** 拖动滑杆，或选自适应、阅读、宽幅、铺满。[查看宽度面板](docs/screenshots/width-panel.png)
 - **整理长文**　拖动大纲标题就能移动整个章节。插入 `[TOC]` 生成目录，改标题后自动更新。用文件夹搜索跨文稿找内容。
 - **编辑表格和代码**　从电子表格粘贴多行多列，在单元格间用 Tab 跳转；需要复杂合并单元格时，可直接编写或插入带 `colspan` / `rowspan` 的 [HTML 表格](assets/screenshots/html-table.png)，点击单元格即直达源码并实时预览，导出 Word、PDF、HTML 与 LaTeX 均保留合并结构。代码块支持语法高亮和缩进，点击语言名称切换语言，点右侧箭头[折叠或展开当前代码块](assets/screenshots/code-folded.png)。源码视图始终显示完整代码。
@@ -59,18 +59,18 @@ Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立
 
 ## 下载与启动
 
-可从 [Gitee 镜像](https://gitee.com/anbang_wang/Rabbit/releases) 下载 MSI、PKG 和 DEB。[GitHub 主仓库](https://github.com/BangBangLab/Rabbit-Markdown) 提供全部安装包和便携版。下表列出 [v1.0.5](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.5) 的安装版和免安装压缩包，选择一个即可。多数 Intel 和 AMD 电脑选择 **AMD64**，Apple M 系列和骁龙电脑选择 **ARM64**。只有需要 32 位兼容时才选 **x86**。打开数 GiB 的文件请用 64 位版。
+可从 [Gitee 镜像](https://gitee.com/anbang_wang/Rabbit/releases) 下载 MSI、PKG 和 DEB。[GitHub 主仓库](https://github.com/BangBangLab/Rabbit-Markdown) 提供全部安装包和便携版。下表列出 [v1.0.6](https://github.com/BangBangLab/Rabbit-Markdown/releases/tag/v1.0.6) 的安装版和免安装压缩包，选择一个即可。多数 Intel 和 AMD 电脑选择 **AMD64**，Apple M 系列和骁龙电脑选择 **ARM64**。只有需要 32 位兼容时才选 **x86**。打开数 GiB 的文件请用 64 位版。
 
 | 系统 | 处理器 | 安装版 | 免安装压缩包 |
 | --- | --- | --- | --- |
-| Windows | AMD64（Intel / AMD 64 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-amd64.zip) |
-| Windows | x86（32 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-x86.zip) |
-| Windows | ARM64 | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-windows-arm64.zip) |
-| macOS | Apple Silicon（M 系列） | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-arm64.zip) |
-| macOS | Intel | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-macos-amd64.zip) |
-| Linux | AMD64（Intel / AMD 64 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-amd64.tar.gz) |
-| Linux | ARM64 | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-arm64.tar.gz) |
-| Linux | x86（32 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-linux-x86.tar.gz) |
+| Windows | AMD64（Intel / AMD 64 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-amd64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-amd64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-amd64.zip) |
+| Windows | x86（32 位） | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-x86-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-x86.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-x86.zip) |
+| Windows | ARM64 | [EXE 安装向导](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-arm64-setup.exe) · [MSI](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-arm64.msi) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-windows-arm64.zip) |
+| macOS | Apple Silicon（M 系列） | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-arm64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-arm64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-arm64.zip) |
+| macOS | Intel | [DMG 拖放安装](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-amd64.dmg) · [PKG](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-amd64.pkg) | [ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-macos-amd64.zip) |
+| Linux | AMD64（Intel / AMD 64 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-amd64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-amd64.tar.gz) |
+| Linux | ARM64 | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-arm64.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-arm64.tar.gz) |
+| Linux | x86（32 位） | [DEB 安装包](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-x86.deb) | [TAR.GZ](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-linux-x86.tar.gz) |
 
 - **Windows**　双击 EXE 或 MSI 安装。使用便携版时，完整解压 ZIP 后双击 `Rabbit.exe`。
 - **macOS**　打开 DMG，把 Rabbit 拖到“应用程序”，也可以双击 PKG 安装。建议使用 macOS 12 或更新版本。
@@ -78,7 +78,7 @@ Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立
 
 **默认编辑器可选。** Windows 安装完成页、macOS 与 Linux 安装版首次单独启动时，默认勾选“将 Rabbit 设为默认 Markdown 编辑器”。取消勾选即可保持当前打开方式。Windows 需要在系统设置中确认，macOS 可能再询问一次。以后可在偏好设置中重新选择。[查看设置方法](docs/发行说明.md#默认-markdown-编辑器)
 
-请保留随包的字体与离线识字模型。Windows 版未做商业代码签名，macOS 版使用本地签名，未经 Apple 公证，系统可能提示验证开发者。下载时可以用 [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/SHA256SUMS.txt) 核对文件。[查看系统要求及校验方法](docs/发行说明.md)
+请保留随包的字体与离线识字模型。Windows 版未做商业代码签名，macOS 版使用本地签名，未经 Apple 公证，系统可能提示验证开发者。下载时可以用 [SHA256SUMS.txt](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/SHA256SUMS.txt) 核对文件。[查看系统要求及校验方法](docs/发行说明.md)
 
 **应用内升级**　打开 **偏好设置 → 应用与更新 → 检查更新**，选择 **更新并重启**，按系统提示授权。重启后可以继续上次的工作，也可选择 **仅下载**。从 1.0.3 开始优先走 Gitee。GitHub 仓库更名后，1.0.3 需通过 Gitee 更新，1.0.4 起可在镜像不可用时回退到新的 GitHub 地址。使用 1.0.2 或更早版本，或检查更新失败时，请保存文稿、退出旧版并手动安装。[查看升级步骤](docs/使用指南.md#检查更新)
 
@@ -98,7 +98,7 @@ Rabbit 按页读取大型 UTF-8 文稿，优先显示当前视口，后台建立
 
 ## 从源码编译
 
-可以下载 [v1.0.5 源码 ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.5/Rabbit-1.0.5-source.zip)，或用下面的 Git 命令获取最新代码。安装 [Rust](https://rustup.rs/) 1.100 或更高版本和本机链接工具。Windows 推荐 Visual Studio C++ Build Tools 与 Windows SDK，macOS 使用 Xcode Command Line Tools，Linux 使用 GCC 和桌面运行库。源码包含离线模型。未安装中文字体的机器请参照[开发指南](docs/开发指南.md)准备本地字体。
+可以下载 [v1.0.6 源码 ZIP](https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v1.0.6/Rabbit-1.0.6-source.zip)，或用下面的 Git 命令获取最新代码。安装 [Rust](https://rustup.rs/) 1.100 或更高版本和本机链接工具。Windows 推荐 Visual Studio C++ Build Tools 与 Windows SDK，macOS 使用 Xcode Command Line Tools，Linux 使用 GCC 和桌面运行库。源码包含离线模型。未安装中文字体的机器请参照[开发指南](docs/开发指南.md)准备本地字体。
 
 ```sh
 git clone https://github.com/BangBangLab/Rabbit-Markdown.git

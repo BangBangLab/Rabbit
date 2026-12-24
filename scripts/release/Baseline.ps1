@@ -7,8 +7,8 @@ param(
     [Parameter(Mandatory)][string]$Work
 )
 $ErrorActionPreference = 'Stop'
-$version = '1.0.4'
-$manifestHash = '831204e8f3c307b4b9858efcc5a2a2d0b5d8962563db9aaef536aa17d7c7ab5c'
+$version = '1.0.5'
+$manifestHash = '704bdae8faa9e37852b533181a74794150e123fab1257c7668d14610d3388fa9'
 $remote = "https://github.com/BangBangLab/Rabbit-Markdown/releases/download/v$version"
 $targets = Get-Content -LiteralPath "$PSScriptRoot/targets.json" -Raw | ConvertFrom-Json
 if ($Id -cnotin $targets.id) { throw "Unknown baseline target: $Id" }
