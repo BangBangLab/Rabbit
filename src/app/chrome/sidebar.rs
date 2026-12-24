@@ -22,7 +22,7 @@ fn item_button(
     let color = if primary { Color32::WHITE } else { t.text };
     let bg = if primary {
         if response.hovered() {
-            rgb(0x5947ca)
+            t.button.gamma_multiply(0.88)
         } else {
             t.button
         }

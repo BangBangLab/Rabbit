@@ -469,19 +469,57 @@ fn colors_in_reading_and_split_modes() {
     let ctx = Context::default();
     let mut app = Rabbit::build(ctx.clone(), false);
     let mut canvas = Canvas::default();
+    let assert_logo = |canvas: &Canvas, app: &Rabbit, theme: ColorTheme, dark: bool| {
+        assert_eq!(
+            canvas
+                .textures
+                .get(&app.logo.id())
+                .expect("logo texture uploaded")
+                .pixels(),
+            art::logo_image(theme, dark).pixels()
+        );
+    };
     app.set_colors(ColorTheme::Mist, false);
     app.apply(Cmd::Colors);
     render(&ctx, &mut app, &mut canvas, [1590, 840], "colors-mist");
+    assert_logo(&canvas, &app, ColorTheme::Mist, false);
     app.overlays.menu = None;
     app.set_colors(ColorTheme::Leaf, false);
     render(&ctx, &mut app, &mut canvas, [1050, 720], "colors-leaf");
+    assert_logo(&canvas, &app, ColorTheme::Leaf, false);
     app.apply(Cmd::Split);
     app.apply(Cmd::Dark);
     render(&ctx, &mut app, &mut canvas, [1350, 820], "colors-split");
+    assert_logo(&canvas, &app, ColorTheme::Leaf, true);
     app.apply(Cmd::Split);
+    app.set_colors(ColorTheme::Almond, false);
+    render(&ctx, &mut app, &mut canvas, [1050, 720], "colors-almond");
+    assert_logo(&canvas, &app, ColorTheme::Almond, false);
+    app.set_colors(ColorTheme::Graphite, true);
+    app.overlays.dialog = Some(Dialog::Settings(crate::app::settings::Page::Application));
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [900, 640],
+        "colors-graphite-settings",
+    );
+    assert_logo(&canvas, &app, ColorTheme::Graphite, true);
+    app.overlays.dialog = None;
     app.set_colors(ColorTheme::Rose, true);
+    app.apply(Cmd::Updates);
+    render(
+        &ctx,
+        &mut app,
+        &mut canvas,
+        [900, 640],
+        "colors-rose-updates",
+    );
+    assert_logo(&canvas, &app, ColorTheme::Rose, true);
+    app.overlays.dialog = None;
     app.apply(Cmd::Colors);
     render(&ctx, &mut app, &mut canvas, [640, 420], "colors-compact");
+    assert_logo(&canvas, &app, ColorTheme::Rose, true);
 }
 
 #[test]

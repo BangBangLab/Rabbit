@@ -1,13 +1,14 @@
 //! Bounded background queue, deduplication, and a byte-budgeted GPU cache.
-use super::{i18n::ErrorChain, remote};
+use super::{i18n::ErrorChain, remote, theme::ColorTheme};
 use eframe::egui::*;
 use lru::LruCache;
 use rabbit_markdown::media::{self, Artwork};
 use std::{
     collections::HashSet,
+    fmt::Write as _,
     num::NonZeroUsize,
     path::PathBuf,
-    sync::{Arc, mpsc},
+    sync::{Arc, OnceLock, mpsc},
 };
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -210,11 +211,125 @@ impl ArtCache {
         self.version += 1;
     }
 }
-pub fn logo() -> IconData {
-    let art = media::svg(include_str!("../../assets/rabbit.svg"), 1.).expect("bundled Rabbit icon");
+const LOGO_SVG: &str = include_str!("../../assets/rabbit.svg");
+
+pub(super) fn logo_svg(theme: ColorTheme, dark: bool) -> String {
+    let colors = theme.logo_colors(dark);
+    if colors == ColorTheme::Classic.logo_colors(false) {
+        return LOGO_SVG.to_owned();
+    }
+    let mut out = String::with_capacity(LOGO_SVG.len());
+    let bytes = LOGO_SVG.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'#'
+            && i + 7 <= bytes.len()
+            && let Some(token) = LOGO_SVG.get(i..i + 7)
+        {
+            let replacement = match token {
+                "#7368ff" => Some(colors.tile[0]),
+                "#5b44dd" => Some(colors.tile[1]),
+                "#4229ab" => Some(colors.tile[2]),
+                "#ffffff" => Some(colors.paper[0]),
+                "#e9e6ff" => Some(colors.paper[1]),
+                "#c6bcff" => Some(colors.curl[0]),
+                "#9d8ef6" => Some(colors.curl[1]),
+                "#33265f" => Some(colors.face),
+                _ => None,
+            };
+            if let Some(rgb) = replacement {
+                let _ = write!(out, "#{rgb:06x}");
+                i += 7;
+                continue;
+            }
+        }
+        let ch = LOGO_SVG[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+pub fn logo_for(theme: ColorTheme, dark: bool) -> IconData {
+    let svg = logo_svg(theme, dark);
+    let art = media::svg(&svg, 1.).expect("bundled Rabbit icon");
     IconData {
         rgba: art.pixels,
         width: art.width,
         height: art.height,
+    }
+}
+
+pub fn logo() -> IconData {
+    logo_for(ColorTheme::Classic, false)
+}
+
+pub fn logo_image(theme: ColorTheme, dark: bool) -> ColorImage {
+    static CACHE: [OnceLock<ColorImage>; ColorTheme::ALL.len() * 2] =
+        [const { OnceLock::new() }; ColorTheme::ALL.len() * 2];
+    let slot = theme.index() * 2 + usize::from(dark);
+    CACHE[slot]
+        .get_or_init(|| {
+            let art = logo_for(theme, dark);
+            ColorImage::from_rgba_unmultiplied([art.width as usize, art.height as usize], &art.rgba)
+        })
+        .clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classic_light_logo_matches_bundled_svg() {
+        assert_eq!(logo_svg(ColorTheme::Classic, false), LOGO_SVG);
+    }
+
+    #[test]
+    fn every_theme_logo_renders_distinct_icon() {
+        let mut rendered = Vec::new();
+        for dark in [false, true] {
+            for theme in ColorTheme::ALL {
+                let colors = theme.logo_colors(dark);
+                let svg = logo_svg(theme, dark);
+                for value in [
+                    colors.tile[0],
+                    colors.tile[1],
+                    colors.tile[2],
+                    colors.paper[0],
+                    colors.paper[1],
+                    colors.curl[0],
+                    colors.curl[1],
+                    colors.face,
+                ] {
+                    let token = format!("#{value:06x}");
+                    assert!(
+                        svg.contains(&token),
+                        "{theme:?} dark={dark} missing {token}"
+                    );
+                }
+                if !(theme == ColorTheme::Classic && !dark) {
+                    for original in ["#7368ff", "#5b44dd", "#4229ab", "#33265f"] {
+                        assert!(
+                            !svg.contains(original),
+                            "{theme:?} dark={dark} kept unreplaced {original}"
+                        );
+                    }
+                }
+                let image = logo_image(theme, dark);
+                assert_eq!(image.resolution(), [128, 128]);
+                assert!(image.pixels().iter().any(|c| c.a() == 255));
+                rendered.push(((theme, dark), image));
+            }
+        }
+        for (i, ((ta, da), a)) in rendered.iter().enumerate() {
+            for ((tb, db), b) in &rendered[i + 1..] {
+                assert_ne!(
+                    a.pixels(),
+                    b.pixels(),
+                    "({ta:?}, dark={da}) and ({tb:?}, dark={db}) produced identical logo pixels"
+                );
+            }
+        }
     }
 }

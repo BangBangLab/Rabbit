@@ -78,3 +78,120 @@ fn all_themes_are_reachable_without_a_sidebar_or_scroll() {
     assert!(h.app.overlays.menu.is_none());
     assert_eq!(h.editor().revision, 0);
 }
+
+fn logo_texture_update(ctx: &Context, app: &mut Rabbit, events: Vec<Event>) -> Option<ColorImage> {
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1080., 760.))),
+        max_texture_side: Some(8192),
+        time: Some(ctx.input(|i| i.time) + 0.18),
+        events,
+        ..Default::default()
+    };
+    let logo_id = app.logo.id();
+    let mut output = ctx.run_ui(input, |ui| app.frame(ui));
+    let image = output.textures_delta.set.iter().find_map(|(id, deltas)| {
+        if *id != logo_id {
+            return None;
+        }
+        deltas.last().map(|delta| {
+            let ImageData::Color(image) = &delta.image;
+            (**image).clone()
+        })
+    });
+    output.textures_delta.clear();
+    image
+}
+
+#[test]
+fn logo_texture_matches_startup_preferences_and_updates_on_theme_change() {
+    let ctx = Context::default();
+    let prefs = Preferences {
+        color_theme: ColorTheme::Almond,
+        dark: true,
+        ..Preferences::default()
+    };
+    let mut app = Rabbit::build_with_prefs(ctx.clone(), prefs);
+    let initial = logo_texture_update(&ctx, &mut app, vec![]).expect("initial logo texture upload");
+    assert_eq!(
+        initial.pixels(),
+        crate::app::art::logo_image(ColorTheme::Almond, true).pixels()
+    );
+
+    // No-op theme update should not re-upload the logo texture.
+    app.set_colors(ColorTheme::Almond, true);
+    assert!(logo_texture_update(&ctx, &mut app, vec![]).is_none());
+
+    // Switching color themes and toggling dark mode updates the shared UI logo texture.
+    for dark in [false, true] {
+        for theme in ColorTheme::ALL {
+            if theme == app.prefs.color_theme && dark == app.prefs.dark {
+                continue;
+            }
+            app.set_colors(theme, dark);
+            let updated = logo_texture_update(&ctx, &mut app, vec![])
+                .unwrap_or_else(|| panic!("missing logo update for ({theme:?}, dark={dark})"));
+            assert_eq!(
+                updated.pixels(),
+                crate::app::art::logo_image(theme, dark).pixels()
+            );
+        }
+    }
+
+    // Toggling Cmd::Dark alone also refreshes the logo.
+    let was_dark = app.prefs.dark;
+    let current_theme = app.prefs.color_theme;
+    app.apply(Cmd::Dark);
+    let toggled = logo_texture_update(&ctx, &mut app, vec![]).expect("dark toggle logo update");
+    assert_eq!(
+        toggled.pixels(),
+        crate::app::art::logo_image(current_theme, !was_dark).pixels()
+    );
+}
+
+#[test]
+fn interactive_color_picker_updates_sidebar_logo_texture() {
+    let mut h = Harness::new("测试主题切换");
+    h.click_label(ph::GEAR_SIX);
+    h.click_label("主题配色…");
+    let release = |pos| {
+        vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            },
+        ]
+    };
+    let pos = h.label_pos(ColorTheme::Leaf.name());
+    h.pointer(pos, true, Modifiers::NONE);
+    let updated = logo_texture_update(&h.ctx, &mut h.app, release(pos))
+        .expect("logo update on clicking Leaf");
+    assert_eq!(
+        updated.pixels(),
+        crate::app::art::logo_image(ColorTheme::Leaf, false).pixels()
+    );
+    let dark_pos = h.label_pos("深色");
+    h.pointer(dark_pos, true, Modifiers::NONE);
+    let dark_updated = logo_texture_update(&h.ctx, &mut h.app, release(dark_pos))
+        .expect("logo update on clicking Dark");
+    assert_eq!(
+        dark_updated.pixels(),
+        crate::app::art::logo_image(ColorTheme::Leaf, true).pixels()
+    );
+    let arrow = vec![Event::Key {
+        key: Key::ArrowRight,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }];
+    let key_updated = logo_texture_update(&h.ctx, &mut h.app, arrow)
+        .expect("logo update on arrow-key theme switch");
+    assert_eq!(h.app.prefs.color_theme, ColorTheme::Almond);
+    assert_eq!(
+        key_updated.pixels(),
+        crate::app::art::logo_image(ColorTheme::Almond, true).pixels()
+    );
+}

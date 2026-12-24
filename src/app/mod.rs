@@ -122,6 +122,10 @@ pub struct Rabbit {
     resume: resume::Runtime,
     draft_dir: Option<PathBuf>,
 }
+fn logo_options() -> TextureOptions {
+    TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear))
+}
+
 impl Rabbit {
     pub fn new(cc: &eframe::CreationContext<'_>, startup: updates::Startup) -> Self {
         Self::create(cc.egui_ctx.clone(), true, startup)
@@ -130,24 +134,32 @@ impl Rabbit {
     fn build(ctx: Context, interactive: bool) -> Self {
         Self::create(ctx, interactive, updates::Startup::default())
     }
+    #[cfg(test)]
+    fn build_with_prefs(ctx: Context, prefs: Preferences) -> Self {
+        Self::create_with_prefs(ctx, false, updates::Startup::default(), prefs)
+    }
     fn create(ctx: Context, interactive: bool, startup: updates::Startup) -> Self {
         let prefs = if interactive {
             Preferences::load()
         } else {
             Preferences::default()
         };
+        Self::create_with_prefs(ctx, interactive, startup, prefs)
+    }
+    fn create_with_prefs(
+        ctx: Context,
+        interactive: bool,
+        startup: updates::Startup,
+        prefs: Preferences,
+    ) -> Self {
         let _language = prefs.language.enter();
         theme::install_fonts(&ctx);
         prefs.palette().apply(&ctx);
         ctx.options_mut(|opt| opt.zoom_with_keyboard = false);
-        let art = icon();
         let logo = ctx.load_texture(
             "Rabbit",
-            ColorImage::from_rgba_unmultiplied(
-                [art.width as usize, art.height as usize],
-                &art.rgba,
-            ),
-            TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear)),
+            art::logo_image(prefs.color_theme, prefs.dark),
+            logo_options(),
         );
         let args = if interactive && !startup.restarting() {
             std::env::args_os()
@@ -208,6 +220,12 @@ impl Rabbit {
             app.overlays.dialog = association::prompt(app.prefs.default_editor_prompt_seen);
         }
         app
+    }
+    fn sync_logo(&mut self) {
+        self.logo.set(
+            art::logo_image(self.prefs.color_theme, self.prefs.dark),
+            logo_options(),
+        );
     }
     fn tab(&self) -> &Tab {
         self.session.current()

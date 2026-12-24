@@ -63,6 +63,7 @@ impl Rabbit {
         self.prefs.color_theme = theme;
         self.prefs.dark = dark;
         self.prefs.palette().apply(&self.ctx);
+        self.sync_logo();
         self.persist();
         self.ctx.request_repaint();
     }
