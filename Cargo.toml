@@ -4,7 +4,7 @@ version = "1.0.6"
 edition = "2024"
 rust-version = "1.100"
 description = "Rabbit, a native Markdown workspace for writing, reading and conversion"
-license-file = "LICENSE"
+license = "MIT"
 default-run = "rabbit"
 
 [[bin]]
