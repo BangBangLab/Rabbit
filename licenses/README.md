@@ -1,6 +1,6 @@
 # 第三方组件
 
-Rabbit 自有代码采用 [MIT 许可证](../LICENSE)。[THIRD-PARTY.txt](THIRD-PARTY.txt) 在源码仓库中以 Windows x64 为例，发行包会根据各自目标平台的 Cargo 依赖图单独生成。文中编号对应附录的完整许可。源代码中修改过的第三方库保留上游许可和修改说明。
+Rabbit 自有代码采用 [MIT + No Capture 许可证（MITNC-1.1）](../LICENSE)。[THIRD-PARTY.txt](THIRD-PARTY.txt) 在源码仓库中以 Windows x64 为例，发行包会根据各自目标平台的 Cargo 依赖图单独生成。文中编号对应附录的完整许可。源代码中修改过的第三方库保留上游许可和修改说明。
 
 - STIX Two Math 使用 SIL Open Font License 1.1。dvips 色名表的来源和变更声明见附录中 latex-rust 的 NOTICE，原始许可见 `LPPL.txt`，表格连同文件头保存在 `dvipsnames.tsv`。
 - egui 的字体通知和许可见附录。Phosphor 图标按 [MIT 许可](https://github.com/phosphor-icons/web/blob/master/LICENSE) 分发。

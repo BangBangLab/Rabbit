@@ -2,11 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Rabbit Markdown is a free, open-source Markdown editor for **Windows, macOS and Linux**. Write directly in the formatted document, edit the Markdown source or work in both views side by side.
+Rabbit Markdown is a free, source-available Markdown editor for **Windows, macOS and Linux**. Write directly in the formatted document, edit the Markdown source or work in both views side by side.
 
 Click a LaTeX equation, Mermaid diagram, OpenUI block or HTML merged-cell table to edit its source. Export Markdown to Word (DOCX), PDF, LaTeX or HTML, or turn scanned PDFs into Markdown with local OCR. Editing and conversion work offline. Rabbit is written in Rust.
 
-[**Download the latest release**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee installers](https://gitee.com/anbang_wang/Rabbit/releases) · [Choose a package](#download-and-install) · [Keyboard shortcuts](#editing-and-navigation) · [Build from source](#build-from-source) · [![Cross-platform tests](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml)
+[**Download the latest release**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee installers](https://gitee.com/anbang_wang/Rabbit/releases) · [Choose a package](#download-and-install) · [Keyboard shortcuts](#editing-and-navigation) · [Build from source](#build-from-source) · [![Cross-platform tests](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml) · [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 ![Rabbit Markdown editor showing a research note with a checklist, an equation and a code block](assets/screenshots/editor-en.png)
 
@@ -119,4 +119,4 @@ To build just the converter, run `cargo build --release --locked --no-default-fe
 
 ## License
 
-Rabbit is available under the [MIT License](LICENSE). You may use, modify, distribute and sell copies. Retain the copyright and permission notices when distributing copies or substantial portions of the software. [Third-party components and fonts](licenses/README.md) and [OCR models](models/README.md) retain their own licenses.
+Rabbit is available under the [MIT + No Capture License (`MITNC-1.1`)](LICENSE) ([upstream specification](https://github.com/the-shop/mitnc)), a source-available license (`LicenseRef-MITNC-1.1`, not OSI Open Source). Anyone who is not an Excluded Party may freely use, copy, modify, merge, publish, distribute, sublicense and sell copies (including commercial use), while retaining the copyright notice, full license text and identifiers in all copies or substantial portions. All rights — including text and data mining rights — are reserved against Excluded Parties as defined in Section 2 of [`LICENSE`](LICENSE). [Third-party components and fonts](licenses/README.md) and [OCR models](models/README.md) retain their own licenses.

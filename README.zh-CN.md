@@ -2,9 +2,9 @@
 
 [English](README.md) · **简体中文**
 
-**像写普通文档一样编辑 Markdown。** Rabbit 是一款免费开源的 Markdown 编辑器，使用 Rust 编写，支持 Windows、macOS 和 Linux。直接在排好版的正文里输入，点一下公式或图表就能改源码。写完可以发给使用 Word 的同事、导出可打印的 PDF，或把文稿和配图一起打包。
+**像写普通文档一样编辑 Markdown。** Rabbit 是一款免费、源码公开的 Markdown 编辑器，使用 Rust 编写，支持 Windows、macOS 和 Linux。直接在排好版的正文里输入，点一下公式或图表就能改源码。写完可以发给使用 Word 的同事、导出可打印的 PDF，或把文稿和配图一起打包。
 
-[**下载最新正式版**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee 安装包](https://gitee.com/anbang_wang/Rabbit/releases) · [按系统选择安装包](#下载与启动) · [使用指南](docs/使用指南.md) · [快捷键](docs/快捷键.md) · [示例文稿](docs/examples/研究笔记.md) · [源码编译](#从源码编译) · [![跨平台测试](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml)
+[**下载最新正式版**](https://github.com/BangBangLab/Rabbit-Markdown/releases/latest) · [Gitee 安装包](https://gitee.com/anbang_wang/Rabbit/releases) · [按系统选择安装包](#下载与启动) · [使用指南](docs/使用指南.md) · [快捷键](docs/快捷键.md) · [示例文稿](docs/examples/研究笔记.md) · [源码编译](#从源码编译) · [![跨平台测试](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BangBangLab/Rabbit-Markdown/actions/workflows/ci.yml) · [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 ![Rabbit 中可直接编辑的清单、Mermaid 流程图和数学公式](docs/screenshots/editor.png)
 
@@ -109,6 +109,6 @@ cargo run --release --locked --bin rabbit
 
 只需要转换工具，可执行 `cargo build --release --locked --no-default-features --bin rabbit-cli`。模块分工和测试见[开发指南](docs/开发指南.md)，跨平台打包见[发行说明](docs/发行说明.md)。
 
-## 开源许可
+## 许可证
 
-Rabbit 自有代码采用 [MIT 许可证](LICENSE)，允许免费使用、修改、分发和商用。分发软件副本或其中的实质部分时，请保留版权与许可声明。第三方组件、字体和识字模型各自遵循原有许可，详见[第三方许可](licenses/README.md)和[模型说明](models/README.md)。
+Rabbit 自有代码采用 [MIT + No Capture 许可证（MITNC-1.1）](LICENSE)（[协议仓库](https://github.com/the-shop/mitnc)，`LicenseRef-MITNC-1.1`，属于源码可用协议而非 OSI 开源协议）。`NC` 代表 No Capture（禁止收割），而非非商用：非受限方均可免费使用、修改、分发、再许可和商用；分发软件副本或实质部分时须保留版权声明、完整许可文本及相关标识。对于协议第 2 节定义的受限方（Excluded Party），保留包括文本与数据挖掘在内的全部权利。第三方组件、字体和识字模型各自遵循原有许可，详见[第三方许可](licenses/README.md)和[模型说明](models/README.md)。
