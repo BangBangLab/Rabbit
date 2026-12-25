@@ -1,4 +1,5 @@
 //! A single tab owns its document snapshot, viewport and pending I/O state.
+mod title;
 use super::{
     GUIDE,
     view::{Split, View},
@@ -281,22 +282,18 @@ impl Tab {
     }
 
     pub fn template(&self, ext: &str) -> String {
-        let mut name = PathBuf::from(&self.title);
-        if self.is_blank() || (self.file.is_none() && !self.demo && self.original.is_none()) {
-            let line = self.edit.buf.line_from(0);
-            let title = line
-                .text
-                .trim()
-                .trim_start_matches('#')
-                .trim()
-                .chars()
-                .filter(|c| !r#"\/:*?"<>|"#.contains(*c))
-                .take(56)
-                .collect::<String>();
-            if !title.is_empty() {
-                name = PathBuf::from(format!("{title}.md"));
-            }
+        if self.file.is_none()
+            && !self.demo
+            && self.original.is_none()
+            && let Some(title) = title::suggest(&self.edit.buf)
+        {
+            return if ext.is_empty() {
+                title
+            } else {
+                format!("{title}.{ext}")
+            };
         }
+        let mut name = PathBuf::from(&self.title);
         name.set_extension(ext);
         name.to_string_lossy().into_owned()
     }

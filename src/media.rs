@@ -431,7 +431,7 @@ pub(crate) fn relative_image(url: &str) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-pub(crate) fn portable_component(name: &str) -> bool {
+pub fn portable_component(name: &str) -> bool {
     if name.is_empty()
         || name.ends_with([' ', '.'])
         || name.chars().any(char::is_control)
