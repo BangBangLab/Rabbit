@@ -234,6 +234,7 @@ impl Batch {
         t: Palette,
         interactive: bool,
         workspace: &super::workspace::Workspace,
+        dialog: &rfd::FileDialog,
     ) -> bool {
         let ctx = ui.ctx().clone();
         let screen = ui.max_rect();
@@ -277,7 +278,7 @@ impl Batch {
                                 .clicked()
                                 && interactive
                                 && let Some(files) = workspace
-                                    .picker()
+                                    .picker(dialog.clone())
                                     .set_title(tr!("选择要转换的文档"))
                                     .add_filter(tr!("支持的文档"), &convert::all_inputs())
                                     .pick_files()
@@ -353,7 +354,8 @@ impl Batch {
                         .add_sized([button_width, 30.], Button::new(action))
                         .clicked()
                         && interactive
-                        && let Some(folder) = rfd::FileDialog::new()
+                        && let Some(folder) = dialog
+                            .clone()
                             .set_title(tr!("选择输出文件夹"))
                             .pick_folder()
                     {
@@ -470,11 +472,14 @@ impl Batch {
 
 impl Rabbit {
     pub(super) fn show_batch(&mut self, ui: &mut Ui, t: Palette) {
-        if self.batch.visible
-            && self.overlays.dialog.is_none()
-            && self.batch.panel(ui, t, self.interactive, &self.workspace)
-        {
-            self.start_batch();
+        if self.batch.visible && self.overlays.dialog.is_none() {
+            let dialog = self.file_dialog();
+            if self
+                .batch
+                .panel(ui, t, self.interactive, &self.workspace, &dialog)
+            {
+                self.start_batch();
+            }
         }
     }
     pub(super) fn start_batch(&mut self) {

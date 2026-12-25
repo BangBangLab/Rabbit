@@ -525,7 +525,8 @@ impl Rabbit {
                     return;
                 }
                 let ext = if svg { "svg" } else { "png" };
-                let Some(mut dest) = rfd::FileDialog::new()
+                let Some(mut dest) = self
+                    .file_dialog()
                     .set_title(tr!("保存图片"))
                     .set_file_name(format!("{title}.{ext}"))
                     .add_filter(ext.to_uppercase(), &[ext])

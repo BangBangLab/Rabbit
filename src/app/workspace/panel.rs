@@ -5,7 +5,14 @@ use eframe::egui::*;
 use egui_phosphor::regular as ph;
 
 impl Workspace {
-    fn choose_folder(&mut self, ui: &Ui, t: Palette, top: Rect, interactive: bool) -> bool {
+    fn choose_folder(
+        &mut self,
+        ui: &Ui,
+        t: Palette,
+        top: Rect,
+        interactive: bool,
+        dialog: &rfd::FileDialog,
+    ) -> bool {
         let mut refresh = false;
         let p = ui.painter();
         let y = top.center().y;
@@ -41,7 +48,7 @@ impl Workspace {
         if resp.clicked()
             && interactive
             && let Some(folder) = self
-                .picker()
+                .picker(dialog.clone())
                 .set_title(tr!("选择要查找文稿的文件夹"))
                 .pick_folder()
         {
@@ -65,7 +72,14 @@ impl Workspace {
         refresh
     }
 
-    fn toolbar(&mut self, ui: &Ui, t: Palette, top: Rect, interactive: bool) -> bool {
+    fn toolbar(
+        &mut self,
+        ui: &Ui,
+        t: Palette,
+        top: Rect,
+        interactive: bool,
+        dialog: &rfd::FileDialog,
+    ) -> bool {
         let p = ui.painter();
         let left = top.left();
         let y = top.center().y;
@@ -105,7 +119,7 @@ impl Workspace {
                 keep_focus = true;
             }
         }
-        let mut refresh = self.choose_folder(ui, t, top, interactive);
+        let mut refresh = self.choose_folder(ui, t, top, interactive, dialog);
         if icon_button(
             ui,
             t,
@@ -229,7 +243,15 @@ impl Workspace {
         }
     }
 
-    fn footer(&mut self, ui: &mut Ui, t: Palette, width: f32, left: f32, interactive: bool) {
+    fn footer(
+        &mut self,
+        ui: &mut Ui,
+        t: Palette,
+        width: f32,
+        left: f32,
+        interactive: bool,
+        dialog: &rfd::FileDialog,
+    ) {
         let p = ui.painter().clone();
         ui.add_space(7.);
         let (bottom, _) = ui.allocate_exact_size(vec2(width, 31.), Sense::hover());
@@ -246,7 +268,7 @@ impl Workspace {
             label(&p, pos2(left + 30., y), hint, font(12.5), t.accent);
             if hover(ui, "pick-folder", hint_rect, tr!("打开文件夹")).clicked()
                 && interactive
-                && let Some(folder) = self.picker().pick_folder()
+                && let Some(folder) = self.picker(dialog.clone()).pick_folder()
             {
                 self.choose(Some(folder));
                 self.open(self.content, None);
@@ -269,6 +291,7 @@ impl Workspace {
         t: Palette,
         interactive: bool,
         tabs: &[Tab],
+        dialog: &rfd::FileDialog,
     ) -> Option<Location> {
         self.poll(ui.ctx(), tabs);
         let screen = ui.max_rect();
@@ -287,12 +310,12 @@ impl Workspace {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 let (top, _) = ui.allocate_exact_size(vec2(width, 39.), Sense::hover());
-                close = self.toolbar(ui, t, top, interactive);
+                close = self.toolbar(ui, t, top, interactive, dialog);
                 self.query_input(ui, t, width, top.left());
                 ui.add_space(8.);
                 let height = (screen.height() - 213.).clamp(108., 399.);
                 choice = self.results(ui, t, width, height);
-                self.footer(ui, t, width, top.left(), interactive);
+                self.footer(ui, t, width, top.left(), interactive, dialog);
             });
         if close || response.should_close() || choice.is_some() {
             self.close();

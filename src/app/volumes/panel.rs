@@ -115,7 +115,13 @@ impl Panel {
         action
     }
 
-    fn destination(&mut self, ui: &mut Ui, t: Palette, interactive: bool) {
+    fn destination(
+        &mut self,
+        ui: &mut Ui,
+        t: Palette,
+        interactive: bool,
+        dialog: &rfd::FileDialog,
+    ) {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(tr!("保存位置"))
@@ -145,8 +151,9 @@ impl Panel {
                 .clicked()
                 && interactive
             {
-                let mut picker =
-                    rfd::FileDialog::new().set_title(tr!("选择上级文件夹，将在里面新建分卷目录"));
+                let mut picker = dialog
+                    .clone()
+                    .set_title(tr!("选择上级文件夹，将在里面新建分卷目录"));
                 if let Some(parent) = &self.parent {
                     picker = picker.set_directory(parent);
                 }
@@ -165,6 +172,7 @@ impl Panel {
         screen_height: f32,
         compact: bool,
         interactive: bool,
+        dialog: &rfd::FileDialog,
     ) -> Option<Action> {
         let mut action = None;
         let large = self.length > LAYOUT_LIMIT;
@@ -183,7 +191,7 @@ impl Panel {
         }
         self.setup(ui, t, compact);
         self.plan_rows(ui, t, height);
-        self.destination(ui, t, interactive);
+        self.destination(ui, t, interactive, dialog);
         ui.horizontal(|ui| {
             if self.settings.format != Format::Markdown {
                 let mut serial = self.settings.jobs == 1;
@@ -221,7 +229,13 @@ impl Panel {
         action
     }
 
-    pub(super) fn panel(&mut self, ui: &mut Ui, t: Palette, interactive: bool) -> Option<Action> {
+    pub(super) fn panel(
+        &mut self,
+        ui: &mut Ui,
+        t: Palette,
+        interactive: bool,
+        dialog: &rfd::FileDialog,
+    ) -> Option<Action> {
         let screen = ui.max_rect();
         let response = Modal::new(Id::unique("rabbit-volumes"))
             .frame(
@@ -241,7 +255,7 @@ impl Panel {
                 } else if let Some((title, pct)) = self.status() {
                     self.progress(ui, t, title, pct)
                 } else {
-                    self.configure(ui, t, screen.height(), compact, interactive)
+                    self.configure(ui, t, screen.height(), compact, interactive, dialog)
                 };
                 if let Some(e) = &self.error {
                     ui.colored_label(t.error, e);

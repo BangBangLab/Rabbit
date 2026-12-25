@@ -46,7 +46,8 @@ impl Rabbit {
             if !self.interactive {
                 return;
             }
-            let mut dlg = rfd::FileDialog::new()
+            let mut dlg = self
+                .file_dialog()
                 .set_title(msg!("保存 Markdown 文档  ·  {0}", tr!(enc.name())))
                 .add_filter(tr!("Markdown 文档"), &["md", "markdown", "mdown", "mkd"])
                 .add_filter(tr!("文本文件"), &["txt"])
@@ -192,7 +193,8 @@ impl Rabbit {
         if !self.interactive {
             return;
         }
-        let mut dialog = rfd::FileDialog::new()
+        let mut dialog = self
+            .file_dialog()
             .set_title(msg!("导出{0}为 {1}", scope, format.label()))
             .add_filter(format.label(), &[format.extension()])
             .set_file_name(name);

@@ -233,7 +233,8 @@ impl Print {
         let Some(doc) = self.doc.clone() else {
             return false;
         };
-        let mut picker = rfd::FileDialog::new()
+        let mut picker = app
+            .file_dialog()
             .set_title(msg!("导出{0}为 PDF", self.scope))
             .add_filter(tr!("PDF 文档"), &["pdf"])
             .set_file_name(&self.name);

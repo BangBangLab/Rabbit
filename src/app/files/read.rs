@@ -29,9 +29,9 @@ impl Rabbit {
             .and_then(|p| p.parent())
             .filter(|p| p.is_dir())
         {
-            rfd::FileDialog::new().set_directory(dir)
+            self.file_dialog().set_directory(dir)
         } else {
-            self.workspace.picker()
+            self.workspace.picker(self.file_dialog())
         }
     }
 

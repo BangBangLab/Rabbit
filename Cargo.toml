@@ -54,7 +54,7 @@ pulldown-cmark = { version = "0.13", default-features = false, features = ["html
 qppocr = { version = "0.5.0", default-features = false, features = ["std", "parallel"] }
 regex = "1"
 resvg = { version = "0.47", default-features = false, features = ["text", "system-fonts"] }
-rfd = { version = "0.17", optional = true }
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"], optional = true }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 semver = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }

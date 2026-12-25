@@ -245,7 +245,8 @@ impl Rabbit {
     pub(super) fn show_volumes(&mut self, ui: &mut Ui, t: Palette) {
         let ctx = ui.ctx().clone();
         self.volumes.refresh(&ctx);
-        let action = self.volumes.panel(ui, t, self.interactive);
+        let dialog = self.file_dialog();
+        let action = self.volumes.panel(ui, t, self.interactive, &dialog);
         match action {
             Some(Action::Start) => self.start_volumes(),
             Some(Action::Close) => self.volumes.hide(),

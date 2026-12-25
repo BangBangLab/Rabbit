@@ -11,7 +11,7 @@ impl Rabbit {
         if self.interactive
             && let Some(path) = self
                 .workspace
-                .picker()
+                .picker(self.file_dialog())
                 .set_title(tr!("打开文稿文件夹"))
                 .pick_folder()
         {

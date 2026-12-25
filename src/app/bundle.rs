@@ -78,9 +78,9 @@ impl Panel {
     pub(super) fn included(&self) -> usize {
         self.plan.as_ref().unwrap().count()
     }
-    fn choose_path(&self) -> Option<PathBuf> {
+    fn choose_path(&self, dialog: rfd::FileDialog) -> Option<PathBuf> {
         let name = PathBuf::from(self.plan.as_ref()?.document()).with_extension("zip");
-        let mut dialog = rfd::FileDialog::new()
+        let mut dialog = dialog
             .set_title(tr!("打包 Markdown 与配图"))
             .add_filter(tr!("ZIP 压缩文件"), &["zip"])
             .set_file_name(name.to_string_lossy().as_ref());
@@ -153,7 +153,7 @@ impl Rabbit {
         match panel.draw(&self.ctx, &mut self.media, t) {
             Action::Cancel => return,
             Action::Export if self.interactive => {
-                if let Some(path) = panel.choose_path() {
+                if let Some(path) = panel.choose_path(self.file_dialog()) {
                     let plan = panel.plan.take().unwrap();
                     self.write_bundle(plan, path);
                     return;

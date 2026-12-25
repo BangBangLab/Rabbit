@@ -15,7 +15,8 @@ impl Rabbit {
         if !self.interactive {
             return;
         }
-        if let Some(path) = rfd::FileDialog::new()
+        if let Some(path) = self
+            .file_dialog()
             .set_title(tr!("插入本地图片"))
             .add_filter(
                 tr!("图片"),

@@ -82,11 +82,10 @@ impl Workspace {
         }
     }
 
-    pub(super) fn picker(&self) -> rfd::FileDialog {
-        let picker = rfd::FileDialog::new();
+    pub(super) fn picker(&self, dialog: rfd::FileDialog) -> rfd::FileDialog {
         match &self.root {
-            Some(dir) if dir.is_dir() => picker.set_directory(dir),
-            _ => picker,
+            Some(dir) if dir.is_dir() => dialog.set_directory(dir),
+            _ => dialog,
         }
     }
 

@@ -233,6 +233,9 @@ impl Rabbit {
     fn tab_mut(&mut self) -> &mut Tab {
         self.session.current_mut()
     }
+    fn file_dialog(&self) -> rfd::FileDialog {
+        self.window.file_dialog()
+    }
     fn notice(&mut self, text: impl Into<String>) {
         self.overlays.toast = Some(Notice {
             text: text.into(),
@@ -459,9 +462,19 @@ impl Rabbit {
         }
     }
 }
+// Raw window handles borrowed from `eframe::Frame` must not outlive `App::ui`.
+struct DialogParentGuard<'a>(&'a mut Rabbit);
+impl Drop for DialogParentGuard<'_> {
+    fn drop(&mut self) {
+        self.0.window.clear_dialog_parent();
+    }
+}
+
 impl eframe::App for Rabbit {
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        self.frame(ui);
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.window.set_dialog_parent(frame);
+        let guard = DialogParentGuard(self);
+        guard.0.frame(ui);
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.finish_session();
@@ -469,5 +482,32 @@ impl eframe::App for Rabbit {
             let _ = self.prefs.store();
             self.updates.finish_exit();
         }
+    }
+}
+
+#[cfg(test)]
+mod dialog_parent_tests {
+    use super::*;
+
+    #[test]
+    fn dialog_parent_guard_clears_on_return_and_unwind() {
+        let mut app = Rabbit::build(Context::default(), false);
+        app.window
+            .set_dialog_template(rfd::FileDialog::new().set_title("scoped-parent"));
+        {
+            let guard = DialogParentGuard(&mut app);
+            assert!(format!("{:?}", guard.0.file_dialog()).contains("scoped-parent"));
+        }
+        assert!(!format!("{:?}", app.file_dialog()).contains("scoped-parent"));
+
+        app.window
+            .set_dialog_template(rfd::FileDialog::new().set_title("unwind-parent"));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let guard = DialogParentGuard(&mut app);
+            assert!(format!("{:?}", guard.0.file_dialog()).contains("unwind-parent"));
+            panic!("simulated frame panic");
+        }));
+        assert!(outcome.is_err());
+        assert!(!format!("{:?}", app.file_dialog()).contains("unwind-parent"));
     }
 }

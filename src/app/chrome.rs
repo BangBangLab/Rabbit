@@ -271,9 +271,10 @@ impl Rabbit {
 impl Rabbit {
     pub(super) fn overlays(&mut self, ui: &mut Ui, t: Palette, area: Rect) {
         if self.overlays.dialog.is_none() && self.workspace.visible {
+            let dialog = self.file_dialog();
             if let Some(location) =
                 self.workspace
-                    .show(ui, t, self.interactive, self.session.tabs())
+                    .show(ui, t, self.interactive, self.session.tabs(), &dialog)
             {
                 self.go_result(location);
             } else if !self.workspace.visible {
